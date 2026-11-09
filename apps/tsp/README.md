@@ -14,12 +14,14 @@ the skeleton (placeholder page, settings, release tooling, tests).
 |---|---|
 | `app/` | The app. Modules are imported as top-level modules, working directory `/app`; gunicorn runs `app:server`. |
 | `app/config.py` | Settings from environment variables (documented in `webapp_grl_tsp.env.example`). |
+| `app/trumpet.py` | Pure computation (numpy, no Dash): daily API payloads to time-series arrays and per-year trumpet statistics (pypf method). Interface in its module docstring. |
 | `app/requirements.in`, `app/requirements-dev.in` | Direct dependencies (production, dev tools). |
 | `app/requirements.txt`, `app/requirements-dev.txt` | Hash locks, written by `scripts/compile_lock.py`. |
 | `Dockerfile` | Stages `runtime`, `dev`, `prod` (prod last: what a release ships). |
 | `compose.pins.env` | Base image digest (`TSP_PYTHON_IMAGE`) and uv version (`TSP_UV_VERSION`). |
 | `compose.develop.yml` | Development stack (dev stage, `./app` mounted, auto-reload). |
 | `tests/run.sh` | The test suite: unit, image and smoke layers. Run by the release build. |
+| `tests/fixtures/` | Recorded API payloads for the tests, `record.py` to re-record them; provenance in its README. |
 
 ## Settings
 
@@ -83,9 +85,9 @@ containers run with `--network none` or on a private `--internal` network.
 Output: one `PASS:`/`FAIL:` line per test, then `ALL <n> TESTS PASSED` (exit 0) or
 `<m> OF <n> TESTS FAILED` (exit 1); usage errors exit 2. See the header of `tests/run.sh`.
 
-Measured on the workstation (Docker Desktop), 2026-11-10, with the skeleton: `--quick` 11
-tests in 8-9 s and the full run 16 tests in 18 s from Git Bash (11 s from WSL). Targets:
-`--quick` under 15 s, full run under 60 s.
+Measured on the workstation (Docker Desktop), 2026-11-10, from Git Bash: `--quick` 42 tests
+in 11 s (the unit layer alone, 34 tests, 5 s including the container start) and the full run
+47 tests in 20 s. Targets: `--quick` under 15 s, full run under 60 s.
 
 ## Release
 
