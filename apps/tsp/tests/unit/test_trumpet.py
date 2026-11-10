@@ -119,8 +119,10 @@ class GoldenTest(unittest.TestCase):
         self.assertEqual(back["years"], [2021, 2022])
         self.assertEqual(set(back["means"]), {"2021", "2022"})
         self.assertEqual(set(back["extremes"]), {"2021", "2022"})
-        self.assertEqual(back["x_range"], [-35, 25])   # extremes -31.2 .. 20.9, outward to 5 °C
-        self.assertEqual(trumpet.x_range(back), back["x_range"])
+        # per mode, outward to 5 °C: means -30.0 .. 15.7, extremes -31.2 .. 20.9
+        self.assertEqual(back["x_range"], {"means": [-30, 20], "extremes": [-35, 25]})
+        self.assertEqual(trumpet.x_range(back), [-35, 25])   # both modes
+        self.assertEqual(back["depth_max"], 20.0)
         self.assertEqual(trumpet.default_year(back), 2021)
         json.dumps(trumpet.timeseries(self.daily), allow_nan=False)
         self.assertLess(len(text), 30_000)
@@ -350,7 +352,8 @@ class ParseTest(unittest.TestCase):
             self.assertEqual(trumpet.years(daily), [])
             self.assertEqual(trumpet.timeseries(daily), [])
             stores = trumpet.all_trumpets(daily)
-            self.assertEqual((stores["years"], stores["x_range"], stores["default_year"]), ([], None, None))
+            self.assertEqual((stores["years"], stores["x_range"], stores["depth_max"], stores["default_year"]),
+                             ([], {"means": None, "extremes": None}, None, None))
             json.dumps(stores, allow_nan=False)
 
 
@@ -379,14 +382,16 @@ class TimeseriesTest(unittest.TestCase):
 class AxisTest(unittest.TestCase):
 
     def test_x_range_rounding(self):
-        """the trumpet x range covers both modes of all years, rounded outward to 5 °C"""
+        """the trumpet x range covers all years of each mode, rounded outward to 5 °C"""
         p = payload("2021-09-01", [col("A", -1.0, [7.1, -2.0], lo=[6.0, -12.3], hi=[8.0, -1.0]),
                                    col("B", -2.0, [-10.0, -10.0])])
         stores = trumpet.all_trumpets(trumpet.parse_daily(p))
-        self.assertEqual(stores["x_range"], [-15, 10])
+        self.assertEqual(stores["x_range"], {"means": [-10, 10], "extremes": [-15, 10]})
+        self.assertEqual(trumpet.x_range(stores), [-15, 10])
+        self.assertEqual(stores["depth_max"], 2.0)
         exact = trumpet.all_trumpets(trumpet.parse_daily(
             payload("2021-09-01", [col("A", -1.0, [-10.0, 5.0])])))
-        self.assertEqual(exact["x_range"], [-10, 5])
+        self.assertEqual(exact["x_range"]["means"], [-10, 5])
 
 
 class PerformanceTest(unittest.TestCase):

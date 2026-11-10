@@ -1,6 +1,6 @@
 # Test fixtures
 
-Payloads of the monitoring_db read API, `GET /api/v2/measurements/daily`, recorded from the
+Payloads of the monitoring_db read API (`GET /api/v2/measurements/daily`, and the metadata), recorded from the
 monitoring_db dev stack (`http://localhost:8099`) on 2026-11-10 with `record.py` in this
 folder (a development tool, not used by the tests). They are kept exactly as served, apart
 from `mean`/`min`/`max` rounded to 3 decimals and compact JSON. API defaults:
@@ -13,6 +13,8 @@ that the API has already applied. The app uses the values as served either way.
 | `qaa2017-03_a522c4_2021.json` | QAA2017-03, A522C4, `2021-08-01T00:00:00Z`, `2022-08-01T00:00:00Z` | Golden fixture. 366 days, 20 ground temperature sensors (0.1 to 20 m, no 3 m sensor), plus battery voltage and logger temperature (`relative_z` 0.5). `end` is inclusive, so the last day, 2022-08-01, is partial (count 1: the 00:00 value). |
 | `gios2023-07_a5444c_2023a.json` | GIOS2023-07, A5444C, `2023-08-01T00:00:00Z`, `2023-10-31T23:59:59Z` | First of two consecutive chunks of an incomplete year: data from 2023-09-19; the sensors at 4 to 40 m only until 2023-10-08. |
 | `gios2023-07_a5444c_2023b.json` | GIOS2023-07, A5444C, `2023-11-01T00:00:00Z`, `2024-01-31T23:59:59Z` | Second chunk: only the 7 sensors at 0.1 to 3 m (the API leaves out columns without data), so the two chunks have different columns. |
+| `kan-obo-b_1968.json` | KAN-OBO-B, NoSerial-KAN-OBO-B, `1968-08-01T00:00:00Z`, `1968-09-30T23:59:59Z` | Two months of an old record (one reading a day, 12 sensors 0.25 to 4 m, plus snow columns above the surface), for the "Full record" tests: the record only exists 1967-1970, so the default period has no data. |
+| `metadata.json` | `GET /api/v1/metadata?station=<s>` for QAA2017-03, GIOS2023-07, KAN-OBO-B, ILU16013T, KAN2005-01, SIS2024-01, lists merged in that order (`record.py`, `METADATA_STATIONS`) | A trimmed metadata. ILU16013T has two loggers; KAN2005-01 has two loggers of which only one has ground temperature sensors below the surface; SIS2024-01 (a Nukissiorfiit mast) has a logger without a serial (deveui only) and no `GroundTemperature` series, so it is not a borehole. Entries as served. |
 
 Notes on the data:
 
@@ -33,3 +35,6 @@ Notes on the data:
 
 Re-record: start the monitoring_db dev stack, run `python tests/fixtures/record.py`, check
 the diff and update this file and the golden values in `tests/unit/test_trumpet.py`.
+
+The fake API (`tests/fake_api.py`) serves these files: `metadata.json` as it is, and the daily
+fixtures of a device (`DATA` in `fake_api.py`) merged and cut to the requested days.

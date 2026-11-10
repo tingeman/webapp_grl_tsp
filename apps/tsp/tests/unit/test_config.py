@@ -16,7 +16,7 @@ class ConfigTest(unittest.TestCase):
         self.assertEqual(s.mdb_api_base_url, URL)   # trailing slash removed
         self.assertEqual(s.mdb_api_timeout_s, 30.0)
         self.assertEqual(s.mdb_api_max_parallel, 4)
-        self.assertEqual(s.mdb_api_chunk_years, 5)
+        self.assertEqual(s.mdb_api_chunk_years, 3)
         self.assertEqual(s.tsp_default_years, 10)
         self.assertEqual(s.tsp_earliest, datetime.date(1960, 8, 1))
 
@@ -24,12 +24,12 @@ class ConfigTest(unittest.TestCase):
         """settings read every variable from the environment"""
         s = config.load({
             "MDB_API_BASE_URL": URL, "MDB_API_TIMEOUT_S": "12.5", "MDB_API_MAX_PARALLEL": "2",
-            "MDB_API_CHUNK_YEARS": "3", "TSP_DEFAULT_YEARS": "7", "TSP_EARLIEST": "1967-08-01",
+            "MDB_API_CHUNK_YEARS": "2", "TSP_DEFAULT_YEARS": "7", "TSP_EARLIEST": "1967-08-01",
         })
         self.assertEqual(
             (s.mdb_api_timeout_s, s.mdb_api_max_parallel, s.mdb_api_chunk_years,
              s.tsp_default_years, s.tsp_earliest),
-            (12.5, 2, 3, 7, datetime.date(1967, 8, 1)))
+            (12.5, 2, 2, 7, datetime.date(1967, 8, 1)))
 
     def test_errors(self):
         """settings name every missing or invalid variable in one error"""

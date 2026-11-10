@@ -58,13 +58,17 @@ Public interface
 ``all_trumpets(daily) -> dict``
     Everything the page needs to redraw any year in either mode without a new request:
     ``{"years": [...], "means": {"<year>": trumpet, ...}, "extremes": {...},
-    "x_range": [lo, hi] or None, "default_year": int or None}``. Year keys are strings,
-    so the structure survives a JSON round trip unchanged.
+    "x_range": {"means": [lo, hi] or None, "extremes": [lo, hi] or None},
+    "depth_max": float or None, "default_year": int or None}``. Year keys are strings,
+    so the structure survives a JSON round trip unchanged. ``depth_max`` is the deepest
+    depth with data in any year (the trumpet y axis, constant while sliding).
 
-``x_range(trumpets) -> [lo, hi] or None``
-    The overall min and max temperature of both modes over all years of an
-    ``all_trumpets`` structure, rounded outward to multiples of 5 °C (pypf's rule), so the
-    trumpet x axis does not change while sliding through the years. None if no data.
+``x_range(trumpets, mode=None) -> [lo, hi] or None``
+    The overall min and max temperature over all years of an ``all_trumpets`` structure,
+    of one mode (``"means"`` or ``"extremes"``) or of both (``mode=None``), rounded
+    outward to multiples of 5 °C (pypf's rule), so the trumpet x axis does not change
+    while sliding through the years. Per mode, because the daily extremes are wider (a
+    full record of QAA2017-03 reaches about 35 °C). None if no data.
 
 ``default_year(trumpets) -> int or None``
     The latest year that is complete in ``"means"`` mode, else the latest year with data.
@@ -342,11 +346,13 @@ def trumpet(daily: DailyData, year: int, mode: str = "means") -> dict:
     }
 
 
-def x_range(trumpets: dict):
-    """[lo, hi] over both modes and all years, rounded outward to 5 °C; None if no data."""
+def x_range(trumpets: dict, mode: str | None = None):
+    """[lo, hi] over all years of one mode (None: both), rounded outward to 5 °C; None if no data."""
+    if mode is not None and mode not in MODES:
+        raise ValueError(f"mode must be one of {MODES}, not {mode!r}")
     lo, hi = math.inf, -math.inf
-    for mode in MODES:
-        for t in trumpets.get(mode, {}).values():
+    for m in MODES if mode is None else (mode,):
+        for t in trumpets.get(m, {}).values():
             if t["min"]:
                 lo = min(lo, min(t["min"]))
             if t["max"]:
@@ -370,11 +376,14 @@ def default_year(trumpets: dict):
 
 
 def all_trumpets(daily: DailyData) -> dict:
-    """Trumpets of every year with data, both modes, plus x_range and default_year."""
+    """Trumpets of every year with data, both modes, plus x ranges, depth_max, default_year."""
     ys = years(daily)
     out = {"years": ys}
     for mode in MODES:
         out[mode] = {str(y): trumpet(daily, y, mode) for y in ys}
-    out["x_range"] = x_range(out)
+    out["x_range"] = {mode: x_range(out, mode) for mode in MODES}
+    depths = [d for t in out["means"].values() for d in t["depths"]]
+    depths += [d for t in out["extremes"].values() for d in t["depths"]]
+    out["depth_max"] = max(depths) if depths else None
     out["default_year"] = default_year(out)
     return out

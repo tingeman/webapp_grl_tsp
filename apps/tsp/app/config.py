@@ -26,7 +26,8 @@ class Settings:
     mdb_api_base_url: str
     mdb_api_timeout_s: float = 30.0
     mdb_api_max_parallel: int = 4
-    mdb_api_chunk_years: int = 5
+    # 3: measured on the dev API (2026-11-10), see webapp_grl_tsp.env.example
+    mdb_api_chunk_years: int = 3
     tsp_default_years: int = 10
     tsp_earliest: datetime.date = datetime.date(1960, 8, 1)
 

@@ -13,15 +13,21 @@
 #   modules, with the standard library's unittest. All of them run in ONE container of the
 #   image (--network none, as the image's user, MDB_API_BASE_URL set to an unreachable
 #   dummy) through tests/unit/run_unit.py, which prints one PASS/FAIL line per unit test.
+#   The API client and callback tests start the fake API (tests/fake_api.py) in a thread
+#   on 127.0.0.1 inside that container and drive the page through its callbacks
+#   (tests/dash_page.py).
 # * image checks: the image's user is tsp (uid/gid 30001), its command is gunicorn without
 #   --reload, its HEALTHCHECK requests /app/tsp/, pip check passes, the packages and the app
 #   import, the dev tools (IPython, ipdb) are not installed, the Dockerfile's
 #   ARG PYTHON_IMAGE default is TSP_PYTHON_IMAGE of compose.pins.env (by digest), and its
 #   stages are runtime, dev, prod (prod last, so a plain docker build builds it). One
 #   shared container.
-# * smoke tests (marked slow): the image started with its own command and an unreachable
-#   MDB_API_BASE_URL on a private --internal network. It must become healthy (its own
-#   HEALTHCHECK, polled, no fixed sleep), answer 200 on /app/tsp/ with the Dash page
+# * smoke tests (marked slow): the fake API (tests/fake_api.py with the recorded fixtures,
+#   run with the image's own python, network alias mdb-api) and the image started with its
+#   own command on a private --internal network, MDB_API_BASE_URL=http://mdb-api:8099/mdb.
+#   The app must become healthy (its own HEALTHCHECK, polled, no fixed sleep), answer 200
+#   on /app/tsp/ with the Dash page and local stylesheets, load QAA2017-03 through its
+#   callbacks to a trumpet with "ALT: 1.97 m" and switch the year with the slider
 #   (tests/smoke_check.py, run in the container), run gunicorn as PID 1 with uid 30001, and
 #   log no traceback. A second container without MDB_API_BASE_URL must stop by itself with
 #   a one-line configuration error and no traceback.
@@ -71,7 +77,7 @@ docker image inspect "$IMAGE" >/dev/null 2>&1 || { echo "image not found: $IMAGE
 
 TESTS_DIR="$(cd "$(dirname "$0")" && pwd)"
 REPO_DIR="$(cd "$TESTS_DIR/.." && pwd)"
-for f in smoke_check.py unit/run_unit.py unit/support.py; do
+for f in smoke_check.py dash_page.py fake_api.py fixtures/metadata.json unit/run_unit.py unit/support.py; do
   [ -f "$TESTS_DIR/$f" ] || { echo "missing $TESTS_DIR/$f" >&2; exit 2; }
 done
 APP_SRC="${APP_SRC:-}"
@@ -106,9 +112,11 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 130' INT TERM
 
-# The app's settings in the test containers: an API that does not exist (".invalid" never
-# resolves), in the production URL form. Nothing in the skeleton calls it.
+# The app's settings in the unit and image containers: an API that does not exist
+# (".invalid" never resolves), in the production URL form; the tests that call an API use
+# the fake one. The smoke app uses the fake API container (alias mdb-api): SMOKE_ENV.
 API_ENV=(-e MDB_API_BASE_URL=http://mdb-api.invalid/mdb -e MDB_API_TIMEOUT_S=5)
+SMOKE_ENV=(-e MDB_API_BASE_URL=http://mdb-api:8099/mdb -e MDB_API_TIMEOUT_S=10)
 
 # With APP_SRC: mount it and copy it over /app (as the image's user, who owns /app) first
 SRC_MOUNT=() SRC_WRAP=()
@@ -203,8 +211,11 @@ run_unit() {   # run_unit <name>...
 # their part of its output (F[img.*]), or the image's configuration (docker image inspect).
 # The image's code, not APP_SRC: these tests are about the image.
 
-img_setup() {
-  facts img "$(docker run --rm --network none --name "$PFX-img" "${API_ENV[@]}" "$IMAGE" sh -c "$EMIT"'
+# img_start runs the container in the background (started before the unit tests, so the two
+# containers run at the same time); img_setup waits for it and reads its output.
+IMG_PID=""
+img_start() {
+  docker run --rm --network none --name "$PFX-img" "${API_ENV[@]}" "$IMAGE" sh -c "$EMIT"'
     emit uid id -u
     emit gid id -g
     emit user id -un
@@ -213,7 +224,13 @@ img_setup() {
     emit app python -c "import app; print(type(app.server).__name__)"
     emit ipython python -c "import IPython"
     emit ipdb python -c "import ipdb"
-  ' 2>&1)" || true
+  ' > "$T/img.out" 2>&1 &
+  IMG_PID=$!
+}
+img_setup() {
+  [ -n "$IMG_PID" ] || img_start
+  wait "$IMG_PID" || true
+  facts img "$(cat "$T/img.out" 2>/dev/null)"
 }
 need_img() { [ -n "${F[img.uid.rc]:-}" ] || fail_t "the image check container did not run: ${F[img]:-}"; }
 inspect() { docker image inspect -f "$1" "$IMAGE"; }
@@ -269,30 +286,37 @@ t_no_dev_tools() {
 }
 
 # ---- smoke tests ---------------------------------------------------------------------
-# One app container with the image's own command and healthcheck on a private --internal
-# network (facts in F[app.*]), and one without MDB_API_BASE_URL (--network none, facts in
-# F[noconf.*]). Both start at once; the second has stopped by the time the first is healthy.
+# The fake API ("mdb-api" on a private --internal network, run with the image's python),
+# one app container with the image's own command and healthcheck on that network (facts in
+# F[app.*]), and one without MDB_API_BASE_URL (--network none, facts in F[noconf.*]). They
+# start at once; the last has stopped by the time the app is healthy.
 
-APP="$PFX-app" NOCONF="$PFX-noconf"
+APP="$PFX-app" NOCONF="$PFX-noconf" API="$PFX-api"
 app_setup() {
   local cmd=()
   facts app "$( (
     docker network create --internal "$NET" >/dev/null || { echo "net.out could not create $NET"; exit 0; }
+    docker run -d --network "$NET" --network-alias mdb-api --name "$API" \
+      -v "$(hp "$TESTS_DIR"):/tests:ro" "$IMAGE" python -u /tests/fake_api.py /tests/fixtures 8099 >/dev/null \
+      || echo "api.out could not start the fake API"
     # the image's own command (also behind the APP_SRC copy)
     if [ -n "$APP_SRC" ]; then mapfile -t cmd < <(inspect '{{range .Config.Cmd}}{{println .}}{{end}}' | sed '/^$/d'); fi
     docker run -d --network none --name "$NOCONF" "${SRC_MOUNT[@]}" "$IMAGE" "${SRC_WRAP[@]}" "${cmd[@]}" >/dev/null \
       || echo "noconf.out could not start"
-    docker run -d --network "$NET" --name "$APP" "${API_ENV[@]}" -v "$(hp "$TESTS_DIR"):/tests:ro" \
+    docker run -d --network "$NET" --name "$APP" "${SMOKE_ENV[@]}" -v "$(hp "$TESTS_DIR"):/tests:ro" \
       "${SRC_MOUNT[@]}" "$IMAGE" "${SRC_WRAP[@]}" "${cmd[@]}" >/dev/null || { echo "start.out could not start"; exit 0; }
     SECONDS=0
     wait_until 240 sh -c "docker inspect -f '{{.State.Health.Status}} {{.State.Running}}' '$APP' | grep -Eq '^healthy|false$'" || true
     echo "health.out $(docker inspect -f '{{.State.Health.Status}}' "$APP")"
     echo "running.out $(docker inspect -f '{{.State.Running}}' "$APP")"
     echo "secs.out $SECONDS"
+    wait_until 20 sh -c "docker logs '$API' 2>&1 | grep -q listening" \
+      || echo "api.out the fake API did not start: $(docker logs "$API" 2>&1 | tail -n 3)"
     docker exec "$APP" sh -c "$EMIT"'
       emit pid1 sh -c "tr \"\\0\" \" \" < /proc/1/cmdline"
       emit pid1uid stat -c %u /proc/1
-      emit index python /tests/smoke_check.py index' 2>&1 || true
+      emit index python /tests/smoke_check.py index
+      emit callback python /tests/smoke_check.py callback' 2>&1 || true
     docker logs "$APP" 2>&1 | sed 's/^/log.out /'
   ) 2>&1)"
   facts noconf "$( (
@@ -321,6 +345,11 @@ t_smoke_process() {
 t_smoke_index() {
   need_app
   expect "GET /app/tsp/ (${F[app.index.out]:-})" "${F[app.index.rc]:-}" "0"
+}
+
+t_smoke_callback() {
+  need_app
+  expect "load and slider callbacks (${F[app.callback.out]:-}${F[app.api.out]:+; ${F[app.api.out]}})" "${F[app.callback.rc]:-}" "0"
 }
 
 t_smoke_log() {
@@ -371,9 +400,10 @@ add_test "image has a HEALTHCHECK on /app/tsp/ with python" t_healthcheck
 add_test "image Dockerfile ARG PYTHON_IMAGE equals TSP_PYTHON_IMAGE in compose.pins.env (digest), prod is the last stage" t_pin
 
 needs app
-add_test --slow "smoke: app with an unreachable API starts and becomes healthy" t_smoke_healthy
+add_test --slow "smoke: app with the fake API starts and becomes healthy" t_smoke_healthy
 add_test --slow "smoke: gunicorn is PID 1 as uid 30001, without --reload" t_smoke_process
-add_test --slow "smoke: GET /app/tsp/ returns 200 with the Dash page" t_smoke_index
+add_test --slow "smoke: GET /app/tsp/ returns 200 with the Dash page and local stylesheets" t_smoke_index
+add_test --slow "smoke: Load of QAA2017-03 gives the trumpet with ALT 1.97 m, the slider another year" t_smoke_callback
 add_test --slow "smoke: app log has no traceback or error" t_smoke_log
 add_test --slow "smoke: without MDB_API_BASE_URL the app stops with a one-line configuration error" t_smoke_noconf
 
@@ -389,8 +419,13 @@ for i in "${!T_NAMES[@]}"; do
 done
 [ "${#SELECTED[@]}" -gt 0 ] || { echo "no test selected (TEST_FILTER='$TEST_FILTER', quick=$QUICK)" >&2; exit 2; }
 
-UNITS=()
-for i in "${SELECTED[@]}"; do [ "${T_CMDS[i]}" != UNIT ] || UNITS+=("${T_NAMES[i]}"); done
+UNITS=() NEED_IMG=0
+for i in "${SELECTED[@]}"; do
+  [ "${T_CMDS[i]}" != UNIT ] || UNITS+=("${T_NAMES[i]}")
+  [ "${T_NEEDS[i]}" != img ] || NEED_IMG=1
+done
+# the image check container runs in the background while the unit tests run
+[ "$NEED_IMG" -eq 0 ] || img_start
 [ "${#UNITS[@]}" -eq 0 ] || run_unit "${UNITS[@]}"
 
 for i in "${SELECTED[@]}"; do
