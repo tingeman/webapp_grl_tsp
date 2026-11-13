@@ -8,7 +8,9 @@ Not used by the tests. Run it on the workstation with the monitoring_db dev stac
     python tests/fixtures/record.py --base-url http://host:port
 
 Each daily fixture is the JSON of one GET /api/v2/measurements/daily request, exactly as
-served apart from mean/min/max rounded to 3 decimals, written compact (no indentation). The
+served apart from mean/min/max rounded to 3 decimals, written compact (no indentation). Each raw fixture
+(RAW_FIXTURES) is the same for GET /api/v2/measurements/raw, with the values (a list of
+arrays, one per column) rounded to 3 decimals. The
 API defaults apply (calibrated=true, include_masked=false). metadata.json is GET
 /api/v1/metadata?station=<s> for each station of METADATA_STATIONS, the lists merged in that
 order (a trimmed copy of the full metadata, entries as served). Update
@@ -47,6 +49,18 @@ FIXTURES = {
         "start": "1968-08-01T00:00:00Z", "end": "1968-09-30T23:59:59Z"},
 }
 
+# file name -> query parameters of /api/v2/measurements/raw
+RAW_FIXTURES = {
+    # One month of hourly data of the golden station (full resolution tests).
+    "qaa2017-03_a522c4_raw_2021-08.json": {
+        "station": "QAA2017-03", "serial": "A522C4",
+        "start": "2021-08-01T00:00:00Z", "end": "2021-08-31T23:59:59Z"},
+    # The same window as kan-obo-b_1968.json (old record, one reading a day), raw.
+    "kan-obo-b_raw_1968.json": {
+        "station": "KAN-OBO-B", "serial": "NoSerial-KAN-OBO-B",
+        "start": "1968-08-01T00:00:00Z", "end": "1968-09-30T23:59:59Z"},
+}
+
 # metadata.json: these stations' metadata, merged. QAA2017-03, GIOS2023-07 and KAN-OBO-B have
 # data fixtures; ILU16013T has two loggers; KAN2005-01 has two loggers, of which only one has
 # ground temperature sensors below the surface (the Agilent logger's are above it);
@@ -63,14 +77,21 @@ def _round(v):
 
 
 def record(base_url: str, name: str) -> int:
-    url = base_url.rstrip("/") + "/api/v2/measurements/daily?" + urllib.parse.urlencode(FIXTURES[name])
+    raw = name in RAW_FIXTURES
+    query = RAW_FIXTURES[name] if raw else FIXTURES[name]
+    endpoint = "raw" if raw else "daily"
+    url = base_url.rstrip("/") + f"/api/v2/measurements/{endpoint}?" + urllib.parse.urlencode(query)
     with urllib.request.urlopen(url, timeout=60) as resp:
         payload = json.load(resp)
-    for k in ("mean", "min", "max"):
-        payload["values"][k] = [[_round(v) for v in col] for col in payload["values"][k]]
+    if raw:
+        payload["values"] = [[_round(v) for v in col] for col in payload["values"]]
+    else:
+        for k in ("mean", "min", "max"):
+            payload["values"][k] = [[_round(v) for v in col] for col in payload["values"][k]]
     text = json.dumps(payload, separators=(",", ":"))
     (HERE / name).write_text(text + "\n", encoding="utf-8")
-    print(f"{name}: {len(payload['time'])} days, {len(payload['columns'])} columns, "
+    print(f"{name}: {len(payload['time'])} {'timestamps' if raw else 'days'}, "
+          f"{len(payload['columns'])} columns, "
           f"{len(text) // 1024} KB  <- {url}")
     return 0
 
@@ -98,10 +119,10 @@ def main(argv) -> int:
     ap.add_argument("names", nargs="*", help="fixture file names (default: all)")
     ap.add_argument("--base-url", default="http://localhost:8099")
     args = ap.parse_args(argv)
-    unknown = [n for n in args.names if n not in FIXTURES and n != METADATA]
+    unknown = [n for n in args.names if n not in FIXTURES and n not in RAW_FIXTURES and n != METADATA]
     if unknown:
         ap.error("unknown fixture(s): " + ", ".join(unknown))
-    for name in args.names or [*FIXTURES, METADATA]:
+    for name in args.names or [*FIXTURES, *RAW_FIXTURES, METADATA]:
         if name == METADATA:
             record_metadata(args.base_url)
         else:

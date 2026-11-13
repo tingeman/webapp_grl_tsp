@@ -17,6 +17,7 @@ class ConfigTest(unittest.TestCase):
         self.assertEqual(s.mdb_api_timeout_s, 30.0)
         self.assertEqual(s.mdb_api_max_parallel, 4)
         self.assertEqual(s.mdb_api_chunk_years, 3)
+        self.assertEqual(s.mdb_api_raw_chunk_years, 1)
         self.assertEqual(s.tsp_default_years, 10)
         self.assertEqual(s.tsp_earliest, datetime.date(1960, 8, 1))
 
@@ -24,12 +25,23 @@ class ConfigTest(unittest.TestCase):
         """settings read every variable from the environment"""
         s = config.load({
             "MDB_API_BASE_URL": URL, "MDB_API_TIMEOUT_S": "12.5", "MDB_API_MAX_PARALLEL": "2",
-            "MDB_API_CHUNK_YEARS": "2", "TSP_DEFAULT_YEARS": "7", "TSP_EARLIEST": "1967-08-01",
+            "MDB_API_CHUNK_YEARS": "2", "MDB_API_RAW_CHUNK_YEARS": "4",
+            "TSP_DEFAULT_YEARS": "7", "TSP_EARLIEST": "1967-08-01",
         })
         self.assertEqual(
             (s.mdb_api_timeout_s, s.mdb_api_max_parallel, s.mdb_api_chunk_years,
-             s.tsp_default_years, s.tsp_earliest),
-            (12.5, 2, 2, 7, datetime.date(1967, 8, 1)))
+             s.mdb_api_raw_chunk_years, s.tsp_default_years, s.tsp_earliest),
+            (12.5, 2, 2, 4, 7, datetime.date(1967, 8, 1)))
+
+    def test_raw_chunk_years_invalid(self):
+        """MDB_API_RAW_CHUNK_YEARS must be a whole number of 1 or more; empty means the default"""
+        for value in ("0", "-1", "1.5", "two"):
+            with self.subTest(value=value):
+                with self.assertRaises(config.ConfigError) as cm:
+                    config.load({"MDB_API_BASE_URL": URL, "MDB_API_RAW_CHUNK_YEARS": value})
+                self.assertIn("MDB_API_RAW_CHUNK_YEARS", str(cm.exception))
+        s = config.load({"MDB_API_BASE_URL": URL, "MDB_API_RAW_CHUNK_YEARS": " "})
+        self.assertEqual(s.mdb_api_raw_chunk_years, 1)
 
     def test_errors(self):
         """settings name every missing or invalid variable in one error"""

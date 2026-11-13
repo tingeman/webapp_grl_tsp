@@ -6,19 +6,23 @@ tests (its own container, run with the image's python).
 or in-process: make_server(fixtures_dir, port, host) returns a server (port 0: a free port,
 see server.server_port) whose serve_forever() answers the requests.
 
-The two endpoints the app uses, under any prefix (http://host/api/... and the production
+The endpoints the app uses, under any prefix (http://host/api/... and the production
 form http://host/mdb/api/... both work):
 
   GET <prefix>/api/v1/metadata             <fixtures-dir>/metadata.json (as recorded; the
                                            station/serial parameters are accepted, not applied)
   GET <prefix>/api/v2/measurements/daily   the recorded daily payloads of the device (DATA
                                            below), merged, cut to the requested period
+  GET <prefix>/api/v2/measurements/raw     the recorded raw payloads of the device (RAW_DATA
+                                           below), merged, cut to the requested timestamps
 
 The daily answer has the API's shape (request, time, columns, values {mean, min, max,
 count}, meta). Like the real API, start and end are inclusive and required, unknown
 parameters are refused, and only columns with data in the period are returned. The
 recorded payloads are daily aggregates, so the cut is by UTC day: a day is included if it
-lies in [start date, end date]. A device of the metadata without recorded data answers with
+lies in [start date, end date]. The raw answer has the same envelope (values: a list of
+arrays, one per column, aligned with time; resolution "raw"); the cut is by timestamp,
+start and end inclusive, and a column appears only if it has a value in the window. A device of the metadata without recorded data answers with
 an empty payload. Errors are {"error": {"code", "message", "details"}} with the real status
 codes: 400 INVALID_QUERY, 404 STATION_NOT_FOUND / SERIAL_NOT_FOUND / DEVEUI_NOT_FOUND.
 
@@ -26,7 +30,7 @@ Test controls (in-process):
   server.requests       list of (path, {param: value}) received so far
   server.force          None, or (status, body): API requests are answered with that status
                         and body (a dict is sent as JSON, bytes as they are)
-  server.force_only     None (all API requests) or "metadata" / "daily": what force applies to
+  server.force_only     None (all API requests) or "metadata" / "daily" / "raw": what force applies to
   server.delay          seconds to wait before answering an API request (default 0)
   server.max_inflight   the most API requests that were being answered at the same time
   server.reset()        clears all of the above
@@ -48,6 +52,12 @@ DATA = {
     ("QAA2017-03", "A522C4"): ["qaa2017-03_a522c4_2021.json"],
     ("GIOS2023-07", "A5444C"): ["gios2023-07_a5444c_2023a.json", "gios2023-07_a5444c_2023b.json"],
     ("KAN-OBO-B", "NoSerial-KAN-OBO-B"): ["kan-obo-b_1968.json"],
+}
+
+# (station, serial) -> recorded /raw payloads
+RAW_DATA = {
+    ("QAA2017-03", "A522C4"): ["qaa2017-03_a522c4_raw_2021-08.json"],
+    ("KAN-OBO-B", "NoSerial-KAN-OBO-B"): ["kan-obo-b_raw_1968.json"],
 }
 
 DAILY_PARAMS = {
@@ -101,37 +111,99 @@ class Recording:
         return days, cols, values
 
 
-def daily(server, params):
-    unknown = sorted(set(params) - DAILY_PARAMS)
-    if unknown:
-        return _error(400, "INVALID_QUERY", "Unsupported query parameters supplied.", {"params": unknown})
-    if not params.get("start") or not params.get("end"):
-        return _error(400, "INVALID_QUERY", "start and end are required.")
-    try:
-        start, end = _parse_time(params["start"]), _parse_time(params["end"])
-    except ValueError:
-        return _error(400, "INVALID_QUERY", "start and end must be ISO 8601 datetimes with a timezone.")
-    if start > end:
-        return _error(400, "INVALID_QUERY", "start must not be after end.")
+class RawRecording:
+    """The merged raw payloads of one device: columns (in order) and per key and timestamp
+    the value (cells without a value are left out)."""
+
+    def __init__(self, payloads):
+        self.columns = []
+        self.cells = {}          # key -> {datetime: value}
+        for p in payloads:
+            times = [_parse_time(t) for t in p["time"]]
+            for i, col in enumerate(p["columns"]):
+                key = col["key"]
+                if key not in self.cells:
+                    self.columns.append(col)
+                    self.cells[key] = {}
+                for t, v in zip(times, p["values"][i]):
+                    if v is not None:
+                        self.cells[key][t] = v
+
+    def payload(self, first: datetime, last: datetime):
+        """(times as ISO strings, columns, values) for first <= t <= last."""
+        cols = [c for c in self.columns if any(first <= t <= last for t in self.cells[c["key"]])]
+        times = sorted({t for c in cols for t in self.cells[c["key"]] if first <= t <= last})
+        values = [[self.cells[c["key"]].get(t) for t in times] for c in cols]
+        return [t.strftime("%Y-%m-%dT%H:%M:%SZ") for t in times], cols, values
+
+
+def _device(server, params):
+    """((station, serial), None) for the device the parameters select, or (None, error)."""
     meta = server.fixtures["metadata"]
     station, serial, deveui = params.get("station"), params.get("serial"), params.get("deveui")
     if deveui:
         if station or serial:
-            return _error(400, "INVALID_QUERY", "deveui cannot be combined with serial or station.")
+            return None, _error(400, "INVALID_QUERY", "deveui cannot be combined with serial or station.")
         devs = [d for d in meta["recording_devices"] if d["deveui"] == deveui]
         if not devs:
-            return _error(404, "DEVEUI_NOT_FOUND", "Recording device not found.", {"deveui": deveui})
-        key = (devs[0]["station_identifier"], devs[0]["serial"])
-    elif station and serial:
+            return None, _error(404, "DEVEUI_NOT_FOUND", "Recording device not found.", {"deveui": deveui})
+        return (devs[0]["station_identifier"], devs[0]["serial"]), None
+    if station and serial:
         if not any(s["identifier"] == station for s in meta["stations"]):
-            return _error(404, "STATION_NOT_FOUND", "Station not found.", {"station": station})
+            return None, _error(404, "STATION_NOT_FOUND", "Station not found.", {"station": station})
         if not any(d["station_identifier"] == station and d["serial"] == serial
                    for d in meta["recording_devices"]):
-            return _error(404, "SERIAL_NOT_FOUND", "Recording device not found.",
-                          {"serial": serial, "station": station})
-        key = (station, serial)
-    else:
-        return _error(400, "INVALID_QUERY", "The fake API needs station and serial, or deveui.")
+            return None, _error(404, "SERIAL_NOT_FOUND", "Recording device not found.",
+                                {"serial": serial, "station": station})
+        return (station, serial), None
+    return None, _error(400, "INVALID_QUERY", "The fake API needs station and serial, or deveui.")
+
+
+def _check_query(params):
+    """((start, end), None) or (None, error): the checks the daily and raw endpoints share."""
+    unknown = sorted(set(params) - DAILY_PARAMS)
+    if unknown:
+        return None, _error(400, "INVALID_QUERY", "Unsupported query parameters supplied.", {"params": unknown})
+    if not params.get("start") or not params.get("end"):
+        return None, _error(400, "INVALID_QUERY", "start and end are required.")
+    try:
+        start, end = _parse_time(params["start"]), _parse_time(params["end"])
+    except ValueError:
+        return None, _error(400, "INVALID_QUERY", "start and end must be ISO 8601 datetimes with a timezone.")
+    if start > end:
+        return None, _error(400, "INVALID_QUERY", "start must not be after end.")
+    return (start, end), None
+
+
+def raw(server, params):
+    period, err = _check_query(params)
+    if err:
+        return err
+    key, err = _device(server, params)
+    if err:
+        return err
+    rec = server.fixtures["raw"].get(key)
+    times, cols, values = rec.payload(*period) if rec else ([], [], [])
+    return 200, {
+        "request": {"deveui": params.get("deveui"), "serial": params.get("serial"),
+                    "station": params.get("station"),
+                    "start": params["start"], "end": params["end"], "filters": {}},
+        "time": times, "columns": cols, "values": values,
+        "meta": {"row_count": len(times), "column_count": len(cols), "format": "columnar",
+                 "resolution": "raw", "sorted": "timestamp_asc", "timezone": "UTC",
+                 "calibrated": params.get("calibrated", "true") != "false"},
+    }
+
+
+def daily(server, params):
+    period, err = _check_query(params)
+    if err:
+        return err
+    key, err = _device(server, params)
+    if err:
+        return err
+    start, end = period
+    deveui, serial, station = params.get("deveui"), params.get("serial"), params.get("station")
     rec = server.fixtures["daily"].get(key)
     days, cols, values = rec.payload(start.date(), end.date()) if rec else ([], [], {k: [] for k in VALUE_KEYS})
     return 200, {
@@ -171,6 +243,8 @@ class Handler(BaseHTTPRequestHandler):
             handler, endpoint = metadata, "metadata"
         elif url.path.endswith("/api/v2/measurements/daily"):
             handler, endpoint = daily, "daily"
+        elif url.path.endswith("/api/v2/measurements/raw"):
+            handler, endpoint = raw, "raw"
         else:
             self._send(404, b"not found")
             return
@@ -202,6 +276,7 @@ def load_fixtures(fixtures_dir):
     return {
         "metadata": read("metadata.json"),
         "daily": {key: Recording([read(n) for n in names]) for key, names in DATA.items()},
+        "raw": {key: RawRecording([read(n) for n in names]) for key, names in RAW_DATA.items()},
     }
 
 

@@ -4,6 +4,7 @@
     client.metadata()                      -> the /api/v1/metadata JSON (cached 10 min)
     stations(metadata)                     -> boreholes and their loggers, for the selectors
     client.daily(params, start, end)       -> DailyResult (payloads, per-request timing)
+    client.raw(params, start, end)         -> RawResult (same shape, every measurement)
 
 Every problem with the API (not reachable, timeout, an HTTP error with the API's JSON error
 shape ``{"error": {"code", "message", "details"}}``, an answer that is not the expected JSON)
@@ -12,7 +13,7 @@ client has already logged one WARNING line with the technical reason. No other e
 escapes for API problems.
 
 The client only reads: ``GET <base>/api/v1/metadata`` and ``GET
-<base>/api/v2/measurements/daily`` with ``station``/``serial`` (or ``deveui``), ``start`` and
+<base>/api/v2/measurements/daily`` and ``.../raw`` with ``station``/``serial`` (or ``deveui``), ``start`` and
 ``end``. It sends no ``calibrated`` or ``include_masked`` parameter: the API's defaults apply
 (calibrated values, masked values left out), and the app never corrects values itself.
 
@@ -20,7 +21,10 @@ Chunks (``chunks()``): a period is split at 1 August into requests of ``chunk_ye
 hydrological years, at most ``max_parallel`` in flight at once. The API's ``start`` and
 ``end`` are both inclusive on the raw timestamps, so a chunk ends one second before the next
 one starts (``...-07-31T23:59:59Z``): no measurement is fetched twice and none is missed. The
-last chunk ends at the end of the last day, or now if that is earlier.
+last chunk ends at the end of the last day, or now if that is earlier. ``raw`` takes
+datetimes too (a zoom window is shorter than a day): the period is then exactly start..end
+(inclusive), cut into chunks of ``raw_chunk_years`` (raw chunks are about 5 times larger than
+daily ones).
 
 Nothing is created at import or in the constructor apart from plain attributes and a lock:
 gunicorn imports the app with --preload and then forks, so thread pools and connections are
@@ -77,6 +81,11 @@ class DailyResult:
         return sum(r.bytes for r in self.requests)
 
 
+class RawResult(DailyResult):
+    """The /raw JSON of each chunk (``values`` is a list of arrays, one per column, aligned
+    with ``time``), per-request timing and wall time, as DailyResult."""
+
+
 # ---- chunks ---------------------------------------------------------------------------------
 
 def _utc(day: dt.date) -> dt.datetime:
@@ -84,18 +93,23 @@ def _utc(day: dt.date) -> dt.datetime:
 
 
 def chunks(start: dt.date, end: dt.date, years: int, now: dt.datetime | None = None):
-    """(start, end) request parameters covering the days start..end (both inclusive) in
-    pieces of ``years`` hydrological years. Consecutive pieces touch without overlap (end =
-    next start - 1 s); the last piece ends at the end of ``end`` or ``now``, whichever is
-    earlier. Empty if the period lies entirely in the future."""
+    """(start, end) request parameters covering start..end in pieces of ``years`` hydrological
+    years. With dates the days start..end are covered (both inclusive); with datetimes
+    (timezone-aware, or taken as UTC) exactly start..end. Consecutive pieces touch without
+    overlap (end = next start - 1 s); the last piece ends at the end of ``end`` or ``now``,
+    whichever is earlier. Empty if the period lies entirely in the future."""
     if years < 1:
         raise ValueError("years must be 1 or more")
     now = (now or dt.datetime.now(dt.timezone.utc)).replace(microsecond=0)
-    first = _utc(start)
-    last = min(_utc(end) + dt.timedelta(days=1) - dt.timedelta(seconds=1), now)
+    if isinstance(start, dt.datetime):
+        first = _as_utc(start).replace(microsecond=0)
+        last = min(_as_utc(end).replace(microsecond=0), now)
+    else:
+        first = _utc(start)
+        last = min(_utc(end) + dt.timedelta(days=1) - dt.timedelta(seconds=1), now)
     if last < first:
         return []
-    hydro_year = start.year if start.month >= 8 else start.year - 1
+    hydro_year = first.year if first.month >= 8 else first.year - 1
     out = []
     lo = first
     boundary_year = hydro_year + years
@@ -106,6 +120,10 @@ def chunks(start: dt.date, end: dt.date, years: int, now: dt.datetime | None = N
         lo = boundary
         boundary_year += years
     return out
+
+
+def _as_utc(t: dt.datetime) -> dt.datetime:
+    return t.replace(tzinfo=dt.timezone.utc) if t.tzinfo is None else t.astimezone(dt.timezone.utc)
 
 
 # ---- metadata -------------------------------------------------------------------------------
@@ -176,18 +194,20 @@ def device_name(device: str) -> str:
 
 class Client:
     def __init__(self, base_url: str, timeout_s: float = 30.0, max_parallel: int = 4,
-                 chunk_years: int = 3):
+                 chunk_years: int = 3, raw_chunk_years: int = 1):
         self.base_url = base_url.rstrip("/")
         self.timeout_s = timeout_s
         self.max_parallel = max_parallel
         self.chunk_years = chunk_years
+        self.raw_chunk_years = raw_chunk_years
         self._lock = threading.Lock()
         self._metadata = None           # (monotonic time, JSON)
 
     @classmethod
     def from_settings(cls, settings) -> "Client":
         return cls(settings.mdb_api_base_url, settings.mdb_api_timeout_s,
-                   settings.mdb_api_max_parallel, settings.mdb_api_chunk_years)
+                   settings.mdb_api_max_parallel, settings.mdb_api_chunk_years,
+                   settings.mdb_api_raw_chunk_years)
 
     def clear_cache(self):
         with self._lock:
@@ -240,28 +260,34 @@ class Client:
             self._metadata = (time.monotonic(), data)
         return data
 
-    def _chunk(self, params: dict, start: str, end: str):
-        data, seconds, size = self._get("/api/v2/measurements/daily",
+    def _chunk(self, kind: str, params: dict, start: str, end: str):
+        data, seconds, size = self._get(f"/api/v2/measurements/{kind}",
                                         {**params, "start": start, "end": end})
         if not all(k in data for k in ("time", "columns", "values")):
-            raise ApiError(texts.API_INVALID, "daily answer without time/columns/values")
+            raise ApiError(texts.API_INVALID, f"{kind} answer without time/columns/values")
+        if kind == "raw":
+            values = data["values"]
+            if (not isinstance(values, list) or not isinstance(data["time"], list)
+                    or not isinstance(data["columns"], list)
+                    or len(values) != len(data["columns"])
+                    or not all(isinstance(v, list) and len(v) == len(data["time"]) for v in values)):
+                raise ApiError(texts.API_INVALID,
+                               "raw values are not one array per column aligned with time")
         return data, RequestTiming(start, end, seconds, size)
 
-    def daily(self, params: dict, start: dt.date, end: dt.date,
-              now: dt.datetime | None = None) -> DailyResult:
-        """The daily aggregates of start..end (dates, inclusive) for one logger (params from
-        device_params), in chunks, at most max_parallel at once. Raises ApiError."""
-        pieces = chunks(start, end, self.chunk_years, now)
+    def _fetch(self, kind: str, params: dict, pieces: list, start, end):
+        """(payloads, timings, wall seconds) of the chunk requests, at most max_parallel at
+        once; raises ApiError (one WARNING logged)."""
         t0 = time.perf_counter()
         results: list = [None] * len(pieces)
         try:
             if len(pieces) == 1:
-                results[0] = self._chunk(params, *pieces[0])
+                results[0] = self._chunk(kind, params, *pieces[0])
             elif pieces:
                 pool = ThreadPoolExecutor(max_workers=min(self.max_parallel, len(pieces)),
                                           thread_name_prefix="mdb-api")
                 try:
-                    futures = {pool.submit(self._chunk, params, s, e): i
+                    futures = {pool.submit(self._chunk, kind, params, s, e): i
                                for i, (s, e) in enumerate(pieces)}
                     done, _ = wait(futures, return_when=FIRST_EXCEPTION)
                     for f in done:
@@ -273,11 +299,27 @@ class Client:
                     # after an error: drop the queued chunks, do not wait for running ones
                     pool.shutdown(wait=False, cancel_futures=True)
         except ApiError as e:
-            logger.warning("API daily failed: %s (%s, %s..%s, %d request(s))",
-                           e.reason, _describe(params), start, end, len(pieces))
+            logger.warning("API %s failed: %s (%s, %s..%s, %d request(s))",
+                           kind, e.reason, _describe(params), start, end, len(pieces))
             raise
         wall = time.perf_counter() - t0
-        return DailyResult([r[0] for r in results], [r[1] for r in results], wall)
+        return [r[0] for r in results], [r[1] for r in results], wall
+
+    def daily(self, params: dict, start: dt.date, end: dt.date,
+              now: dt.datetime | None = None) -> DailyResult:
+        """The daily aggregates of start..end (dates, inclusive) for one logger (params from
+        device_params), in chunks, at most max_parallel at once. Raises ApiError."""
+        pieces = chunks(start, end, self.chunk_years, now)
+        return DailyResult(*self._fetch("daily", params, pieces, start, end))
+
+    def raw(self, params: dict, start: dt.date | dt.datetime, end: dt.date | dt.datetime,
+            now: dt.datetime | None = None) -> RawResult:
+        """Every measurement of start..end for one logger, in chunks of raw_chunk_years, at
+        most max_parallel at once. Dates cover whole days (inclusive); datetimes (UTC if
+        naive) give exactly start..end, so a window of minutes is one request. Raises
+        ApiError."""
+        pieces = chunks(start, end, self.raw_chunk_years, now)
+        return RawResult(*self._fetch("raw", params, pieces, start, end))
 
 
 def _describe(params: dict) -> str:

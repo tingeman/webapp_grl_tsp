@@ -15,7 +15,7 @@ and created on first use:
     api_url(server)            its base URL in the production form (http://.../mdb)
     settings(base_url, **env)  app settings (config.load) pointed at a URL
     open_page(base_url, **env) a new app (app.create_app) and a dash_page.Page on it, opened
-    requests_to(server, endpoint)  the query parameters of the requests to "daily"/"metadata"
+    requests_to(server, endpoint)  the query parameters of the requests to "daily"/"raw"/"metadata"
     silent_port(), closed_port()   for timeout and connection-refused tests
 
 Import it first in every test module:  import support  # noqa: F401
@@ -56,7 +56,8 @@ def api_url(server) -> str:
 
 
 def requests_to(server, endpoint: str) -> list:
-    suffix = {"daily": "/api/v2/measurements/daily", "metadata": "/api/v1/metadata"}[endpoint]
+    suffix = {"daily": "/api/v2/measurements/daily", "raw": "/api/v2/measurements/raw",
+              "metadata": "/api/v1/metadata"}[endpoint]
     return [params for path, params in list(server.requests) if path.endswith(suffix)]
 
 
