@@ -124,6 +124,25 @@ def _ground_columns(columns) -> list[tuple[int, str, float]]:
     return out
 
 
+def ground_sensors(payloads) -> tuple[list[str], dict[str, float]]:
+    """The ground temperature sensors of several payloads: (keys shallow to deep, depth by key).
+
+    The one column-selection rule of the app (daily and raw): ``GroundTemperature`` with
+    ``relative_z <= 0``; if several columns share a depth, the first in API order (payload
+    order, then column order) wins.
+    """
+    depth_of: dict[str, float] = {}
+    taken: set[float] = set()
+    for p in payloads:
+        for _, key, depth in _ground_columns(p.get("columns") or []):
+            if key in depth_of or depth in taken:
+                continue
+            depth_of[key] = depth
+            taken.add(depth)
+    keys = sorted(depth_of, key=lambda k: depth_of[k])   # shallow to deep (depths are unique)
+    return keys, depth_of
+
+
 def _floats(values) -> np.ndarray:
     """JSON list (None for no data) to a float array (NaN for no data)."""
     return np.array(values, dtype=float)
@@ -135,16 +154,7 @@ def parse_daily(payloads) -> DailyData:
         payloads = [payloads]
     payloads = list(payloads)
 
-    # Sensors: first column per depth, in payload and column order
-    depth_of: dict[str, float] = {}
-    taken: set[float] = set()
-    for p in payloads:
-        for _, key, depth in _ground_columns(p.get("columns") or []):
-            if key in depth_of or depth in taken:
-                continue
-            depth_of[key] = depth
-            taken.add(depth)
-    keys = sorted(depth_of, key=lambda k: depth_of[k])   # shallow to deep (depths are unique)
+    keys, depth_of = ground_sensors(payloads)
     row_of = {k: r for r, k in enumerate(keys)}
 
     all_days = [np.array(p.get("time") or [], dtype="datetime64[D]") for p in payloads]
