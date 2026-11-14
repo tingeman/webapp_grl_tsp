@@ -8,10 +8,18 @@ by tests/run.sh (docker exec <app> python /tests/smoke_check.py <check>), agains
              (tests/dash_page.py): the borehole list comes from the API (the fake API of
              tests/fake_api.py); choosing QAA2017-03 and Load gives the trumpet of 2021-2022
              with "ALT: 1.97 m"; the year slider set to 2022 gives the trumpet of 2022-2023
+  callback_raw  the same borehole with the Daily switch off and Load: the time series comes
+             from /raw (the page's ts-graph has traces) and the label under it says
+             "All measurements" or "Thinned: ..."
+  concurrency  the fake API is made slow (GET /__delay); 3 Loads run at the same time and
+             while they are in flight GET /app/tsp/ must answer within 2 s (the gunicorn
+             workers are threaded); all Loads must succeed
 """
 import json
 import re
 import sys
+import threading
+import time
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -97,6 +105,67 @@ def check_callback():
     print(f"OK load and slider: {title.replace('<br>', ' | ')} -> {title2.split('<br>')[1]}")
 
 
+def check_callback_raw():
+    page = dash_page.Page(get_json, post_json, PREFIX).open()
+    page.set("station.value", "QAA2017-03")
+    page.set("ts-daily.value", False)
+    page.click("load")
+    traces = (page.value("ts-graph.figure") or {}).get("data") or []
+    resolution = page.text("ts-resolution.children")
+    if not traces:
+        fail(f"raw load without time series traces (message: {page.text('message.children')})")
+    if not (resolution.startswith("All measurements") or resolution.startswith("Thinned:")):
+        fail(f"raw load: resolution text {resolution!r} (message: {page.text('message.children')})")
+    print(f"OK raw load: {len(traces)} traces, {resolution}")
+
+
+def check_concurrency(loads=3, delay=6.0, limit=2.0):
+    pages = []
+    for _ in range(loads):
+        page = dash_page.Page(get_json, post_json, PREFIX).open()
+        page.set("station.value", "QAA2017-03")
+        pages.append(page)
+    results = [None] * loads
+
+    def load(i):
+        t0 = time.perf_counter()
+        try:
+            pages[i].click("load")
+            results[i] = (time.perf_counter() - t0, pages[i].value("trumpet-graph.figure"),
+                          pages[i].text("message.children"))
+        except SystemExit:      # fail() inside a thread: the HTTP error is the result
+            results[i] = (time.perf_counter() - t0, None, "request failed")
+        except Exception as e:
+            results[i] = (time.perf_counter() - t0, None, repr(e))
+
+    # the API answers slowly from now on, so every Load stays in flight for seconds
+    _open(f"http://mdb-api:8099/__delay?s={delay}")
+    try:
+        threads = [threading.Thread(target=load, args=(i,)) for i in range(loads)]
+        for t in threads:
+            t.start()
+        time.sleep(1.0)         # all Loads are being served
+        t0 = time.perf_counter()
+        status, _ = get(PREFIX)
+        index_s = time.perf_counter() - t0
+        for t in threads:
+            t.join(120)
+    finally:
+        _open("http://mdb-api:8099/__delay?s=0")
+    alive = sum(t.is_alive() for t in threads)
+    if alive or any(r is None for r in results):
+        fail(f"{alive} Loads did not finish")
+    bad = [r[2] for r in results if not r[1]]
+    if bad:
+        fail(f"{len(bad)} of {loads} Loads failed: {bad[0]}")
+    if status != 200 or index_s > limit:
+        fail(f"GET {PREFIX} during {loads} slow Loads: HTTP {status} after {index_s:.1f} s "
+             f"(limit {limit:g} s); Loads took {max(r[0] for r in results):.1f} s")
+    print(f"OK {loads} concurrent Loads (up to {max(r[0] for r in results):.1f} s each), "
+          f"GET {PREFIX} answered in {index_s:.2f} s meanwhile")
+
+
 if __name__ == "__main__":
-    {"index": check_index, "callback": check_callback}.get(
+    {"index": check_index, "callback": check_callback, "callback_raw": check_callback_raw,
+     "concurrency": check_concurrency}.get(
         sys.argv[1] if len(sys.argv) > 1 else "", lambda: fail(__doc__))()

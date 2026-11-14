@@ -28,6 +28,8 @@ class Settings:
     mdb_api_max_parallel: int = 4
     # 3: measured on the dev API (2026-11-10), see webapp_grl_tsp.env.example
     mdb_api_chunk_years: int = 3
+    # raw chunks are about 5 times larger than daily ones: one year of QAA raw took 2.9 s
+    mdb_api_raw_chunk_years: int = 1
     tsp_default_years: int = 10
     tsp_earliest: datetime.date = datetime.date(1960, 8, 1)
 
@@ -75,6 +77,7 @@ _FIELDS = {
     "MDB_API_TIMEOUT_S": ("mdb_api_timeout_s", _positive_float),
     "MDB_API_MAX_PARALLEL": ("mdb_api_max_parallel", _positive_int),
     "MDB_API_CHUNK_YEARS": ("mdb_api_chunk_years", _positive_int),
+    "MDB_API_RAW_CHUNK_YEARS": ("mdb_api_raw_chunk_years", _positive_int),
     "TSP_DEFAULT_YEARS": ("tsp_default_years", _positive_int),
     "TSP_EARLIEST": ("tsp_earliest", _date),
 }

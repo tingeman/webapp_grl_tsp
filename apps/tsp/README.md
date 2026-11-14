@@ -22,6 +22,13 @@ Plan and status: `dtu_sus_web_server/docs/plan/PLAN_tsp-app.md`.
 - **Time series**: the daily mean per sensor, coloured by depth, lines broken at gaps of more
   than 7 days (sparse old records get markers), hover with the day's min and max, a band
   for the selected year, "All on"/"All off".
+- **Daily switch** (above the time series): on shows the daily means, as before. Off shows
+  every measurement at the logging frequency, from `/api/v2/measurements/raw` (the period in
+  chunks of `MDB_API_RAW_CHUNK_YEARS` years, default 1). Where the measurements are dense, the
+  series is thinned to the min and max per time bin, at most 2000 points per sensor, and the
+  label under the graph says "Thinned: min/max per ~<bin>"; otherwise it says "All
+  measurements". Zooming re-fetches the visible window, so a short enough window shows every
+  measurement. The trumpets always use the daily data.
 - **Trumpet curve** (pypf style, as the owner's poster figures): max, min and average versus
   depth for the year chosen with the slider, in "daily means" (pypf, default) or "daily
   extremes" mode, active layer and permafrost shading at the ALT, legend with hole, period,
@@ -66,7 +73,8 @@ with their defaults. Only `MDB_API_BASE_URL` is required: the root under which
 
 A missing or invalid value stops the app at start with one log line,
 `Configuration error: <variable> ...`, naming every problem, and exit code 4. The production
-command runs gunicorn with `--preload`, so this happens before any worker starts: the
+command runs gunicorn (2 workers x 4 threads, `--worker-class gthread`; the app is I/O-bound,
+so threads keep page loads and the healthcheck responsive during slow Loads) with `--preload`, so this happens before any worker starts: the
 container stops and never becomes healthy (`docker compose up --wait` fails with the reason
 in the log), and no broken page is ever served.
 
@@ -110,14 +118,16 @@ containers run with `--network none` or on a private `--internal` network.
   client and page tests run the fake API (`tests/fake_api.py`) in a thread and drive the
   page through its callbacks like a browser (`tests/dash_page.py`, the Flask test client):
   they check what the user sees and which API requests are made, not how the code is split.
-- **Image**: user `tsp` (uid/gid 30001), gunicorn without `--reload`, HEALTHCHECK on
+- **Image**: user `tsp` (uid/gid 30001), gunicorn (2 gthread workers x 4 threads) without `--reload`, HEALTHCHECK on
   `/app/tsp/`, `pip check`, packages and the app import, no IPython/ipdb in the release
   image, and the Dockerfile's `ARG PYTHON_IMAGE` equals `TSP_PYTHON_IMAGE` (by digest) with
   `prod` as the last stage.
 - **Smoke** (skipped by `--quick`): the fake API in its own container and the image with its
   own command on a private `--internal` network; the app becomes healthy (polled, no fixed
   sleep), `GET /app/tsp/` returns the Dash page with local stylesheets, a Load of
-  QAA2017-03 gives the trumpet with `ALT: 1.97 m` and the slider another year, gunicorn is
+  QAA2017-03 gives the trumpet with `ALT: 1.97 m` and the slider another year, a raw-mode
+  Load (Daily switch off) gives time series traces and a resolution label, 3 concurrent slow
+  Loads leave `GET /app/tsp/` fast, gunicorn is
   PID 1 as uid 30001, no traceback in the log; without `MDB_API_BASE_URL` the container
   stops with the one-line configuration error.
 

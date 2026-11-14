@@ -16,7 +16,10 @@ Component ids (used by callbacks.py and the tests):
     timing-server          the other timing figures of the last load
     t0                     dcc.Store: browser time of the last click (clientside)
     data                   dcc.Store: the trumpets of the loaded record (see callbacks.py)
+    ts-daily               dbc.Switch: time series as daily means (on) or every measurement (off)
+    ts-view                dcc.Store: trace key order and zoomed x window of ts-graph (callbacks.py)
     ts-graph               time series
+    ts-resolution          what the time series shows (daily means / all / thinned)
     year, year-label       year slider and the selected year's description
     mode                   "means" / "extremes"
     trumpet-graph          trumpet curve
@@ -137,6 +140,7 @@ def build(settings):
         dcc.Store(id="stations"),
         dcc.Store(id="data"),
         dcc.Store(id="t0"),
+        dcc.Store(id="ts-view"),
         html.Header(dbc.Container([
             html.H1(texts.TITLE, className="tsp-title"),
             html.P(texts.SUBTITLE, className="tsp-subtitle"),
@@ -147,10 +151,16 @@ def build(settings):
             dcc.Loading(html.Div(id="message"), type="dot", delay_show=200,
                         overlay_style={"visibility": "visible"}),
             timing_panel(),
-            dbc.Card(dbc.CardBody(dcc.Loading(dcc.Graph(
-                id="ts-graph", figure=figures.empty_figure(texts.TS_EMPTY),
-                config={"displaylogo": False, "responsive": True}),
-                type="circle", delay_show=400)), className="tsp-card mb-3"),
+            dbc.Card(dbc.CardBody([
+                html.Div(dbc.Switch(id="ts-daily", label=texts.TS_SWITCH, value=True,
+                                    className="mb-0"),
+                         title=texts.TS_SWITCH_HELP, className="d-flex justify-content-end"),
+                dcc.Loading(dcc.Graph(
+                    id="ts-graph", figure=figures.empty_figure(texts.TS_EMPTY),
+                    config={"displaylogo": False, "responsive": True}),
+                    type="circle", delay_show=400),
+                html.Div(id="ts-resolution", className="text-muted small"),
+            ]), className="tsp-card mb-3"),
             trumpet_section(),
             html.Footer(texts.FOOTER, className="tsp-footer"),
         ], fluid="xl", className="tsp-main"),
