@@ -95,16 +95,37 @@ def sparse(s: dict) -> bool:
     return len(s["mean"]) - gaps < 3 * (gaps + 1)
 
 
+RAW_MARKERS_MAX = 300      # raw lines with at most this many points also get markers
+
+
+def raw_mode(s: dict) -> str:
+    """Trace mode of a raw series: markers too when there are few points (a zoomed-in view,
+    old manual readings), so single points stay visible."""
+    n = sum(1 for v in s["mean"] if v is not None)
+    return "lines+markers" if n <= RAW_MARKERS_MAX else "lines"
+
+
 def timeseries_figure(series: list[dict], station: str, device: str,
-                      year: int | None = None) -> go.Figure:
-    """One line per sensor (daily mean), coloured by depth, breaks at gaps (None points),
-    hover with the day's min and max; a light band marks ``year``. Sparse series (see
-    ``sparse``) are drawn with markers too."""
+                      year: int | None = None, resolution: str = "daily",
+                      revision: str | None = None) -> go.Figure:
+    """One line per sensor, coloured by depth, breaks at gaps (None points); a light band
+    marks ``year``. ``resolution`` "daily" (default): daily means, hover with the day's min
+    and max, sparse series (see ``sparse``) with markers too. "raw": the measurements
+    (rawseries.thin items), hover with depth, time and value, ``meta`` of each trace = the
+    column key (for matching when a zoom replaces the data). ``revision``: the figure's
+    ``uirevision`` (default station|device); a new value resets the user's zoom."""
     if not series:
         return empty_figure(texts.TS_EMPTY)
+    raw = resolution == "raw"
     fig = go.Figure()
     for s, color in zip(series, depth_colors(len(series))):
         name = texts.TS_TRACE.format(depth=s["depth"])
+        if raw:
+            fig.add_trace(go.Scatter(
+                x=s["dates"], y=s["mean"], name=name, meta=s["key"], mode=raw_mode(s),
+                line=dict(color=color, width=1.5), marker=dict(color=color, size=4),
+                connectgaps=False, hovertemplate=texts.TS_HOVER_RAW.format(name=name)))
+            continue
         fig.add_trace(go.Scatter(
             x=s["dates"], y=s["mean"], customdata=list(zip(s["min"], s["max"])),
             name=name, mode="lines+markers" if sparse(s) else "lines",
@@ -114,7 +135,7 @@ def timeseries_figure(series: list[dict], station: str, device: str,
     n = len(series)
     fig.update_layout(
         **_base_layout(TS_HEIGHT),
-        title=dict(text=texts.TS_TITLE.format(station=station, device=device),
+        title=dict(text=(texts.TS_TITLE_RAW if raw else texts.TS_TITLE).format(station=station, device=device),
                    x=0, xref="paper", xanchor="left", font=dict(size=15)),
         margin=dict(l=60, r=20, t=80, b=40),
         xaxis=dict(type="date", showgrid=True, gridcolor="#e9ecef", showline=True,
@@ -136,7 +157,7 @@ def timeseries_figure(series: list[dict], station: str, device: str,
                 dict(label=texts.TS_ALL_OFF, method="restyle",
                      args=[{"visible": ["legendonly"] * n}]),
             ])],
-        uirevision=f"{station}|{device}",
+        uirevision=revision or f"{station}|{device}",
     )
     return fig
 

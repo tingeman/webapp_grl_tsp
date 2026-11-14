@@ -3,9 +3,11 @@ via tests/dash_page.py and the Flask test client), against the fake API: what a 
 after choosing, loading and sliding, and which API requests that takes."""
 import datetime as dt
 import unittest
+from unittest import mock
 
 import support
 
+import callbacks
 import dash_page
 import texts
 
@@ -191,6 +193,267 @@ class PageTest(unittest.TestCase):
         server.delay = 1.0
         page.click("load")
         self.assertIn("did not answer within 0.2 s", page.text("message.children"))
+
+
+# ---- the time series in full resolution (switch "Daily", zoom) ---------------------------
+
+MONTH = ("2021-08-01", "2021-08-31")        # the raw fixture's month (one hourly record)
+YEAR = ("2021-08-01", "2022-08-01")         # the golden year (years 2021 and 2022)
+ERROR_500 = (500, {"error": {"code": "INTERNAL_ERROR", "message": "Database unavailable.",
+                             "details": {}}})
+
+
+def loaded_ts(daily=True, period=MONTH, **env):
+    """QAA2017-03 loaded for ``period`` with the Daily switch on or off."""
+    server = support.api()
+    page = support.open_page(support.api_url(server), **env)
+    page.set("station.value", "QAA2017-03")
+    page.set("period.start_date", period[0])
+    page.set("period.end_date", period[1])
+    if not daily:
+        page.set("ts-daily.value", False)
+    page.click("load")
+    return server, page
+
+
+def ts_traces(page):
+    return page.value("ts-graph.figure")["data"]
+
+
+def xs(trace):
+    return dash_page.array(trace["x"])
+
+
+def window_request(server):
+    """(start, end) of the only raw request."""
+    (params,) = support.requests_to(server, "raw")
+    return params["start"], params["end"]
+
+
+def revision(page):
+    return page.value("ts-graph.figure")["layout"]["uirevision"]
+
+
+def zoom_to(page, lo, hi):
+    page.set("ts-graph.relayoutData", {"xaxis.range[0]": lo, "xaxis.range[1]": hi})
+
+
+class FullResolutionTest(unittest.TestCase):
+
+    def test_switch_on_load_is_daily_only(self):
+        """switch on (default) + Load requests only daily and draws the daily means as before"""
+        server, page = loaded_ts()
+        self.assertTrue(page.value("ts-daily.value"))
+        self.assertEqual(support.requests_to(server, "raw"), [])
+        self.assertEqual(page.text("ts-resolution.children"), texts.TS_RES_DAILY)
+        traces = ts_traces(page)
+        self.assertEqual(len(traces), 20)
+        self.assertNotIn("meta", traces[0])
+        self.assertIn("min", traces[0]["hovertemplate"])
+        self.assertEqual(page.value("ts-graph.figure")["layout"]["shapes"][0]["x0"], "2021-08-01")
+
+    def test_switch_off_load_draws_raw(self):
+        """switch off + Load requests daily and raw and draws raw traces in the daily order, labelled all measurements"""
+        _, page_d = loaded_ts()
+        server, page = loaded_ts(daily=False)
+        self.assertGreaterEqual(len(support.requests_to(server, "daily")), 1)
+        self.assertEqual(window_request(server), ("2021-08-01T00:00:00Z", "2021-08-31T23:59:59Z"))
+        daily, raw = ts_traces(page_d), ts_traces(page)
+        self.assertEqual([t["name"] for t in raw], [t["name"] for t in daily])
+        self.assertEqual([t["line"]["color"] for t in raw], [t["line"]["color"] for t in daily])
+        self.assertEqual(len({t["meta"] for t in raw}), 20)
+        self.assertEqual(len(xs(raw[0])), 744)
+        self.assertNotIn("min", raw[0]["hovertemplate"])
+        self.assertIn("0.1 m", raw[0]["hovertemplate"])
+        self.assertEqual(page.text("ts-resolution.children"), texts.TS_RES_ALL)
+        self.assertEqual(page.value("ts-graph.figure")["layout"]["shapes"][0]["x0"], "2021-08-01")
+        self.assertIn("Loaded QAA2017-03", page.text("message.children"))
+        self.assertIn(texts.TIMING_REQUESTS, page.text("timing-server.children"))
+
+    def test_switch_off_load_thinned_label(self):
+        """a dense window is thinned and the label says so with the bin width"""
+        with mock.patch.object(callbacks, "RAW_MAX_POINTS", 100):
+            _, page = loaded_ts(daily=False)
+        label = page.text("ts-resolution.children")
+        self.assertEqual(label, "Thinned: min/max per ~15 h (zoom in for all measurements)")
+        self.assertLessEqual(len(xs(ts_traces(page)[0])), 101)
+
+    def test_toggle_refetches_stored_period_and_keeps_year_band(self):
+        """toggling with data re-fetches the stored period in the other resolution and keeps the year band"""
+        server, page = loaded_ts(period=YEAR)
+        page.set("year.value", 2022)
+        server.reset()
+        page.set("ts-daily.value", False)
+        self.assertEqual(support.requests_to(server, "daily"), [])
+        raw = support.requests_to(server, "raw")      # one hydrological year per request
+        self.assertEqual((raw[0]["start"], raw[-1]["end"]),
+                         ("2021-08-01T00:00:00Z", "2022-08-01T23:59:59Z"))
+        self.assertIn("meta", ts_traces(page)[0])
+        self.assertEqual(page.value("ts-graph.figure")["layout"]["shapes"][0]["x0"], "2022-08-01")
+        self.assertEqual(page.text("ts-resolution.children"), texts.TS_RES_ALL)
+        server.reset()
+        page.set("ts-daily.value", True)
+        self.assertEqual(support.requests_to(server, "raw"), [])
+        self.assertEqual(len(support.requests_to(server, "daily")), 1)
+        self.assertNotIn("meta", ts_traces(page)[0])
+        self.assertEqual(page.value("ts-graph.figure")["layout"]["shapes"][0]["x0"], "2022-08-01")
+        self.assertEqual(page.text("ts-resolution.children"), texts.TS_RES_DAILY)
+
+    def test_toggle_while_zoomed_fetches_visible_window(self):
+        """a zoom in daily mode makes no request; toggling to raw afterwards fetches only the zoomed window"""
+        server, page = loaded_ts()
+        server.reset()
+        zoom_to(page, "2021-08-10 00:00:00", "2021-08-12 06:00:00")      # daily: no request
+        self.assertEqual(server.requests, [])
+        page.set("ts-daily.value", False)
+        self.assertEqual(support.requests_to(server, "daily"), [])
+        self.assertEqual(window_request(server), ("2021-08-10T00:00:00Z", "2021-08-12T06:00:00Z"))
+        x = xs(ts_traces(page)[0])
+        self.assertEqual((x[0], x[-1]), ("2021-08-10T00:00:00", "2021-08-12T06:00:00"))
+
+    def test_toggle_without_data_makes_no_request(self):
+        """toggling the switch before anything is loaded does nothing and requests nothing"""
+        server = support.api()
+        page = support.open_page(support.api_url(server))
+        before = page.value("ts-graph.figure")
+        server.reset()
+        page.set("ts-daily.value", False)
+        page.set("ts-daily.value", True)
+        self.assertEqual(server.requests, [])
+        self.assertEqual(page.value("ts-graph.figure"), before)
+
+    def test_zoom_requests_window_and_patches_by_key(self):
+        """a zoom in raw mode requests raw for the window only (clipped to the period) and patches traces by key"""
+        server, page = loaded_ts(daily=False)
+        keys = [t["meta"] for t in ts_traces(page)]
+        self.assertEqual(page.value("ts-view.data")["keys"], keys)
+        page.value("ts-view.data")["keys"][0] = "no-such-sensor"     # no data for it in the answer
+        server.reset()
+        page.set("ts-graph.relayoutData", {"xaxis.range[0]": "2021-08-03 12:34:56.789",
+                                           "xaxis.range[1]": "2021-08-04 12:00:00.000",
+                                           "yaxis.range[0]": -5, "yaxis.range[1]": 5})
+        self.assertEqual(support.requests_to(server, "daily"), [])
+        self.assertEqual(window_request(server), ("2021-08-03T12:34:56Z", "2021-08-04T12:00:00Z"))
+        traces = ts_traces(page)
+        self.assertEqual(xs(traces[0]), [])
+        x = xs(traces[1])
+        self.assertEqual((x[0], x[-1]), ("2021-08-03T13:00:00", "2021-08-04T12:00:00"))
+        self.assertEqual(page.text("ts-resolution.children"), texts.TS_RES_ALL)
+        server.reset()
+        page.set("ts-graph.relayoutData", {"xaxis.range": ["2021-07-20 00:00:00", "2021-08-02 00:00:00"]})
+        self.assertEqual(window_request(server), ("2021-08-01T00:00:00Z", "2021-08-02T00:00:00Z"))
+
+    def test_zoom_thinned_view_label(self):
+        """zooming in to a window with few points changes the label from thinned to all measurements"""
+        with mock.patch.object(callbacks, "RAW_MAX_POINTS", 100):
+            _, page = loaded_ts(daily=False)
+            self.assertIn("Thinned", page.text("ts-resolution.children"))
+            zoom_to(page, "2021-08-03 00:00:00", "2021-08-04 00:00:00")
+            self.assertEqual(page.text("ts-resolution.children"), texts.TS_RES_ALL)
+            page.set("ts-graph.relayoutData", {"xaxis.autorange": True, "yaxis.autorange": True})
+            self.assertIn("Thinned", page.text("ts-resolution.children"))
+
+    def test_autorange_returns_to_overview(self):
+        """an x autorange (reset axes) fetches the whole period again"""
+        server, page = loaded_ts(daily=False)
+        zoom_to(page, "2021-08-03 00:00:00", "2021-08-04 00:00:00")
+        self.assertEqual(len(xs(ts_traces(page)[1])), 25)
+        server.reset()
+        page.set("ts-graph.relayoutData", {"xaxis.autorange": True})
+        self.assertEqual(window_request(server), ("2021-08-01T00:00:00Z", "2021-08-31T23:59:59Z"))
+        self.assertEqual(len(xs(ts_traces(page)[1])), 744)
+
+    def test_other_relayouts_make_no_request(self):
+        """zoom in daily mode, autosize and y-only relayouts make no request and change nothing"""
+        server, page = loaded_ts()
+        server.reset()
+        zoom_to(page, "2021-08-03", "2021-08-04")
+        self.assertEqual(server.requests, [])
+        server, page = loaded_ts(daily=False)
+        before = page.value("ts-graph.figure")
+        server.reset()
+        for relayout in ({"autosize": True}, {"yaxis.range[0]": -3, "yaxis.range[1]": 2},
+                         {"yaxis.autorange": True}, {"xaxis.range[0]": "nonsense", "xaxis.range[1]": "x"},
+                         {"xaxis.range[0]": "2030-01-01", "xaxis.range[1]": "2030-01-02"}, None):
+            page.set("ts-graph.relayoutData", relayout)
+        self.assertEqual(server.requests, [])
+        self.assertEqual(page.value("ts-graph.figure"), before)
+
+    def test_year_slider_moves_band_in_raw_mode(self):
+        """the year slider's Patch still moves the year band when the time series is raw"""
+        server, page = loaded_ts(daily=False, period=YEAR)
+        server.reset()
+        page.set("year.value", 2022)
+        self.assertEqual(server.requests, [])
+        fig = page.value("ts-graph.figure")
+        self.assertEqual(fig["layout"]["shapes"][0]["x0"], "2022-08-01")
+        self.assertEqual(fig["layout"]["annotations"][0]["text"], "2022–2023")
+        self.assertIn("meta", fig["data"][0])
+
+    def test_api_error_on_zoom_shows_alert_and_keeps_figure(self):
+        """an API error on a zoom or a toggle shows the alert and leaves the figure as it is"""
+        server, page = loaded_ts(daily=False)
+        before = page.value("ts-graph.figure")
+        server.force, server.force_only = ERROR_500, "raw"
+        zoom_to(page, "2021-08-03 00:00:00", "2021-08-04 00:00:00")
+        self.assertIn("Database unavailable.", page.text("message.children"))
+        self.assertEqual(page.value("ts-graph.figure"), before)
+        server.force = None
+        page.set("ts-daily.value", True)
+        self.assertEqual(page.text("ts-resolution.children"), texts.TS_RES_DAILY)
+        daily_fig = page.value("ts-graph.figure")
+        server.force, server.force_only = ERROR_500, "raw"
+        page.set("ts-daily.value", False)       # toggle to raw fails
+        self.assertIn("Database unavailable.", page.text("message.children"))
+        self.assertEqual(page.text("ts-resolution.children"), texts.TS_RES_DAILY)
+        self.assertEqual(page.value("ts-graph.figure"), daily_fig)
+
+    def test_raw_error_during_load(self):
+        """an API error on the raw part of a load is shown and nothing is loaded"""
+        server = support.api()
+        page = support.open_page(support.api_url(server))
+        page.set("station.value", "QAA2017-03")
+        page.set("ts-daily.value", False)
+        server.force, server.force_only = ERROR_500, "raw"
+        page.click("load")
+        self.assertIn("Database unavailable.", page.text("message.children"))
+        self.assertIsNone(page.value("data.data"))
+
+    def test_uirevision_changes_with_load_only(self):
+        """a new Load changes the figure's uirevision (resets the zoom); toggle and zoom keep it"""
+        _, page = loaded_ts()
+        first = revision(page)
+        page.set("ts-daily.value", False)
+        self.assertEqual(revision(page), first)
+        zoom_to(page, "2021-08-03 00:00:00", "2021-08-04 00:00:00")
+        self.assertEqual(revision(page), first)
+        page.set("ts-daily.value", True)
+        self.assertEqual(revision(page), first)
+        page.click("load")
+        self.assertNotEqual(revision(page), first)
+
+
+class HelpersTest(unittest.TestCase):
+
+    def test_bin_text(self):
+        """bin widths are shown as seconds, minutes, hours or days"""
+        self.assertEqual([callbacks.bin_text(s) for s in (30, 900, 3540, 21600, 86400, 172800, 604800)],
+                         ["30 s", "15 min", "59 min", "6 h", "24 h", "2 d", "7 d"])
+
+    def test_parse_time_and_zoom_target(self):
+        """Plotly axis strings are read as UTC in their usual forms; other relayouts are ignored"""
+        utc = dt.timezone.utc
+        self.assertEqual(callbacks.parse_time("2021-08-03 12:34:56.789"),
+                         dt.datetime(2021, 8, 3, 12, 34, 56, 789000, tzinfo=utc))
+        self.assertEqual(callbacks.parse_time("2021-08-03T12:34:56Z"),
+                         dt.datetime(2021, 8, 3, 12, 34, 56, tzinfo=utc))
+        self.assertEqual(callbacks.parse_time("2021-08-03"), dt.datetime(2021, 8, 3, tzinfo=utc))
+        self.assertIsNone(callbacks.parse_time("x"))
+        self.assertIsNone(callbacks.parse_time(5))
+        self.assertEqual(callbacks.zoom_target({"xaxis.range": ["2021-08-03", "2021-08-04"]}),
+                         (dt.datetime(2021, 8, 3, tzinfo=utc), dt.datetime(2021, 8, 4, tzinfo=utc)))
+        self.assertEqual(callbacks.zoom_target({"xaxis.autorange": True}), "overview")
+        self.assertIsNone(callbacks.zoom_target({"autosize": True}))
 
 
 if __name__ == "__main__":
