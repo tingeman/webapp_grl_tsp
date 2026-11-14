@@ -312,6 +312,33 @@ class FullResolutionTest(unittest.TestCase):
         x = xs(ts_traces(page)[0])
         self.assertEqual((x[0], x[-1]), ("2021-08-10T00:00:00", "2021-08-12T06:00:00"))
 
+    def test_toggle_zoomed_sets_explicit_x_range_both_ways(self):
+        """zoom then toggle to daily: xaxis.range equals the window, no autorange; back to raw: that window is requested and shown"""
+        server, page = loaded_ts()
+        zoom_to(page, "2021-08-10 00:00:00", "2021-08-12 06:00:00")
+        page.set("ts-daily.value", False)
+        server.reset()
+        page.set("ts-daily.value", True)
+        axis = page.value("ts-graph.figure")["layout"]["xaxis"]
+        self.assertEqual(list(axis["range"]), ["2021-08-10 00:00:00", "2021-08-12 06:00:00"])
+        self.assertFalse(axis.get("autorange"))
+        server.reset()
+        page.set("ts-daily.value", False)
+        self.assertEqual(window_request(server), ("2021-08-10T00:00:00Z", "2021-08-12T06:00:00Z"))
+        axis = page.value("ts-graph.figure")["layout"]["xaxis"]
+        self.assertEqual(list(axis["range"]), ["2021-08-10 00:00:00", "2021-08-12 06:00:00"])
+        self.assertFalse(axis.get("autorange"))
+
+    def test_toggle_without_window_has_no_explicit_range(self):
+        """toggling with no zoom, or after an autorange relayout, leaves the x range to autorange"""
+        server, page = loaded_ts()
+        page.set("ts-daily.value", False)
+        self.assertIsNone(page.value("ts-graph.figure")["layout"]["xaxis"].get("range"))
+        zoom_to(page, "2021-08-03 00:00:00", "2021-08-04 00:00:00")
+        page.set("ts-graph.relayoutData", {"xaxis.autorange": True})
+        page.set("ts-daily.value", True)
+        self.assertIsNone(page.value("ts-graph.figure")["layout"]["xaxis"].get("range"))
+
     def test_toggle_without_data_makes_no_request(self):
         """toggling the switch before anything is loaded does nothing and requests nothing"""
         server = support.api()

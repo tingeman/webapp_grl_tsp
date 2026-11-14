@@ -107,13 +107,16 @@ def raw_mode(s: dict) -> str:
 
 def timeseries_figure(series: list[dict], station: str, device: str,
                       year: int | None = None, resolution: str = "daily",
-                      revision: str | None = None) -> go.Figure:
+                      revision: str | None = None,
+                      x_range: list | None = None) -> go.Figure:
     """One line per sensor, coloured by depth, breaks at gaps (None points); a light band
     marks ``year``. ``resolution`` "daily" (default): daily means, hover with the day's min
     and max, sparse series (see ``sparse``) with markers too. "raw": the measurements
     (rawseries.thin items), hover with depth, time and value, ``meta`` of each trace = the
     column key (for matching when a zoom replaces the data). ``revision``: the figure's
-    ``uirevision`` (default station|device); a new value resets the user's zoom."""
+    ``uirevision`` (default station|device); a new value resets the user's zoom.
+    ``x_range`` [lo, hi]: the x axis is set to it explicitly (autorange off), so a redraw
+    keeps the visible window without relying on the browser keeping the zoom."""
     if not series:
         return empty_figure(texts.TS_EMPTY)
     raw = resolution == "raw"
@@ -159,6 +162,8 @@ def timeseries_figure(series: list[dict], station: str, device: str,
             ])],
         uirevision=revision or f"{station}|{device}",
     )
+    if x_range:
+        fig.update_xaxes(range=list(x_range), autorange=False)
     return fig
 
 

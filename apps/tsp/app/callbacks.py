@@ -177,7 +177,8 @@ def combined_timing(*results) -> api_client.DailyResult:
 
 def ts_figure(data: dict, daily: bool, year, client: api_client.Client, window=None):
     """(figure, label, keys) of the time series of a loaded record in one resolution:
-    fetches the stored period (raw: ``window`` if given); keys = the trace order. Raises
+    fetches the stored period (raw: ``window`` if given); ``window`` (lo, hi) is also set as the
+    x range of the figure, daily or raw; keys = the trace order. Raises
     api_client.ApiError."""
     start, end = (dt.date.fromisoformat(d) for d in data["period"])
     if daily:
@@ -190,7 +191,8 @@ def ts_figure(data: dict, daily: bool, year, client: api_client.Client, window=N
         series = thinned.series
     fig = figures.timeseries_figure(
         series, data["station"], data["device"], int(year) if year is not None else None,
-        "daily" if daily else "raw", data["load_id"])
+        "daily" if daily else "raw", data["load_id"],
+        [t.strftime("%Y-%m-%d %H:%M:%S") for t in window] if window else None)
     return fig, (resolution_text(thinned) if series else ""), [s["key"] for s in series]
 
 
@@ -455,16 +457,16 @@ def register(app, client: api_client.Client, settings):
         drawn = view.get("resolution")
         if ("daily" if daily else "raw") == drawn:   # already drawn (also the reset below)
             return (*nothing, no_update)
-        zoomed = view.get("window")              # the browser keeps the zoom across a redraw
+        zoomed = view.get("window")              # the new figure gets the window explicitly
         window = None
-        if not daily and zoomed:                 # raw: the zoomed window, else the period
+        if zoomed:                               # both resolutions: the zoomed window
             lo, hi = (parse_time(t) for t in zoomed)
             window = clip_window((lo, hi), data["period"]) if lo and hi else None
         fig, label, message, keys = _redraw(data, daily, year, window)
         if keys is no_update:       # failed: the switch goes back to what is drawn
             return fig, label, message, no_update, drawn != "raw"
         return (fig, label, message,
-                {"keys": keys, "resolution": "daily" if daily else "raw", "window": zoomed},
+                {"keys": keys, "resolution": "daily" if daily else "raw", "window": [t.isoformat() for t in window] if window else None},
                 no_update)
 
     @app.callback(
