@@ -316,7 +316,8 @@ app_setup() {
       emit pid1 sh -c "tr \"\\0\" \" \" < /proc/1/cmdline"
       emit pid1uid stat -c %u /proc/1
       emit index python /tests/smoke_check.py index
-      emit callback python /tests/smoke_check.py callback' 2>&1 || true
+      emit callback python /tests/smoke_check.py callback
+      emit callback_raw python /tests/smoke_check.py callback_raw' 2>&1 || true
     docker logs "$APP" 2>&1 | sed 's/^/log.out /'
   ) 2>&1)"
   facts noconf "$( (
@@ -350,6 +351,11 @@ t_smoke_index() {
 t_smoke_callback() {
   need_app
   expect "load and slider callbacks (${F[app.callback.out]:-}${F[app.api.out]:+; ${F[app.api.out]}})" "${F[app.callback.rc]:-}" "0"
+}
+
+t_smoke_callback_raw() {
+  need_app
+  expect "raw load callback (${F[app.callback_raw.out]:-}${F[app.api.out]:+; ${F[app.api.out]}})" "${F[app.callback_raw.rc]:-}" "0"
 }
 
 t_smoke_log() {
@@ -404,6 +410,7 @@ add_test --slow "smoke: app with the fake API starts and becomes healthy" t_smok
 add_test --slow "smoke: gunicorn is PID 1 as uid 30001, without --reload" t_smoke_process
 add_test --slow "smoke: GET /app/tsp/ returns 200 with the Dash page and local stylesheets" t_smoke_index
 add_test --slow "smoke: Load of QAA2017-03 gives the trumpet with ALT 1.97 m, the slider another year" t_smoke_callback
+add_test --slow "smoke: raw-mode Load of QAA2017-03 gives time series traces and a resolution label" t_smoke_callback_raw
 add_test --slow "smoke: app log has no traceback or error" t_smoke_log
 add_test --slow "smoke: without MDB_API_BASE_URL the app stops with a one-line configuration error" t_smoke_noconf
 

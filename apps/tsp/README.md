@@ -22,6 +22,13 @@ Plan and status: `dtu_sus_web_server/docs/plan/PLAN_tsp-app.md`.
 - **Time series**: the daily mean per sensor, coloured by depth, lines broken at gaps of more
   than 7 days (sparse old records get markers), hover with the day's min and max, a band
   for the selected year, "All on"/"All off".
+- **Daily switch** (above the time series): on shows the daily means, as before. Off shows
+  every measurement at the logging frequency, from `/api/v2/measurements/raw` (the period in
+  chunks of `MDB_API_RAW_CHUNK_YEARS` years, default 1). Where the measurements are dense, the
+  series is thinned to the min and max per time bin, at most 2000 points per sensor, and the
+  label under the graph says "Thinned: min/max per ~<bin>"; otherwise it says "All
+  measurements". Zooming re-fetches the visible window, so a short enough window shows every
+  measurement. The trumpets always use the daily data.
 - **Trumpet curve** (pypf style, as the owner's poster figures): max, min and average versus
   depth for the year chosen with the slider, in "daily means" (pypf, default) or "daily
   extremes" mode, active layer and permafrost shading at the ALT, legend with hole, period,
@@ -117,7 +124,8 @@ containers run with `--network none` or on a private `--internal` network.
 - **Smoke** (skipped by `--quick`): the fake API in its own container and the image with its
   own command on a private `--internal` network; the app becomes healthy (polled, no fixed
   sleep), `GET /app/tsp/` returns the Dash page with local stylesheets, a Load of
-  QAA2017-03 gives the trumpet with `ALT: 1.97 m` and the slider another year, gunicorn is
+  QAA2017-03 gives the trumpet with `ALT: 1.97 m` and the slider another year, a raw-mode
+  Load (Daily switch off) gives time series traces and a resolution label, gunicorn is
   PID 1 as uid 30001, no traceback in the log; without `MDB_API_BASE_URL` the container
   stops with the one-line configuration error.
 

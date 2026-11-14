@@ -8,6 +8,9 @@ by tests/run.sh (docker exec <app> python /tests/smoke_check.py <check>), agains
              (tests/dash_page.py): the borehole list comes from the API (the fake API of
              tests/fake_api.py); choosing QAA2017-03 and Load gives the trumpet of 2021-2022
              with "ALT: 1.97 m"; the year slider set to 2022 gives the trumpet of 2022-2023
+  callback_raw  the same borehole with the Daily switch off and Load: the time series comes
+             from /raw (the page's ts-graph has traces) and the label under it says
+             "All measurements" or "Thinned: ..."
 """
 import json
 import re
@@ -97,6 +100,20 @@ def check_callback():
     print(f"OK load and slider: {title.replace('<br>', ' | ')} -> {title2.split('<br>')[1]}")
 
 
+def check_callback_raw():
+    page = dash_page.Page(get_json, post_json, PREFIX).open()
+    page.set("station.value", "QAA2017-03")
+    page.set("ts-daily.value", False)
+    page.click("load")
+    traces = (page.value("ts-graph.figure") or {}).get("data") or []
+    resolution = page.text("ts-resolution.children")
+    if not traces:
+        fail(f"raw load without time series traces (message: {page.text('message.children')})")
+    if not (resolution.startswith("All measurements") or resolution.startswith("Thinned:")):
+        fail(f"raw load: resolution text {resolution!r} (message: {page.text('message.children')})")
+    print(f"OK raw load: {len(traces)} traces, {resolution}")
+
+
 if __name__ == "__main__":
-    {"index": check_index, "callback": check_callback}.get(
+    {"index": check_index, "callback": check_callback, "callback_raw": check_callback_raw}.get(
         sys.argv[1] if len(sys.argv) > 1 else "", lambda: fail(__doc__))()
