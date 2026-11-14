@@ -42,11 +42,15 @@ EXPOSE 8050
 # seconds of gunicorn being ready (docker compose up --wait).
 HEALTHCHECK --interval=30s --timeout=10s --start-period=120s --start-interval=2s --retries=3 \
     CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8050/app/tsp/', timeout=8)"]
-# Two workers; --timeout 120 covers a full-record load (several chunked API requests).
+# Two gthread workers with 4 threads each (8 requests at once). The app is I/O-bound: a Load
+# mostly waits on the monitoring_db API. Sync workers serve one request each, so two slow
+# loads blocked page loads, dropdown callbacks and the healthcheck. In gthread --timeout only
+# detects a hung worker (its heartbeat comes from the main thread); how long a request may
+# take is bounded by MDB_API_TIMEOUT_S per API request.
 # --preload: the master imports app.py once before forking the workers. A configuration
 # error (app.py exits with code 4) then stops gunicorn at once with the one-line message,
 # instead of every worker failing and gunicorn halting with its own traceback.
-CMD ["gunicorn", "-b", "0.0.0.0:8050", "--workers", "2", "--timeout", "120", "--preload", "app:server"]
+CMD ["gunicorn", "-b", "0.0.0.0:8050", "--workers", "2", "--worker-class", "gthread", "--threads", "4", "--timeout", "120", "--preload", "app:server"]
 
 
 # ---- dev: runtime + the dev tools (app/requirements-dev.txt), auto-reload -----------------

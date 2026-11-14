@@ -31,7 +31,8 @@ Test controls (in-process):
   server.force          None, or (status, body): API requests are answered with that status
                         and body (a dict is sent as JSON, bytes as they are)
   server.force_only     None (all API requests) or "metadata" / "daily" / "raw": what force applies to
-  server.delay          seconds to wait before answering an API request (default 0)
+  server.delay          seconds to wait before answering an API request (default 0);
+                        over HTTP: GET /__delay?s=<seconds> (used by the smoke concurrency check)
   server.max_inflight   the most API requests that were being answered at the same time
   server.reset()        clears all of the above
 
@@ -239,6 +240,10 @@ class Handler(BaseHTTPRequestHandler):
         url = urlparse(self.path)
         params = dict(parse_qsl(url.query, keep_blank_values=True))
         srv = self.server
+        if url.path == "/__delay":     # smoke runs only: the app container sets the delay
+            srv.delay = float(params.get("s", 0))
+            self._send(200, {"delay": srv.delay})
+            return
         if url.path.endswith("/api/v1/metadata"):
             handler, endpoint = metadata, "metadata"
         elif url.path.endswith("/api/v2/measurements/daily"):
