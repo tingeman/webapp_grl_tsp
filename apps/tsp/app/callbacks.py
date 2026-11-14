@@ -194,10 +194,12 @@ def ts_figure(data: dict, daily: bool, year, client: api_client.Client, window=N
     return fig, (resolution_text(thinned) if series else ""), [s["key"] for s in series]
 
 
-def view_store(keys, window=None) -> dict:
-    """The ``ts-view`` store: the trace key order and the x window the user has zoomed to
-    (ISO [lo, hi] or None = the whole period), so no callback needs the figure."""
-    return {"keys": list(keys), "window": [t.isoformat() for t in window] if window else None}
+def view_store(keys, resolution, window=None) -> dict:
+    """The ``ts-view`` store: the trace key order, the resolution drawn ("daily" or "raw")
+    and the x window the user has zoomed to (ISO [lo, hi] or None = the whole period), so no
+    callback needs the figure or the switch."""
+    return {"keys": list(keys), "resolution": resolution,
+            "window": [t.isoformat() for t in window] if window else None}
 
 
 def timing_items(result: api_client.DailyResult | None, days: int, sensors: int,
@@ -395,7 +397,8 @@ def register(app, client: api_client.Client, settings):
         State("period", "end_date"),
         State("ts-daily", "value"),
         running=[(Output("load", "disabled"), True, False),
-                 (Output("full", "disabled"), True, False)],
+                 (Output("full", "disabled"), True, False),
+                 (Output("ts-daily", "disabled"), True, False)],
         prevent_initial_call=True,
     )
     def load_data(_load, _full, station, device, start, end, daily):
@@ -415,10 +418,11 @@ def register(app, client: api_client.Client, settings):
             slider = (t["years"][0], t["years"][-1], year_marks(t), r["year"], False)
         start_out, end_out = r["period"] if full else (no_update, no_update)
         return (r["data"], r["figure"], *slider, r["message"], r["timing"], start_out, end_out,
-                r["resolution"], view_store(r["keys"]))
+                r["resolution"],
+                view_store(r["keys"], "daily" if daily is not False else "raw"))
 
     def _redraw(data, daily, year, window=None):
-        """(figure, label, message, view) outputs of a redraw of the time series; on an API
+        """(figure, label, message, keys) outputs of a redraw of the time series; on an API
         error the alert, and the figure is left as it is."""
         try:
             fig, label, keys = ts_figure(data, daily, year, client, window)
@@ -437,6 +441,7 @@ def register(app, client: api_client.Client, settings):
 
     @app.callback(
         *ts_outputs,
+        Output("ts-daily", "value", allow_duplicate=True),
         Input("ts-daily", "value"),
         State("data", "data"),
         State("ts-view", "data"),
@@ -444,28 +449,33 @@ def register(app, client: api_client.Client, settings):
         prevent_initial_call=True,
     )
     def toggle_resolution(daily, data, view, year):
-        if not data or not data.get("period"):
-            return nothing
+        if not data or not data.get("period") or not view:
+            return (*nothing, no_update)
         daily = daily is not False
-        zoomed = (view or {}).get("window")      # the browser keeps the zoom across a redraw
+        drawn = view.get("resolution")
+        if ("daily" if daily else "raw") == drawn:   # already drawn (also the reset below)
+            return (*nothing, no_update)
+        zoomed = view.get("window")              # the browser keeps the zoom across a redraw
         window = None
         if not daily and zoomed:                 # raw: the zoomed window, else the period
             lo, hi = (parse_time(t) for t in zoomed)
             window = clip_window((lo, hi), data["period"]) if lo and hi else None
         fig, label, message, keys = _redraw(data, daily, year, window)
-        if keys is no_update:
-            return fig, label, message, no_update
-        return fig, label, message, {"keys": keys, "window": zoomed}
+        if keys is no_update:       # failed: the switch goes back to what is drawn
+            return fig, label, message, no_update, drawn != "raw"
+        return (fig, label, message,
+                {"keys": keys, "resolution": "daily" if daily else "raw", "window": zoomed},
+                no_update)
 
     @app.callback(
         *ts_outputs,
         Input("ts-graph", "relayoutData"),
-        State("ts-daily", "value"),
         State("data", "data"),
         State("ts-view", "data"),
+        running=[(Output("ts-daily", "disabled"), True, False)],
         prevent_initial_call=True,
     )
-    def zoom(relayout, daily, data, view):
+    def zoom(relayout, data, view):
         if not data or not data.get("period") or not view:
             return nothing
         target = zoom_target(relayout)
@@ -477,8 +487,8 @@ def register(app, client: api_client.Client, settings):
             window = clip_window(target, data["period"])
             if window is None:
                 return nothing
-        stored = view_store(view["keys"], window)
-        if daily is not False:      # daily: only remember the window, no request
+        stored = view_store(view["keys"], view.get("resolution"), window)
+        if view.get("resolution") != "raw":      # daily: only remember the window, no request
             return no_update, no_update, no_update, stored
         try:
             _, thinned = raw_view(client, data["params"],
@@ -505,9 +515,10 @@ def register(app, client: api_client.Client, settings):
         Input("year", "value"),
         Input("mode", "value"),
         Input("data", "data"),
+        State("ts-view", "data"),
         prevent_initial_call=True,
     )
-    def draw_year(year, mode, data):
+    def draw_year(year, mode, data, view):
         mode = mode if mode in trumpet.MODES else "means"
         if not data or year is None:
             return (figures.empty_figure(texts.TR_EMPTY, figures.TR_HEIGHT),
@@ -517,10 +528,12 @@ def register(app, client: api_client.Client, settings):
             t = trumpets[mode].get(str(year))
             fig = figures.trumpet_figure(t, data["station"], trumpets["x_range"][mode],
                                          trumpets["depth_max"])
-            band = Patch()
-            shape, label = figures.year_band(int(year) if t else None)
-            band["layout"]["shapes"][0] = shape
-            band["layout"]["annotations"][0] = label
+            band = no_update      # an empty time series figure has no band (its annotation
+            if (view or {}).get("keys"):    # is the "no data" text): leave it alone
+                band = Patch()
+                shape, label = figures.year_band(int(year) if t else None)
+                band["layout"]["shapes"][0] = shape
+                band["layout"]["annotations"][0] = label
             return fig, trumpet_table(t, mode), year_label(t), band
         except Exception:
             logger.exception("drawing year %s (%s) failed", year, mode)

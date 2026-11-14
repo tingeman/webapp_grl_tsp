@@ -1,6 +1,7 @@
 """The page through its callbacks (POST /app/tsp/_dash-update-component, as the browser does,
 via tests/dash_page.py and the Flask test client), against the fake API: what a user sees
 after choosing, loading and sliding, and which API requests that takes."""
+import dataclasses
 import datetime as dt
 import unittest
 from unittest import mock
@@ -285,7 +286,7 @@ class FullResolutionTest(unittest.TestCase):
         server.reset()
         page.set("ts-daily.value", False)
         self.assertEqual(support.requests_to(server, "daily"), [])
-        raw = support.requests_to(server, "raw")      # one hydrological year per request
+        raw = sorted(support.requests_to(server, "raw"), key=lambda r: r["start"])   # one hydrological year per request, arrival order varies
         self.assertEqual((raw[0]["start"], raw[-1]["end"]),
                          ("2021-08-01T00:00:00Z", "2022-08-01T23:59:59Z"))
         self.assertIn("meta", ts_traces(page)[0])
@@ -407,6 +408,70 @@ class FullResolutionTest(unittest.TestCase):
         self.assertIn("Database unavailable.", page.text("message.children"))
         self.assertEqual(page.text("ts-resolution.children"), texts.TS_RES_DAILY)
         self.assertEqual(page.value("ts-graph.figure"), daily_fig)
+
+    def test_failed_toggle_then_zoom_keeps_daily_figure(self):
+        """a failed toggle to raw resets the switch to daily and the next zoom makes no raw request and leaves the daily figure intact"""
+        server, page = loaded_ts()
+        before = page.value("ts-graph.figure")
+        server.force, server.force_only = ERROR_500, "raw"
+        page.set("ts-daily.value", False)
+        self.assertIn("Database unavailable.", page.text("message.children"))
+        self.assertIs(page.value("ts-daily.value"), True)
+        self.assertEqual(page.value("ts-view.data")["resolution"], "daily")
+        server.force = None
+        server.reset()
+        zoom_to(page, "2021-08-10 00:00:00", "2021-08-12 06:00:00")
+        self.assertEqual(server.requests, [])
+        self.assertEqual(page.value("ts-graph.figure"), before)
+
+    def test_toggle_to_drawn_resolution_makes_no_request(self):
+        """setting the switch to the resolution already drawn requests nothing and changes nothing"""
+        server, page = loaded_ts()
+        before = page.value("ts-graph.figure")
+        server.reset()
+        page.set("ts-daily.value", True)
+        self.assertEqual(server.requests, [])
+        self.assertEqual(page.value("ts-graph.figure"), before)
+        server, page = loaded_ts(daily=False)
+        before = page.value("ts-graph.figure")
+        server.reset()
+        page.set("ts-daily.value", False)
+        self.assertEqual(server.requests, [])
+        self.assertEqual(page.value("ts-graph.figure"), before)
+
+    def test_view_store_resolution(self):
+        """ts-view.resolution is the resolution drawn: after a load in both modes, a toggle, a raw zoom and a failed toggle"""
+        _, page = loaded_ts()
+        self.assertEqual(page.value("ts-view.data")["resolution"], "daily")
+        server, page = loaded_ts(daily=False)
+        self.assertEqual(page.value("ts-view.data")["resolution"], "raw")
+        page.set("ts-daily.value", True)
+        self.assertEqual(page.value("ts-view.data")["resolution"], "daily")
+        page.set("ts-daily.value", False)
+        self.assertEqual(page.value("ts-view.data")["resolution"], "raw")
+        zoom_to(page, "2021-08-10 00:00:00", "2021-08-12 06:00:00")
+        self.assertEqual(page.value("ts-view.data")["resolution"], "raw")
+        server.force, server.force_only = ERROR_500, "daily"
+        page.set("ts-daily.value", True)         # fails: still raw, the switch goes back
+        self.assertEqual(page.value("ts-view.data")["resolution"], "raw")
+        self.assertIs(page.value("ts-daily.value"), False)
+
+    def test_year_band_leaves_empty_raw_figure_alone(self):
+        """the year slider does not patch a band over the no-data annotation of an empty raw time series"""
+        real = callbacks.raw_view
+
+        def no_series(*args, **kwargs):
+            raw_result, thinned = real(*args, **kwargs)
+            return raw_result, dataclasses.replace(thinned, series=[])
+
+        with mock.patch.object(callbacks, "raw_view", no_series):
+            _, page = loaded_ts(daily=False, period=YEAR)
+            before = page.value("ts-graph.figure")
+            self.assertEqual(page.value("ts-view.data")["keys"], [])
+            page.set("year.value", 2022)
+        fig = page.value("ts-graph.figure")
+        self.assertEqual(fig, before)
+        self.assertEqual(fig["layout"]["annotations"][0]["text"], texts.TS_EMPTY)
 
     def test_raw_error_during_load(self):
         """an API error on the raw part of a load is shown and nothing is loaded"""
