@@ -1,7 +1,7 @@
 # Status
 
 ## Resume here
-Current task: none - zoom-toggle fix (24872f4) retested by the user 2026-11-14 and passed; waiting for the user's OK to merge into develop/main.
+COMPLETE (2026-11-14): all tasks done; zoom-toggle fix (24872f4) retested by the user and passed; merged into develop/main with the user's OK; plan and status archived in docs/archive/.
   Retest: KAN2005-01 steps 1-3 OK; step 4 once showed API_UNREACHABLE ("data service cannot be reached",
   a requests ConnectionError, not a timeout), and pressing Load then worked. monitoring_db dev logged only 200s
   and no worker restarts; TSP logs were gone (container down). Treated as a transient dev glitch, outside the fix.
