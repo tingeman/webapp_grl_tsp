@@ -1,8 +1,16 @@
 # Status
 
 ## Resume here
-Current task: user retests the zoom-toggle fix in the browser (dev stack :8052)
-Next: merge into develop/main (user's go-ahead given after the test), TSP roadmap (usage line per Load for web server plan T10); release/deploy by the user (new image tag; MDB_API_MAX_PARALLEL=2 in webapp_grl_tsp.env)
+Current task: USER STEP - retest the zoom-toggle fix (24872f4) in the browser
+  Start: in this repo, `docker compose -f compose.develop.yml up -d` (needs the monitoring_db dev stack
+  on localhost:8099), open http://localhost:8052/app/tsp/.
+  1. Load KAN2005-01 (Campbell logger) with Daily off; zoom into a few weeks.
+  2. Daily on: the same window stays, as daily means.
+  3. Daily off: the same window at full resolution, filling the plot (the bug: only a segment on the full-length axis).
+  4. Double-click (full period), then toggle both ways: the full period each time.
+  5. Repeat 1-3 on QAA2017-03. Stop: `docker compose -f compose.develop.yml down`.
+  Result goes here; if OK the orchestrator merges into develop/main.
+Next: after a passing retest: merge into develop/main (user's go-ahead given after the test), TSP roadmap (usage line per Load for web server plan T10); release/deploy by the user (new image tag; MDB_API_MAX_PARALLEL=2 in webapp_grl_tsp.env)
 Notes for whoever resumes: branch `develop/tsp/agent-full-resolution` (from `develop/main` cffbe9b).
 Tests: `APP_SRC=app TEST_FILTER='^unit:' bash tests/run.sh webapp_grl_tsp:local` (Git Bash, Docker);
 full: `APP_SRC=app bash tests/run.sh webapp_grl_tsp:local`. Baseline 2026-11-14: 56 unit tests pass; after T1: 93 total; after T2: 120 total; after T3: 136 total; after T4: 137 total; after review fixes: 141 total; after gthread: 142 total; after zoom-toggle fix: 144 total.
