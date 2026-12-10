@@ -1,4 +1,4 @@
-# Your steps: deploy webapp_nuki 2026.6.1 (v3 page with the trumpet card, banner, cleanup)
+# Your steps (complete 2026-12-10): deploy webapp_nuki 2026.6.1 (v3 page with the trumpet card, banner, cleanup)
 
 Roadmap: R13 (v3, [archive/PLAN_v3-layout_COMPLETE.md](PLAN_v3-layout_COMPLETE.md)), R16 (d) and the
 trumpet card ([PLAN_v3-trumpet_COMPLETE.md](PLAN_v3-trumpet_COMPLETE.md)), R3, R9, R12 (cleanup,
@@ -12,7 +12,7 @@ in the time series, means / extremes), Full window per installation; banner back
 prefix, healthcheck and env variables are unchanged, so dtu_sus_web_server changes only the pin in
 `releases.yml`. A stale `INFLUXDB_*` in the production env file is ignored (settings ignore unknown keys).
 
-**Order: deploy monitoring_db 2026.10.1 first** (its `docs/plan/USER_STEPS_release-2026-10-1.md`). Done
+**Order: deploy monitoring_db 2026.10.1 first** (its `docs/archive/plan/USER_STEPS_release-2026-10-1_COMPLETE.md`). Done
 2026-12-10: deployed and checked, data02 patched to kernel 7.0.0-48-generic.
 
 ## 1. Tag, build, publish and pin (orchestrator)
@@ -113,7 +113,7 @@ still show as not upgraded: fine) and `nuki 200` (still 2026.5). 2026-12-10, bef
 
 ## 2. Push, check the bundle on the host, deploy
 
-- [ ] Done. 2026-12-10: hash on web01 checked (e5a00bb6…1cc0d). First playbook run: 2026.6.1 started and
+- [x] Deployed 2026-12-10 (the rerun with the fixed playbook was not reported: the next nuki deploy is its first full run). 2026-12-10: hash on web01 checked (e5a00bb6…1cc0d). First playbook run: 2026.6.1 started and
   healthy, monitoring_db post-check passed, then `failed=1` at the post-check "InfluxDB health" (it read
   `settings.influxdb_url`, removed with the cleanup R3; a deploy-side change missed in the plan). The public
   checks of step 3 passed right after (v2 200, v3 200, 301, noindex 1). The check is removed in
@@ -147,8 +147,8 @@ database).
 
 ## 3. Checks
 
-- [x] Done 2026-12-10: v2 200, v3 200, 301 to `/app/nuki/v3/`, noindex 1; browser checks passed. Remaining:
-  the `main` fast-forward below (yours).
+- [x] Done 2026-12-10: v2 200, v3 200, 301 to `/app/nuki/v3/`, noindex 1; browser checks passed. Done:
+  `main` fast-forwarded to 2026.6.1 (`04a7d92`) and pushed (checked on GitHub).
 
 ```bash
 # Workstation (inside DTU or VPN), Git Bash or WSL
