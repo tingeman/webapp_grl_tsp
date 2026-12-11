@@ -1,6 +1,6 @@
 # Status: merge webapp_grl_tsp into this repository
 
-Plan: [PLAN_repo-merge.md](PLAN_repo-merge.md). Branch: `agent-repo-merge` (not created yet).
+Plan: [PLAN_repo-merge.md](PLAN_repo-merge.md). Branch: `agent-repo-merge`.
 
 ## Now
 
