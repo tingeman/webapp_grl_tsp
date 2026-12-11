@@ -18,8 +18,10 @@
 
 ## Release build and tests
 
-Releases are built from a tag on `develop/main` by `scripts/build_image.sh` in dtu_sus_data02
-(`scripts/build_image.sh webapp_nuki https://github.com/tingeman/webapp_nukissiorfiit.git <tag>`).
+Releases are built from a tag on `develop/main` by `scripts/build_image.sh` in dtu_sus_web_server
+(`scripts/build_image.sh webapp_nuki https://github.com/tingeman/webapp_nukissiorfiit.git <tag>`;
+see its `docs/deploy/releases.md`). dtu_sus_data02 has a copy of the script that is only for
+images deployed to data02; don't use it for this app.
 It runs a plain `docker build` of the checkout and then `bash tests/run.sh <image>`; no bundle
 is written unless the tests pass.
 

@@ -4,8 +4,8 @@ This repository is the **Dash web app** for the Nukissiorfiit monitoring station
 
 Related repositories (read them when needed, but don't change them unless I ask):
 
-- `C:\thin\02_Code\docker_projects\dtu_sus_web_server`: deploys this app on `sus-parcweb01` (playbook, compose file, nginx location, `ansible/vars/releases.yml`). Its `docs/plan/` and `docs/roadmap.md` hold cross-repo decisions about this app (e.g. `PLAN_capacity-tuning.md`).
-- `C:\thin\02_Code\docker_projects\dtu_sus_data02`: owns `scripts/build_image.sh`, which builds and tests the release images.
+- `C:\thin\02_Code\docker_projects\dtu_sus_web_server`: builds and deploys this app on `sus-parcweb01`: `scripts/build_image.sh` (builds and tests the release image), playbook, compose file, nginx location, `ansible/vars/releases.yml`, release procedure in `docs/deploy/releases.md`. Its `docs/plan/` and `docs/roadmap.md` hold cross-repo decisions about this app (e.g. `PLAN_capacity-tuning.md`).
+- `C:\thin\02_Code\docker_projects\dtu_sus_data02`: the host that runs monitoring_db, the API this app reads. This app is not built or deployed there. data02 has its own copy of `scripts/build_image.sh`, used only for images deployed to data02: **never use it for this app**.
 - `dtu_sus_monitoring_db`: the backend API (`docs/read_api.md` documents v1 and v2).
 - `webapp_grl_tsp`: the reference implementation for API v2 access (`app/api_client.py`, `app/rawseries.py`).
 
@@ -21,7 +21,7 @@ Planned work is in `docs/roadmap.md`. Read it at the start of any non-trivial ch
 
 ## Principles
 
-- **The release is the image the tests passed on.** Releases are built from a tag on `develop/main` by `build_image.sh` in dtu_sus_data02, which runs `bash tests/run.sh <image>` and publishes nothing unless it passes. Keep `tests/run.sh` working with that interface (image as argument, exit code, `PASS:`/`FAIL:` lines).
+- **The release is the image the tests passed on.** Releases are built from a tag on `develop/main` by `scripts/build_image.sh` in dtu_sus_web_server (not the copy in dtu_sus_data02), which runs `bash tests/run.sh <image>` and publishes nothing unless it passes. Keep `tests/run.sh` working with that interface (image as argument, exit code, `PASS:`/`FAIL:` lines).
 - **Reproducible builds.** Dependencies are hash-locked. Add a dependency to `app/requirements.in` (or `requirements-dev.in`) and regenerate the lock with `python scripts/compile_lock.py`; never edit `requirements*.txt` by hand and never add unpinned installs to the Dockerfile. The Python base image digest is in two places (`Dockerfile` `ARG PYTHON_IMAGE` and `compose.pins.env` `NUKI_PYTHON_IMAGE`); change both together.
 - **Dev tools stay out of the production image** (IPython, ipdb, `--reload`). The image tests check this.
 - **The app must not overload the shared API** (4 workers for all apps). Changes to request patterns (more requests, longer ranges, retries, parallelism) are a design decision: state the effect on the API in the plan and ask me. See roadmap R1 and R2.

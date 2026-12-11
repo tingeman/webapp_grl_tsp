@@ -5,7 +5,7 @@
 #   docker build -t webapp_nuki:local .
 #   bash tests/run.sh webapp_nuki:local
 #
-# The release build (dtu_sus_data02 scripts/build_image.sh) runs the same command in the
+# The release build (dtu_sus_web_server scripts/build_image.sh) runs the same command in the
 # checkout of the release ref and writes no bundle unless it exits 0. Works under bash on
 # Linux and WSL, and from Git Bash on Windows (Docker Desktop). Three layers:
 #
