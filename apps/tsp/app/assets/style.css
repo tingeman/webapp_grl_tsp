@@ -1,0 +1,149 @@
+/* GRL TSP page style, on top of Bootstrap 5.3.8 (bootstrap.min.css in this folder, vendored
+   unchanged; version, source and hash in the README, "Third-party files"). Dash includes
+   every .css file of app/assets/ in alphabetical order, so Bootstrap loads first.
+
+   Palette: neutral greys and one accent colour (--tsp-accent). The plot colours follow the
+   pypf conventions and are set in figures.py, not here. */
+
+:root {
+  --tsp-accent: #1d4f91;
+  --tsp-accent-dark: #163d70;
+  --tsp-accent-soft: #e8eef7;
+  --tsp-bg: #f4f6f8;
+  --tsp-ink: #212529;
+  --tsp-muted: #6c757d;
+  --tsp-border: #e3e7eb;
+  --tsp-radius: 0.6rem;
+
+  --bs-primary: var(--tsp-accent);
+  --bs-primary-rgb: 29, 79, 145;
+  --bs-link-color: var(--tsp-accent);
+  --bs-link-color-rgb: 29, 79, 145;
+  --bs-body-color: var(--tsp-ink);
+  --bs-body-bg: var(--tsp-bg);
+
+  /* Dash 4 core components (slider, dropdown, date picker) in the same accent */
+  --Dash-Fill-Interactive-Strong: var(--tsp-accent);
+  --Dash-Fill-Interactive-Weak: var(--tsp-accent-soft);
+  --Dash-Fill-Primary-Hover: var(--tsp-accent-soft);
+  --Dash-Fill-Primary-Active: var(--tsp-accent-soft);
+}
+
+body {
+  background: var(--tsp-bg);
+  color: var(--tsp-ink);
+  font-size: 0.95rem;
+}
+
+/* ---- header ---------------------------------------------------------------------------- */
+.tsp-header {
+  background: #ffffff;
+  border-bottom: 1px solid var(--tsp-border);
+  border-top: 4px solid var(--tsp-accent);
+  padding: 1.1rem 0 0.9rem;
+  margin-bottom: 1.25rem;
+}
+.tsp-title {
+  font-size: 1.6rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  margin: 0;
+}
+.tsp-subtitle {
+  color: var(--tsp-muted);
+  margin: 0.15rem 0 0;
+}
+
+.tsp-main { padding-bottom: 2rem; }
+
+/* ---- cards ------------------------------------------------------------------------------ */
+.tsp-card {
+  border: 1px solid var(--tsp-border);
+  border-radius: var(--tsp-radius);
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04);
+  background: #ffffff;
+}
+.tsp-card-title {
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--tsp-muted);
+  margin-bottom: 0.5rem;
+}
+.tsp-label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--tsp-muted);
+  margin-bottom: 0.3rem;
+}
+
+/* ---- buttons (Bootstrap primary in the accent colour) ---------------------------------- */
+.btn-primary {
+  --bs-btn-bg: var(--tsp-accent);
+  --bs-btn-border-color: var(--tsp-accent);
+  --bs-btn-hover-bg: var(--tsp-accent-dark);
+  --bs-btn-hover-border-color: var(--tsp-accent-dark);
+  --bs-btn-active-bg: var(--tsp-accent-dark);
+  --bs-btn-active-border-color: var(--tsp-accent-dark);
+  --bs-btn-disabled-bg: var(--tsp-accent);
+  --bs-btn-disabled-border-color: var(--tsp-accent);
+}
+.btn-outline-primary {
+  --bs-btn-color: var(--tsp-accent);
+  --bs-btn-border-color: var(--tsp-accent);
+  --bs-btn-hover-bg: var(--tsp-accent);
+  --bs-btn-hover-border-color: var(--tsp-accent);
+  --bs-btn-active-bg: var(--tsp-accent);
+  --bs-btn-active-border-color: var(--tsp-accent);
+  --bs-btn-disabled-color: var(--tsp-accent);
+  --bs-btn-disabled-border-color: var(--tsp-accent);
+}
+.tsp-btn { min-width: 6.5rem; height: 38px; }
+
+/* ---- controls --------------------------------------------------------------------------- */
+.tsp-period { display: block; }
+.tsp-period .DateRangePickerInput,
+.tsp-period input { width: 100%; }
+
+/* ---- messages --------------------------------------------------------------------------- */
+.tsp-alert { border-radius: var(--tsp-radius); padding: 0.6rem 0.9rem; }
+
+/* ---- timing panel ----------------------------------------------------------------------- */
+.tsp-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.75rem;
+  align-items: flex-start;
+}
+.tsp-stats-contents { display: contents; }
+.tsp-stat-label { font-size: 0.75rem; color: var(--tsp-muted); }
+.tsp-stat-value {
+  font-size: 1.05rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.tsp-details { flex-basis: 100%; font-size: 0.8rem; color: var(--tsp-muted); }
+.tsp-details summary { cursor: pointer; }
+.tsp-requests { margin: 0.3rem 0 0; padding-left: 1.1rem; font-variant-numeric: tabular-nums; }
+
+/* ---- trumpet section -------------------------------------------------------------------- */
+.tsp-year-label { margin-top: 0.25rem; font-size: 0.9rem; }
+.tsp-table-wrap { max-height: 600px; overflow-y: auto; }
+.tsp-table { font-size: 0.85rem; font-variant-numeric: tabular-nums; }
+.tsp-table th { font-weight: 600; color: var(--tsp-muted); white-space: nowrap; }
+.tsp-table td, .tsp-table th { text-align: right; }
+.tsp-table td:first-child, .tsp-table th:first-child { text-align: left; }
+
+/* ---- footer ----------------------------------------------------------------------------- */
+.tsp-footer {
+  color: var(--tsp-muted);
+  font-size: 0.8rem;
+  border-top: 1px solid var(--tsp-border);
+  padding-top: 0.75rem;
+  margin-top: 0.5rem;
+}
+
+@media (max-width: 767.98px) {
+  .tsp-title { font-size: 1.3rem; }
+}
