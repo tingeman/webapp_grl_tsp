@@ -3,15 +3,14 @@
 ``trumpet_figure``, ``coverage_text``, ``legend_title``, ``year_band`` and ``empty_figure``
 are ported from webapp_grl_tsp/app/figures.py (8fd8a78, 2026-11-14) with only the imports and
 the texts changed (texts: the TR_ block below, as webapp_grl_tsp/app/texts.py). Keep the two
-copies in step. The computation is ``v2.trumpet`` (itself a port of webapp_grl_tsp/app/
-trumpet.py, f71f219, the version that webapp_grl_tsp's figures.py uses at 8fd8a78).
+copies in step. The computation is ``core.trumpet``, the module tsp's figures.py uses too.
 
     trumpet_figure(t, station, x_range, depth_max, style=TRUMPET_STYLE) -> go.Figure of one
                                                    ``trumpet.trumpet()`` dict
     year_band(year)                                -> (shape, annotation) of a hydrological year
     coverage_text(t), legend_title(t, station)     -> the legend's texts
-    daily_data(selected)                           -> v2.trumpet.DailyData of Selected DailySeries
-    trumpets(selected) / trumpets_from_payloads(payloads) -> v2.trumpet.all_trumpets() structure
+    daily_data(selected)                           -> core.trumpet.DailyData of Selected DailySeries
+    trumpets(selected) / trumpets_from_payloads(payloads) -> core.trumpet.all_trumpets() structure
 
 Size, margins and font sizes (PLAN_v3-trumpet.md T8): ``trumpet_figure``'s height, ``margin``,
 tick label, axis title, legend and legend title font sizes come from its ``style`` argument,
@@ -47,7 +46,7 @@ from __future__ import annotations
 import numpy as np
 import plotly.graph_objects as go
 
-from v2 import trumpet as v2_trumpet
+from core import trumpet as core_trumpet
 
 from .style import TRUMPET_STYLE, PlotStyle
 
@@ -256,8 +255,8 @@ def trumpet_figure(t: dict | None, station: str, x_range: list | None,
 
 # ---- input from the tab's daily data (v3 only, not in webapp_grl_tsp) ------------------------
 
-def daily_data(selected: list) -> v2_trumpet.DailyData:
-    """The trumpet input (``v2.trumpet.DailyData``) of ground temperature ``api_client.Selected``
+def daily_data(selected: list) -> core_trumpet.DailyData:
+    """The trumpet input (``core.trumpet.DailyData``) of ground temperature ``api_client.Selected``
     items with a DailySeries each (shallow to deep, as ``api_client.ground_temperature``
     returns them; joined series too). Items without data, or with a depth already taken by an
     earlier item, are left out (``trumpet.ground_sensors``' rule)."""
@@ -293,17 +292,17 @@ def daily_data(selected: list) -> v2_trumpet.DailyData:
     has = count > 0
     with np.errstate(invalid="ignore", divide="ignore"):
         mean = np.where(has, wsum / np.where(has, count, 1), np.nan)
-    return v2_trumpet.DailyData(
+    return core_trumpet.DailyData(
         days=days, keys=tuple(s.key for _, s in items),
         depths=np.array([d for d, _ in items], dtype=float),
         mean=mean, min=np.where(has, vmin, np.nan), max=np.where(has, vmax, np.nan), count=count)
 
 
 def trumpets(selected: list) -> dict:
-    """``v2.trumpet.all_trumpets`` of ``daily_data(selected)``: every year, both modes."""
-    return v2_trumpet.all_trumpets(daily_data(selected))
+    """``core.trumpet.all_trumpets`` of ``daily_data(selected)``: every year, both modes."""
+    return core_trumpet.all_trumpets(daily_data(selected))
 
 
 def trumpets_from_payloads(payloads) -> dict:
-    """``v2.trumpet.all_trumpets`` of /api/v2/measurements/daily payloads (``DailyResult.payloads``)."""
-    return v2_trumpet.all_trumpets(v2_trumpet.parse_daily(payloads))
+    """``core.trumpet.all_trumpets`` of /api/v2/measurements/daily payloads (``DailyResult.payloads``)."""
+    return core_trumpet.all_trumpets(core_trumpet.parse_daily(payloads))

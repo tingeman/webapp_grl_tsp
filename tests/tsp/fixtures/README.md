@@ -36,7 +36,8 @@ Notes on the data:
   crossing (ALT n/a). The tests use it as recorded.
 
 Re-record: start the monitoring_db dev stack, run `python tests/fixtures/record.py`, check
-the diff and update this file and the golden values in `tests/unit/test_trumpet.py`.
+the diff and update this file and the golden values in
+`tests/core/unit/test_trumpet.py` (the tests of core/trumpet.py, which read these fixtures too).
 
 The fake API (`tests/fake_api.py`) serves these files: `metadata.json` as it is, the daily
 fixtures of a device (`DATA` in `fake_api.py`) merged and cut to the requested days, and the raw

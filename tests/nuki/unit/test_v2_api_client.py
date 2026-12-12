@@ -1,5 +1,5 @@
 """Unit tests of the phase 2 API client (app/v2/api_client.py) and the ported app/v2/rawseries.py
-and trumpet.py, against the stub monitoring_db API (tests/fake_api.py): root URL, retries and
+and core/trumpet.py, against the stub monitoring_db API (tests/fake_api.py): root URL, retries and
 errors, metadata caches, the mast catalogue, daily/raw chunks, parallelism and the deadline,
 the data shape, the column selection and the thinning. The fixture data is described in
 tests/fixtures/make_fixtures.py. Each test's docstring is its name in the test output
@@ -16,7 +16,8 @@ import numpy as np
 import pydantic
 
 from support import APP_DIR, ApiTestCase, ManualThreads, closed_port, config, fake_api, silent_port
-from v2 import api_client, rawseries, texts, trumpet
+from core import trumpet
+from v2 import api_client, rawseries, texts
 from v2.api_client import ApiError, Client
 
 UTC = dt.timezone.utc

@@ -27,7 +27,7 @@ to DECIMALS):
      "amax", "amin": the annual envelope of the day: max and min of the valid daily means of
          the WINDOW_DAYS days up to and including the day (fewer at the start of the
          record); a day is valid for a depth if it has at least 90 % of the depth's most
-         frequent daily count in that window (trumpet.py's "means" rule); None without a
+         frequent daily count in that window (core/trumpet.py's "means" rule); None without a
          valid day,
      "valid": [<days>] per day: the most valid days of any (drawn) depth in its window,
      "x_range": [lo, hi] (°C, whole degrees, all days: the axis stays put while sliding),
@@ -55,13 +55,15 @@ import math
 import numpy as np
 from numpy.lib.stride_tricks import sliding_window_view
 
-from . import join, trumpet
+from core import trumpet
+
+from . import join
 
 DECIMALS = 2                 # °C; the sensors' accuracy is about 0.1 °C
 WINDOW_DAYS = 365            # the annual envelope: the 365 days up to the chosen day
 # trumpet.trumpet works on hydrological years (1 August to 31 July). trumpet_envelope
 # relabels the window as the last days of hydrological year 2001 (2001-08-01..2002-07-31,
-# 365 days, no 29 February), so that trumpet.py is used unchanged.
+# 365 days, no 29 February), so that core/trumpet.py is used unchanged.
 _ENVELOPE_YEAR = 2001
 _ENVELOPE_END = np.datetime64("2002-07-31", "D")
 EPOCH = dt.date(1970, 1, 1)

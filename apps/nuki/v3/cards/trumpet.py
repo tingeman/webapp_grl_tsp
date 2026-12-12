@@ -176,11 +176,11 @@ import uuid
 import dash_bootstrap_components as dbc
 from dash import MATCH, Input, Output, State, dcc, html, no_update
 
+from core import trumpet as core_trumpet
 from v2 import api_client, join
 from v2 import callbacks as v2_callbacks
 from v2 import layout as v2_layout
 from v2 import texts as v2_texts
-from v2 import trumpet as v2_trumpet
 
 from .. import texts
 from ..plots import common_depth
@@ -195,7 +195,7 @@ STORE = "trumpet-store"
 KEY = "trumpet-key"
 LOAD = "trumpet-load"
 VIEW = "trumpet-view"
-MODES = v2_trumpet.MODES            # ("means", "extremes")
+MODES = core_trumpet.MODES            # ("means", "extremes")
 DEFAULT_MODE = "means"
 MODE_NAMES = {"means": texts.TRUMPET_MODE_MEANS, "extremes": texts.TRUMPET_MODE_EXTREMES}
 MAX_YEAR_LABELS = 12                # slider labels (webapp_grl_tsp callbacks.MAX_YEAR_LABELS)
@@ -276,7 +276,7 @@ def year_marks(trumpets: dict) -> dict:
 
 
 def year_label(t: dict, mode: str, prefix: str | None = None) -> str:
-    """The info line under the plot of a ``v2.trumpet.trumpet`` dict shown in ``mode``:
+    """The info line under the plot of a ``core.trumpet.trumpet`` dict shown in ``mode``:
     ``prefix`` (the data used, ``record_text``), then "hydrological year 2023–2024 (1 August to
     31 July), daily means", then "incomplete: 86 % of the days" when the year is incomplete in
     that mode (webapp_grl_tsp ``callbacks.year_label``'s coverage text), joined by " · " (the
@@ -319,7 +319,7 @@ def _value(v) -> str:
 
 
 def year_table(t: dict, mode: str) -> dict:
-    """The table of a ``v2.trumpet.trumpet`` dict: {"title", "rows"} (texts; rows: depth, max,
+    """The table of a ``core.trumpet.trumpet`` dict: {"title", "rows"} (texts; rows: depth, max,
     min, mean, valid days, as webapp_grl_tsp ``callbacks.trumpet_table``; no rows for a year
     without values: the browser shows TRUMPET_TABLE_EMPTY)."""
     rows = [[f"{d:g}", _value(mx), _value(mn), _value(me), str(n)]
@@ -464,7 +464,7 @@ def trumpet_part(selected: list, hole: str, depth_max: float | None = None, sour
     if not any(len(s.series.time) for s in selected):
         return {"note": texts.TRUMPET_NO_DATA}
     daily = tr.daily_data(selected)
-    trumpets = v2_trumpet.all_trumpets(daily)
+    trumpets = core_trumpet.all_trumpets(daily)
     years = trumpets["years"]
     if not years:
         return {"note": texts.TRUMPET_NO_DATA}

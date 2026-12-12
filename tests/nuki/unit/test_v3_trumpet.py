@@ -397,7 +397,7 @@ def synthetic(days, gap=None) -> list:
 
 
 def trumpet_dict(year=2024, complete=True, valid_days=(365, 300), mode="means") -> dict:
-    """A v2.trumpet.trumpet() dict of two depths."""
+    """A core.trumpet.trumpet() dict of two depths."""
     return {"year": year, "period": f"{year}-{year + 1}", "mode": mode, "days_in_year": 365,
             "depths": [0.5, 10.0], "max": [3.456, -1.0], "min": [-12.0, -2.004], "mean": [-4.5, None],
             "valid_days": list(valid_days), "coverage": [v / 365 for v in valid_days], "complete": complete,

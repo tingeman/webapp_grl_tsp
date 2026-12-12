@@ -1,5 +1,5 @@
-"""Trumpet and time-series computation (app/trumpet.py), through its public interface only:
-recorded API payloads (tests/fixtures/, see its README) and synthetic payloads in the
+"""Trumpet and time-series computation (core/trumpet.py), through its public interface only:
+recorded API payloads (tests/tsp/fixtures/, see its README) and synthetic payloads in the
 /api/v2/measurements/daily shape."""
 import datetime
 import functools
@@ -9,9 +9,9 @@ import unittest
 
 import support  # noqa: F401
 
-import trumpet
+from core import trumpet
 
-FIXTURES = support.TESTS_DIR / "fixtures"
+FIXTURES = support.FIXTURES
 
 
 def fixture(name):

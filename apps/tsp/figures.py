@@ -6,7 +6,7 @@ the owner's poster figures).
     trumpet_figure(t, station, x_range, depth_max)      max/min/average versus depth
     empty_figure(message)                               a placeholder with a message
 
-Input is the plain data of trumpet.py (``timeseries()`` items, one ``trumpet()`` dict).
+Input is the plain data of core/trumpet.py (``timeseries()`` items, one ``trumpet()`` dict).
 The figures only draw: no computation of values happens here.
 """
 from __future__ import annotations

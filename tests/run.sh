@@ -10,8 +10,8 @@
 # checkout of the release ref and writes no bundle unless it exits 0. Works under bash on
 # Linux and WSL, and from Git Bash on Windows (Docker Desktop).
 #
-# Test names start with the app ("nuki:", "tsp:") or with "image:" for checks of the image
-# as a whole. Layers, per app:
+# Test names start with the app ("nuki:", "tsp:"), with "core:" for the unit tests of the
+# shared package core/, or with "image:" for checks of the image as a whole. Layers, per app:
 #
 # * unit tests (tests/<app>/unit/test_*.py, names "<app>:unit: <module>: <description>"),
 #   with the standard library's unittest. All of an app's unit tests run in ONE container of
@@ -21,6 +21,9 @@
 #   (fixtures in tests/nuki/fixtures/), with a dummy env file at /app/secrets/.env.production.
 #   tsp: its modules and callbacks against tests/tsp/fake_api.py (driven through
 #   tests/tsp/dash_page.py), MDB_API_BASE_URL set to an unreachable dummy.
+#   core ("core:unit: ..."): the shared package core/ (imported as core.<module> from /app),
+#   the same way (tests/core/unit/run_unit.py), without app settings; the recorded payloads
+#   it needs are read from tests/tsp/fixtures/.
 # * image checks ("<app>:image: ..."), in one container per app with APP=<app>: the user is
 #   webapp (uid/gid 30000), pip check passes, the app's packages and its app module import,
 #   the dev tools (IPython, ipdb) and sudo are not available, and /app/start.sh would run gunicorn
@@ -50,6 +53,7 @@
 #
 #   TEST_FILTER='^nuki:unit:' bash tests/run.sh webapp_grl_tsp:local   # nuki's unit tests
 #   TEST_FILTER='^tsp:' bash tests/run.sh webapp_grl_tsp:local         # everything of tsp
+#   TEST_FILTER='^core:' bash tests/run.sh webapp_grl_tsp:local        # the shared package core
 #   TEST_FILTER='image' bash tests/run.sh webapp_grl_tsp:local         # names matching (grep -E)
 #   bash tests/run.sh --quick webapp_grl_tsp:local                     # skip the slow (smoke) tests
 #
@@ -86,11 +90,13 @@ command -v docker >/dev/null || { echo "docker not found" >&2; exit 2; }
 docker image inspect "$IMAGE" >/dev/null 2>&1 || { echo "image not found: $IMAGE" >&2; exit 2; }
 
 APPS=(nuki tsp)
+UNIT_SUITES=(core "${APPS[@]}")   # tests/<suite>/unit/: the shared package core, then the apps
 TESTS_DIR="$(cd "$(dirname "$0")" && pwd)"
 REPO_DIR="$(cd "$TESTS_DIR/.." && pwd)"
 for f in nuki/fake_api.py nuki/smoke_check.py nuki/unit/run_unit.py nuki/fixtures/metadata.json \
   nuki/fixtures/measurements_v2.json tsp/smoke_check.py tsp/dash_page.py tsp/fake_api.py \
-  tsp/fixtures/metadata.json tsp/unit/run_unit.py tsp/unit/support.py; do
+  tsp/fixtures/metadata.json tsp/unit/run_unit.py tsp/unit/support.py \
+  core/unit/run_unit.py core/unit/support.py; do
   [ -f "$TESTS_DIR/$f" ] || { echo "missing $TESTS_DIR/$f" >&2; exit 2; }
 done
 APP_SRC="${APP_SRC:-}"
@@ -204,10 +210,10 @@ run_test() {   # run_test <name> <function> [args...]
 
 # ---- unit tests ----------------------------------------------------------------------
 
-# Names of an app's unit tests, read from the test files: "unit: <module>: <docstring>", the
-# names run_unit.py prints (it reports a test without a one-line docstring as failed). The
-# test names are these with the prefix "<app>:".
-unit_names() {   # unit_names <app>
+# Names of the unit tests of a suite (core or an app), read from the test files:
+# "unit: <module>: <docstring>", the names run_unit.py prints (it reports a test without a
+# one-line docstring as failed). The test names are these with the prefix "<suite>:".
+unit_names() {   # unit_names <suite>
   local f m
   for f in "$TESTS_DIR/$1"/unit/test_*.py; do
     [ -f "$f" ] || continue
@@ -216,16 +222,17 @@ unit_names() {   # unit_names <app>
   done
 }
 
-# The selected unit tests of an app in one container; counts and prints their PASS/FAIL
-# lines (with the app prefix). A selected test without a result line counts as failed.
-run_unit() {   # run_unit <app> <name without the app prefix>...
+# The selected unit tests of a suite (core or an app) in one container; counts and prints
+# their PASS/FAIL lines (with the suite prefix). A selected test without a result line
+# counts as failed. core gets no app settings (app_env prints nothing for it).
+run_unit() {   # run_unit <suite> <name without the suite prefix>...
   local app="$1"; shift
   local out rc=0 line name nl=$'\n' args=("$@") env=()
   mapfile -t env < <(app_env "$app")
   # every unit test selected: no names (run_unit.py then runs all), so the command line stays
   # short (Windows limits it to 32 KB, which the names of all the tests exceed)
   [ "$#" -ne "$(unit_names "$app" | wc -l)" ] || args=()
-  out="$(docker run --rm --network none --name "$PFX-unit-$app" -e PYTHONDONTWRITEBYTECODE=1 "${env[@]}" \
+  out="$(docker run --rm --network none --name "$PFX-unit-$app" -e PYTHONDONTWRITEBYTECODE=1 ${env[@]+"${env[@]}"} \
     -v "$(hp "$TESTS_DIR"):/tests:ro" "${SRC_MOUNT[@]}" "$IMAGE" "${SRC_WRAP[@]}" \
     python "/tests/$app/unit/run_unit.py" ${args[@]+"${args[@]}"} 2>&1)" || rc=$?
   while IFS= read -r line; do
@@ -479,7 +486,7 @@ run_setup() {
 }
 
 needs ""
-for app in "${APPS[@]}"; do
+for app in "${UNIT_SUITES[@]}"; do
   while IFS= read -r n; do add_test "$app:$n" UNIT "$app"; done < <(unit_names "$app")
 done
 
@@ -549,7 +556,7 @@ for app in "${APPS[@]}"; do
     if [ "${T_NEEDS[i]}" = "img_$app" ]; then img_start "$app"; break; fi
   done
 done
-for app in "${APPS[@]}"; do
+for app in "${UNIT_SUITES[@]}"; do
   UNITS=()
   for i in "${SELECTED[@]}"; do
     [ "${T_CMDS[i]}" != "UNIT $app" ] || UNITS+=("${T_NAMES[i]#"$app:"}")

@@ -7,7 +7,7 @@ Data flow:
 2. Borehole -> logger dropdown (preselected if the borehole has one logger).
 3. "Load" or "Full record": one server callback requests /api/v2/measurements/daily (in
    chunks), computes the time series and the trumpets of every year in both modes
-   (trumpet.py), draws the time series and puts the trumpets into the ``data`` store
+   (core/trumpet.py), draws the time series and puts the trumpets into the ``data`` store
    (``{"station", "device", "trumpets": trumpet.all_trumpets(...)}``). "Full record" also
    sets the period to TSP_EARLIEST..today. The time series is not stored: it only lives in
    its figure, so it is neither sent twice nor sent back to the server on every slider move.
@@ -44,7 +44,7 @@ import figures
 import layout
 import rawseries
 import texts
-import trumpet
+from core import trumpet
 
 logger = logging.getLogger("tsp")
 

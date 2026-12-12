@@ -11,7 +11,7 @@ import numpy as np
 import support  # noqa: F401
 
 import rawseries
-import trumpet
+from core import trumpet
 
 FIXTURES = support.TESTS_DIR / "fixtures"
 T0 = datetime.datetime(2021, 1, 1)

@@ -305,7 +305,7 @@ def irregular(days: int, depths=(0.1, 0.5, 1.0, 2.0), seed=1):
 
 
 def assert_envelope_as_trumpet(test, store, m, i, rows=None):
-    """The store's annual envelope of day index i equals profile.trumpet_envelope (trumpet.py)."""
+    """The store's annual envelope of day index i equals profile.trumpet_envelope (core/trumpet.py)."""
     ref = profile.trumpet_envelope(m, i, rows)
     rows = list(range(len(m.keys))) if rows is None else list(rows)
     for r in rows:

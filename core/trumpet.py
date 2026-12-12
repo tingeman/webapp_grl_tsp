@@ -1,5 +1,8 @@
 """Ground temperature time series and trumpet curves from monitoring_db daily aggregates.
 
+Shared by both apps: tsp (the trumpet page) and nuki (the phase 2 profile and its annual
+envelope, v2/profile.py; the v3 trumpet card and figure).
+
 Pure computation (numpy only): no Dash, no Flask, no HTTP. Input is one or several JSON
 payloads of ``GET /api/v2/measurements/daily`` (one per requested chunk); output is plain
 Python data (lists, floats, None), JSON-serialisable, for a ``dcc.Store``. The values are

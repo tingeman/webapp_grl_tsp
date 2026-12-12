@@ -10,8 +10,8 @@ import unittest
 
 import support  # noqa: F401  (sets up sys.path)
 
+from core import trumpet as core_trumpet  # noqa: E402
 from v2 import api_client, figures, texts  # noqa: E402
-from v2 import trumpet as v2_trumpet  # noqa: E402
 from v3.plots import lines, profile, timeseries, trumpet  # noqa: E402
 from v3.plots import DEPTH_PAD  # noqa: E402
 
@@ -319,7 +319,7 @@ class TrumpetTest(unittest.TestCase):
         """trumpet.daily_data of Selected daily series gives the same trumpets as parsing the payload"""
         payload = daily_payload()
         a = trumpet.trumpets(api_client.ground_temperature(api_client._daily_series([payload])))
-        b = v2_trumpet.all_trumpets(v2_trumpet.parse_daily([payload]))
+        b = core_trumpet.all_trumpets(core_trumpet.parse_daily([payload]))
         self.assertEqual(a, b)
 
     def test_empty(self):

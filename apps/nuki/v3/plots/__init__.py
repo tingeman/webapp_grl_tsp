@@ -14,7 +14,7 @@ Contract of every builder module here:
   ``(figure, trace keys, bin seconds)`` triple (a key of None marks a trace the zoom's Patch
   leaves alone).
 - **Reuse, don't copy**: drawing rules that exist in ``v2.figures``, ``v2.profile`` and
-  ``v2.trumpet`` are imported, not duplicated; the modules here add only what v3 needs on top.
+  ``core.trumpet`` are imported, not duplicated; the modules here add only what v3 needs on top.
 
     timeseries   rows with linked x, plus an optional comparison row (0-2 series)
     lines        generic line panels (one per unit group) for masts and recording devices

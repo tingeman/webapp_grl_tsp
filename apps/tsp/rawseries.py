@@ -49,7 +49,7 @@ from typing import Mapping
 
 import numpy as np
 
-import trumpet
+from core import trumpet
 
 DECIMALS = trumpet.DECIMALS
 MAX_POINTS = 2000
