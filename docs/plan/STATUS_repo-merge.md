@@ -4,7 +4,7 @@ Plan: [PLAN_repo-merge.md](PLAN_repo-merge.md). Branch: `agent-repo-merge`.
 
 ## Now
 
-T2b and T4 done. Next: T5 (implementer): `core/trumpet.py`. Open question 1 (tsp's package versions) waits for you; default: keep for 2027.1.
+T5 (implementer): `core/trumpet.py`, in progress.
 
 ## Done
 
@@ -16,8 +16,8 @@ T2b and T4 done. Next: T5 (implementer): `core/trumpet.py`. Open question 1 (tsp
 
 ## Open questions
 
-1. **Package versions for tsp.** The one lock kept nuki's versions, so tsp moves back from its 2026.2 versions (dash 4.5.0 → 4.3.0, pandas 3.1.0 → 3.0.3, plotly 6.9.0 → 6.8.0, numpy 2.5.4 → 2.5.0, gunicorn 26.2.0 → 26.0.0, others). All tsp tests pass. Alternative: upgrade the lock for both apps (nuki then runs versions it hasn't been released with). Default: keep as is for 2027.1, upgrade both later in one change.
-2. ~~Passwordless sudo in the production image.~~ Fixed in T2b (your decision 2026-12-12). Left: the runtime stage still installs nuki's OS packages (build-essential, gdal, postgresql-client, git, mc, nano ...), most likely unused at runtime; a candidate for a later roadmap item (smaller image, smaller attack surface).
+1. ~~Package versions for tsp.~~ Decided 2026-12-12: tsp runs nuki's (slightly older) versions in 2027.1 (dash 4.3.0, pandas 3.0.3, plotly 6.8.0, numpy 2.5.0, gunicorn 26.0.0); both apps are upgraded together in a later lock update.
+2. ~~Passwordless sudo in the production image.~~ Fixed in T2b (your decision 2026-12-12). The unused OS packages and build tools in the runtime stage are roadmap R22.
 
 Answered 2026-12-11: name `webapp_grl_tsp` for repository and image (via GitHub renames, see PLAN Design notes); history with `git-filter-repo` (you install it); first merged release `2027.1`.
 
