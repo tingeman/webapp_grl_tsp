@@ -3,9 +3,9 @@
 Not used by the tests. Run it on the workstation with the monitoring_db dev stack up
 (http://localhost:8099, see the monitoring_db repository, docs/development_workflow.md):
 
-    python tests/fixtures/record.py                     # record every fixture below
-    python tests/fixtures/record.py <file name>...      # only these
-    python tests/fixtures/record.py --base-url http://host:port
+    python tests/tsp/fixtures/record.py                     # record every fixture below
+    python tests/tsp/fixtures/record.py <file name>...      # only these
+    python tests/tsp/fixtures/record.py --base-url http://host:port
 
 Each daily fixture is the JSON of one GET /api/v2/measurements/daily request, exactly as
 served apart from mean/min/max rounded to 3 decimals, written compact (no indentation). Each raw fixture
@@ -14,7 +14,7 @@ arrays, one per column) rounded to 3 decimals. The
 API defaults apply (calibrated=true, include_masked=false). metadata.json is GET
 /api/v1/metadata?station=<s> for each station of METADATA_STATIONS, the lists merged in that
 order (a trimmed copy of the full metadata, entries as served). Update
-tests/fixtures/README.md (date, values) after re-recording.
+tests/tsp/fixtures/README.md (date, values) after re-recording.
 
 Standard library only.
 """

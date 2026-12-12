@@ -1,10 +1,10 @@
-"""Unit tests of the v3 page skeleton (app/v3/; docs/archive/PLAN_v3-layout_COMPLETE.md, T3): the page at
+"""Unit tests of the v3 page skeleton (apps/nuki/v3/; docs/archive/PLAN_v3-layout_COMPLETE.md, T3): the page at
 /app/nuki/v3/ on the production Flask server next to the v2 page (routing: the v2 catch-all
 does not shadow it, the v2 URLs and redirects are unchanged), its layout (banner, controls,
 tabs, the station-level placeholder card), and its callbacks driven over HTTP with Flask's
 test client against the stub monitoring_db API: the mast's station model, the installation
 tabs of Mast 9 in order, disabled tabs for a single logger, lazy tab content with placeholder
-cards, the per-tab stores. The fixture data is described in tests/fixtures/make_fixtures.py.
+cards, the per-tab stores. The fixture data is described in tests/nuki/fixtures/make_fixtures.py.
 Each test's docstring is its name in the test output ("unit: v3_page: <docstring>")."""
 import json
 import re
@@ -224,7 +224,7 @@ class RoutingTest(unittest.TestCase):
                          {"v2.callbacks"})
 
     def test_no_global_callback_decorator(self):
-        """app/v3/ registers callbacks with app.callback, never the global dash.callback"""
+        """apps/nuki/v3/ registers callbacks with app.callback, never the global dash.callback"""
         pattern = re.compile(r"^\s*@(dash\.)?callback\b|^\s*from dash import .*\bcallback\b", re.M)
         for path in sorted((APP_DIR / "v3").rglob("*.py")):
             self.assertIsNone(pattern.search(path.read_text(encoding="utf-8")), path)

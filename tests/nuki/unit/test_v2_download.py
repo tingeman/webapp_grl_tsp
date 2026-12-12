@@ -1,11 +1,11 @@
-"""Unit tests of the Excel download of the phase 2 page (app/v2/download.py and its callbacks,
+"""Unit tests of the Excel download of the phase 2 page (apps/nuki/v2/download.py and its callbacks,
 docs/archive/PLAN_api-v2_COMPLETE.md, T12): the workbook opened with openpyxl (sheet names, headers, row
 counts and values against the stub monitoring_db API's own /raw and /daily answers for the
 fixtures), the request pattern (one logger after the other, at most max_parallel in flight, no
 request for a logger outside the years), the time budget (a slow stub and a small budget: no
 chunk is started after it, and the "too large" text), sheet names (at most 31 characters,
 unique), the filename, the checklists and year selectors, and the download callback over HTTP
-(dcc.send_bytes data). Fixtures: tests/fixtures/make_fixtures.py. Each test's docstring is its
+(dcc.send_bytes data). Fixtures: tests/nuki/fixtures/make_fixtures.py. Each test's docstring is its
 name in the test output ("unit: v2_download: <docstring>")."""
 import base64
 import datetime as dt

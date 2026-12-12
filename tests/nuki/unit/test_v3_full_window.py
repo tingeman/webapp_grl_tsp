@@ -1,9 +1,9 @@
 """Unit tests of the Full window per tab of the v3 page (PLAN_v3-trumpet.md T9;
-app/v3/cards/data.py: ``installation_range``, ``device_range``, ``full_window``, the Full load,
+apps/nuki/v3/cards/data.py: ``installation_range``, ``device_range``, ``full_window``, the Full load,
 the Full zoom): Full mode loads the last year of the tab's own data in the chosen period, not
 of the period; less than a year of data is drawn on a one-year axis from its first day; no
 data in the period: no request. Driven over HTTP as test_v3_borehole.py does (its helpers are
-reused). Fixture (tests/fixtures/make_fixtures.py), modelled on NUKI-SIS-M9 on dev: All
+reused). Fixture (tests/nuki/fixtures/make_fixtures.py), modelled on NUKI-SIS-M9 on dev: All
 loggers of Mast 9 span 2024-10-14..2026-09-23, but borehole SIS2024-03 has data only
 2024-10-14..18 (its Tekbox stopped), SIS2026-02 only 2026-09-19..23 (the Campbell), the mast
 both. Each test's docstring is its name in the test output ("unit: v3_full_window:

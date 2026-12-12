@@ -1,6 +1,6 @@
-"""Writes the fixtures of the stub monitoring_db API (tests/fake_api.py):
+"""Writes the fixtures of the stub monitoring_db API (tests/nuki/fake_api.py):
 
-    python tests/fixtures/make_fixtures.py          (from the repository root, any python 3.9+)
+    python tests/nuki/fixtures/make_fixtures.py          (from the repository root, any python 3.9+)
 
   metadata.json         stations, recording_devices, sensors, timeseries, sensor_types in the
                         shape of GET /api/v1/metadata. Timeseries also carry "_datatype" and

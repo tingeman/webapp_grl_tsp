@@ -1,5 +1,5 @@
-"""Unit tests of the stub monitoring_db API itself (tests/fake_api.py) and its fixtures
-(tests/fixtures/make_fixtures.py): v1/v2 metadata, v2 raw measurements, installations and
+"""Unit tests of the stub monitoring_db API itself (tests/nuki/fake_api.py) and its fixtures
+(tests/nuki/fixtures/make_fixtures.py): v1/v2 metadata, v2 raw measurements, installations and
 aliases, errors, gzip. Each
 test's docstring is its name in the test output ("unit: fake_api: <docstring>")."""
 import gzip
@@ -546,13 +546,13 @@ class ServerTest(StubTestCase):
 
 class FixtureTest(unittest.TestCase):
     def test_up_to_date(self):
-        """the fixture files equal the output of tests/fixtures/make_fixtures.py"""
+        """the fixture files equal the output of tests/nuki/fixtures/make_fixtures.py"""
         spec = importlib.util.spec_from_file_location("make_fixtures", FIXTURES / "make_fixtures.py")
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
         for name, text in module.render().items():
             on_disk = (FIXTURES / name).read_text(encoding="utf-8").replace("\r\n", "\n")
-            self.assertEqual(on_disk, text, f"{name} is stale: run python tests/fixtures/make_fixtures.py")
+            self.assertEqual(on_disk, text, f"{name} is stale: run python tests/nuki/fixtures/make_fixtures.py")
 
 
 if __name__ == "__main__":

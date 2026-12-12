@@ -48,7 +48,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qsl, urlparse
 
-# (station, serial) -> recorded /daily payloads (tests/fixtures/, see its README)
+# (station, serial) -> recorded /daily payloads (tests/tsp/fixtures/, see its README)
 DATA = {
     ("QAA2017-03", "A522C4"): ["qaa2017-03_a522c4_2021.json"],
     ("GIOS2023-07", "A5444C"): ["gios2023-07_a5444c_2023a.json", "gios2023-07_a5444c_2023b.json"],

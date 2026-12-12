@@ -1,9 +1,9 @@
-"""Unit tests of the phase 2 page (app/v2/: layout, callbacks, figures; docs/archive/PLAN_api-v2_COMPLETE.md,
+"""Unit tests of the phase 2 page (apps/nuki/v2/: layout, callbacks, figures; docs/archive/PLAN_api-v2_COMPLETE.md,
 T9): the layout's ids and defaults, the callbacks driven over HTTP with Flask's test client
 (POST <prefix>_dash-update-component, as the browser does) against the stub monitoring_db
 API, the requests each action makes, the figure rows, and that the page loads no CDN
 resource and keeps its CSS to itself. The fixture data is described in
-tests/fixtures/make_fixtures.py. Each test's docstring is its name in the test output
+tests/nuki/fixtures/make_fixtures.py. Each test's docstring is its name in the test output
 ("unit: v2_page: <docstring>")."""
 import datetime as dt
 import hashlib
@@ -313,13 +313,13 @@ class AssetsTest(unittest.TestCase):
         return r.status_code, r.get_data()
 
     def test_bootstrap_file(self):
-        """app/v2/assets/bootstrap.min.css is byte-identical to webapp_grl_tsp's (sha256) and Bootstrap 5.3.8"""
+        """apps/nuki/v2/assets/bootstrap.min.css is byte-identical to apps/tsp/assets/bootstrap.min.css (sha256) and Bootstrap 5.3.8"""
         data = (APP_DIR / "v2" / "assets" / "bootstrap.min.css").read_bytes()
         self.assertEqual(hashlib.sha256(data).hexdigest(), BOOTSTRAP_SHA256)
         self.assertIn(b"Bootstrap  v5.3.8", data[:200])
 
     def test_v2_serves_its_assets(self):
-        """GET /app/nuki/ links its bootstrap.min.css and style.css, served from app/v2/assets/"""
+        """GET /app/nuki/ links its bootstrap.min.css and style.css, served from apps/nuki/v2/assets/"""
         status, body = self.get(v2.URL_PREFIX)
         self.assertEqual(status, 200)
         html_ = body.decode()

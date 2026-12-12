@@ -1,5 +1,5 @@
-"""Raw series parsing and thinning (app/rawseries.py), through its public interface only:
-recorded raw API payloads (tests/fixtures/, see its README) and synthetic payloads in the
+"""Raw series parsing and thinning (apps/tsp/rawseries.py), through its public interface only:
+recorded raw API payloads (tests/tsp/fixtures/, see its README) and synthetic payloads in the
 /api/v2/measurements/raw shape."""
 import datetime
 import json

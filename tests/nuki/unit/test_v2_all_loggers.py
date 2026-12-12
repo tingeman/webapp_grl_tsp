@@ -1,11 +1,11 @@
-"""Unit tests of "All loggers" on the phase 2 page (app/v2/callbacks.py, docs/archive/PLAN_api-v2_COMPLETE.md,
+"""Unit tests of "All loggers" on the phase 2 page (apps/nuki/v2/callbacks.py, docs/archive/PLAN_api-v2_COMPLETE.md,
 T11): the dropdown option (only for a mast with 2 or more loggers), the date range over the
 union of the periods, and the requests per action against the stub monitoring_db API: Daily
 one /daily request set per logger overlapping the range, Full one /raw per logger with data in
 the window plus one /daily per such logger for the profile, a zoom one /raw per logger with
 data in the zoom window; always one logger after the other (the stub records the most
 requests in flight), and an error stops the loggers after it. Callbacks are driven over HTTP
-as in test_v2_page.py (fixtures: tests/fixtures/make_fixtures.py). Each test's docstring is
+as in test_v2_page.py (fixtures: tests/nuki/fixtures/make_fixtures.py). Each test's docstring is
 its name in the test output ("unit: v2_all_loggers: <docstring>")."""
 import unittest
 

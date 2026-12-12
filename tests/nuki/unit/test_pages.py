@@ -1,4 +1,4 @@
-"""Unit tests of the page (app/v2/) at /app/nuki/ on the Flask server of app/app.py and of the
+"""Unit tests of the page (apps/nuki/v2/) at /app/nuki/ on the Flask server of apps/nuki/app.py and of the
 301 redirects from the old /app/nuki/v2/ URLs, with Flask's test client (no gunicorn, no API
 call: the layout requests no data). Each test's docstring is its name in the test output
 ("unit: pages: <docstring>")."""
@@ -121,7 +121,7 @@ class PagesTest(unittest.TestCase):
                           if "callback" in cb}, {"v2.callbacks"})
 
     def test_no_global_callback_decorator(self):
-        """app.py and app/v2/ register callbacks with app.callback, never the global dash.callback"""
+        """app.py and apps/nuki/v2/ register callbacks with app.callback, never the global dash.callback"""
         files = [support.APP_DIR / "app.py"] + sorted((support.APP_DIR / "v2").glob("*.py"))
         pattern = re.compile(r"^\s*@(dash\.)?callback\b|^\s*from dash import .*\bcallback\b", re.M)
         for path in files:

@@ -1,10 +1,10 @@
-"""Unit tests of the v3 data access in app/v2/api_client.py (docs/archive/PLAN_v3-layout_COMPLETE.md T2),
-against the stub monitoring_db API (tests/fake_api.py): the station model (installations,
+"""Unit tests of the v3 data access in apps/nuki/v2/api_client.py (docs/archive/PLAN_v3-layout_COMPLETE.md T2),
+against the stub monitoring_db API (tests/nuki/fake_api.py): the station model (installations,
 devices and their device sensors, the "Compare with..." series), the installation-scoped
 daily fetches (chunks, parallel cap, logger narrowing, splitting by logger for join.py), the
 installation /raw (v2's per-logger requests without installation=, the installation's columns) and
 the filtered fetches (sensor_name__in, timeseries_name). The fixture data is described in
-tests/fixtures/make_fixtures.py. Each test's docstring is its name in the test output
+tests/nuki/fixtures/make_fixtures.py. Each test's docstring is its name in the test output
 ("unit: v3_api_client: <docstring>")."""
 import copy
 import dataclasses

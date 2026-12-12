@@ -1,8 +1,8 @@
-"""Unit tests of the join of several loggers' series ("All loggers", app/v2/join.py and its
+"""Unit tests of the join of several loggers' series ("All loggers", apps/nuki/v2/join.py and its
 use in figures.py and profile.py; docs/archive/PLAN_api-v2_COMPLETE.md, T11): join by depth and series
 name within one station (Tekbox -> Campbell on NUKI-SIS-M6 and 9), the
 line breaks at a logger change, the change markers, and the profile's envelope. The
-series come from the stub monitoring_db API (fixtures: tests/fixtures/make_fixtures.py) or
+series come from the stub monitoring_db API (fixtures: tests/nuki/fixtures/make_fixtures.py) or
 are built here. Each test's docstring is its name in the test output ("unit: v2_join:
 <docstring>")."""
 import unittest

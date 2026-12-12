@@ -1,9 +1,9 @@
 """Unit tests of the mast tab of the v3 page (docs/archive/PLAN_v3-layout_COMPLETE.md, T6): the
 generic_lines card (every time series of the installation, one panel per unit group) on the
-"installation" fetcher of the shared tab data loading (app/v3/cards/data.py), driven over
-HTTP with Flask's test client against the stub monitoring_db API (tests/fake_api.py), as
+"installation" fetcher of the shared tab data loading (apps/nuki/v3/cards/data.py), driven over
+HTTP with Flask's test client against the stub monitoring_db API (tests/nuki/fake_api.py), as
 test_v3_borehole.py does (its helpers are reused). The fixture data is described in
-tests/fixtures/make_fixtures.py (Mast 9's mast NUKI-SIS-M9-MAST: weather and inclination
+tests/nuki/fixtures/make_fixtures.py (Mast 9's mast NUKI-SIS-M9-MAST: weather and inclination
 sensors of the Tekbox 2024-10-14..18 and of the Campbell 2026-09-19..23; the battery is a
 health sensor without installation, so not on the mast). Each test's docstring is its name in
 the test output ("unit: v3_mast: <docstring>")."""

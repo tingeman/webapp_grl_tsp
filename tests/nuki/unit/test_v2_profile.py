@@ -1,4 +1,4 @@
-"""Unit tests of the ground temperature profile of the phase 2 page (app/v2/profile.py, the
+"""Unit tests of the ground temperature profile of the phase 2 page (apps/nuki/v2/profile.py, the
 profile part of layout.py, callbacks.py and figures.py, assets/profile.js; docs/archive/PLAN_api-v2_COMPLETE.md,
 T10, T16): the profile store built by the load callback (per depth and day the mean, min, max
 and the annual envelope, checked against the stub and against trumpet.trumpet), the day
@@ -7,7 +7,7 @@ slider set by the load, the figure template the browser draws with, the clientsi
 (slider and envelope: none, they never reach the server; Full: 1 raw + 1 daily; zoom: 1 raw).
 The JS itself cannot run here (no JS runtime in the image): it only picks the day's values
 from the store, so the tests check the store. Callbacks are driven over HTTP as in
-test_v2_page.py, against the stub monitoring_db API (fixtures: tests/fixtures/make_fixtures.py).
+test_v2_page.py, against the stub monitoring_db API (fixtures: tests/nuki/fixtures/make_fixtures.py).
 Each test's docstring is its name in the test output ("unit: v2_profile: <docstring>")."""
 import datetime as dt
 import json

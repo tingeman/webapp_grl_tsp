@@ -1,4 +1,4 @@
-"""Unit tests of the settings (app/config.py): stale INFLUXDB_* keys (the production env file still
+"""Unit tests of the settings (apps/nuki/config.py): stale INFLUXDB_* keys (the production env file still
 sets them) must not break startup. Each test's docstring is its name in the test output
 ("unit: config: <docstring>")."""
 import os

@@ -1,10 +1,10 @@
 """Unit tests of the borehole tab of the v3 page (docs/archive/PLAN_v3-layout_COMPLETE.md, T5): the shared
-tab data loading (app/v3/cards/data.py: request, loader, key store, Full zoom) and the cards
+tab data loading (apps/nuki/v3/cards/data.py: request, loader, key store, Full zoom) and the cards
 gt_timeseries, gt_profile and trumpet, driven over HTTP with Flask's test client against the
-stub monitoring_db API (tests/fake_api.py), as test_v3_page.py does. The clientside callbacks
+stub monitoring_db API (tests/nuki/fake_api.py), as test_v3_page.py does. The clientside callbacks
 (the cards drawing from the tab store) run in the browser only: here their registration and
 the store parts they draw are tested. The fixture data is described in
-tests/fixtures/make_fixtures.py (Mast 9: borehole SIS2024-03 recorded by the Tekbox
+tests/nuki/fixtures/make_fixtures.py (Mast 9: borehole SIS2024-03 recorded by the Tekbox
 2024-10-14..18, SIS2026-02 by the Campbell 2026-09-19..23). Each test's docstring is its name
 in the test output ("unit: v3_borehole: <docstring>")."""
 import datetime as dt

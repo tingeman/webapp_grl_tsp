@@ -1,4 +1,4 @@
-"""The raw endpoint of the fake API (tests/fake_api.py), which the other tests rely on: cut by
+"""The raw endpoint of the fake API (tests/tsp/fake_api.py), which the other tests rely on: cut by
 timestamp, the API's envelope and errors."""
 import json
 import unittest

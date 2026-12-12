@@ -1,6 +1,6 @@
 ---
 name: plan-work
-description: Start or resume a multi-step piece of work on webapp_nuki: write docs/plan/PLAN_<topic>.md and STATUS_<topic>.md in the format used here and in dtu_sus_web_server, link them from docs/roadmap.md, and resume from the status file in a fresh session. Use for any work with several tasks, several subagent runs, or work that spans sessions (e.g. the API v2 refactoring). Not for one-commit changes.
+description: Start or resume a multi-step piece of work on webapp_grl_tsp (the nuki and tsp apps): write docs/plan/PLAN_<topic>.md and STATUS_<topic>.md in the format used here and in dtu_sus_web_server, link them from docs/roadmap.md, and resume from the status file in a fresh session. Use for any work with several tasks, several subagent runs, or work that spans sessions (e.g. the API v2 refactoring). Not for one-commit changes.
 ---
 
 # Plan and status files
@@ -8,8 +8,8 @@ description: Start or resume a multi-step piece of work on webapp_nuki: write do
 ## Start
 
 1. Read `docs/roadmap.md`. Find the item the work belongs to (R…).
-2. Explore only what the work touches: the code here, and where relevant the API docs (`dtu_sus_monitoring_db/docs/read_api.md`), the reference app (`webapp_grl_tsp`) and the deployment (`dtu_sus_web_server`: compose file, nginx location, its `docs/plan/` for decisions about this app). Read those repositories only.
-3. Collect open decisions that change the request pattern or load on the API, user-visible behaviour, or anything the deployment depends on (port, URL prefix, env variables, healthcheck). Ask them **in one batch**. Minor details get a default under **Assumptions**.
+2. Explore only what the work touches: the code here, and where relevant the API docs (`dtu_sus_monitoring_db/docs/read_api.md`), the other app in `apps/` and `core/` (what can be shared, roadmap R20) and the deployment (`dtu_sus_web_server`: compose files, nginx locations, playbooks, its `docs/plan/` for decisions about these apps). Read those repositories only.
+3. Collect open decisions that change the request pattern or load on the API, user-visible behaviour, or anything the deployment depends on (image name, `APP`, port, URL prefix, env variables, healthcheck, paths in the playbooks' post-checks). Ask them **in one batch**. Minor details get a default under **Assumptions**.
 4. Pick `<topic>`: short, lowercase, `-` separated (e.g. `api-v2`). The branch will be `agent-<topic>`.
 5. Write both files (templates below). Add or update a row in the roadmap's **Ongoing** table (create the section if missing), pointing to them.
 6. Show me the plan and wait for approval, unless I said to go ahead.

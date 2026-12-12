@@ -1,5 +1,5 @@
 """The page through its callbacks (POST /app/tsp/_dash-update-component, as the browser does,
-via tests/dash_page.py and the Flask test client), against the fake API: what a user sees
+via tests/tsp/dash_page.py and the Flask test client), against the fake API: what a user sees
 after choosing, loading and sliding, and which API requests that takes."""
 import dataclasses
 import datetime as dt

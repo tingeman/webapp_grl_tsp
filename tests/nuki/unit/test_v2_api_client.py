@@ -1,8 +1,8 @@
-"""Unit tests of the phase 2 API client (app/v2/api_client.py) and the ported app/v2/rawseries.py
-and core/trumpet.py, against the stub monitoring_db API (tests/fake_api.py): root URL, retries and
+"""Unit tests of the phase 2 API client (apps/nuki/v2/api_client.py) and the ported apps/nuki/v2/rawseries.py
+and core/trumpet.py, against the stub monitoring_db API (tests/nuki/fake_api.py): root URL, retries and
 errors, metadata caches, the mast catalogue, daily/raw chunks, parallelism and the deadline,
 the data shape, the column selection and the thinning. The fixture data is described in
-tests/fixtures/make_fixtures.py. Each test's docstring is its name in the test output
+tests/nuki/fixtures/make_fixtures.py. Each test's docstring is its name in the test output
 ("unit: v2_api_client: <docstring>")."""
 import ast
 import datetime as dt
@@ -94,7 +94,7 @@ class ConfigTest(unittest.TestCase):
                     config.ConfigSettings()
 
     def test_no_db_connector_import(self):
-        """no module of app/v2/ imports db_connector (or the phase 1 app)"""
+        """no module of apps/nuki/v2/ imports db_connector (or the phase 1 app)"""
         for path in sorted((APP_DIR / "v2").glob("*.py")):
             tree = ast.parse(path.read_text(encoding="utf-8"))
             names = set()

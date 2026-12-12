@@ -10,7 +10,7 @@ core/ over /app first, so the checkout's code is tested without a rebuild.
 run_unit.py runs every test on its own (no setUpClass), so shared things are module-level
 and created on first use:
 
-    api()                      the fake monitoring_db API (tests/fake_api.py) in a thread on
+    api()                      the fake monitoring_db API (tests/tsp/fake_api.py) in a thread on
                                127.0.0.1, one per process, reset (request log, forced errors)
     api_url(server)            its base URL in the production form (http://.../mdb)
     settings(base_url, **env)  app settings (config.load) pointed at a URL

@@ -1,5 +1,5 @@
 """HTTP checks of a running nuki container, run inside it with the image's python by
-tests/run.sh (docker exec <app> python /tests/smoke_check.py <check>), against the app on
+tests/run.sh (docker exec <app> python /tests/nuki/smoke_check.py <check>), against the app on
 127.0.0.1:8050. Prints "OK <details>" and exits 0, or prints the problem and exits 1.
 
   index      GET /app/nuki/ returns 200 and the Dash page with the /app/nuki/ prefix
@@ -316,7 +316,7 @@ V2_SHEETS = ["Info", "Tekbox_TBSL1_3 cafe0002 full", "Tekbox_TBSL1_3 cafe0002 da
 
 
 def check_v2_download():
-    import openpyxl     # in the image (app/requirements.in)
+    import openpyxl     # in the image (requirements/requirements.in)
 
     r = v2_call([("masts", "data"), ("mast", "options"), ("mast", "value"), ("masts-message", "children")],
                 [("url", "pathname", "/app/nuki/")])

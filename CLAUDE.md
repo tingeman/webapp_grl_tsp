@@ -1,38 +1,47 @@
-# webapp_nuki (webapp_nukissiorfiit)
+# webapp_grl_tsp (local folder webapp_nukissiorfiit)
 
-This repository is the **Dash web app** for the Nukissiorfiit monitoring stations (ground temperatures, inclination, battery voltage), served at `/app/nuki/` on the DTU SUS web server `sus-parcweb01` (`arctic.sustain.dtu.dk`, public). It reads its data over HTTP from the monitoring_db REST API (`/mdb/api/v1`); it has no database access of its own.
+This repository holds the **Dash web apps** that read the monitoring_db REST API, built as **one image**; the env variable `APP` picks the app a container runs (`scripts/start.sh`). Each app has its own container and URL prefix on the DTU SUS web server `sus-parcweb01` (`arctic.sustain.dtu.dk`):
+
+- `nuki`: the Nukissiorfiit monitoring stations (ground temperatures, inclination, battery voltage), at `/app/nuki/` (public).
+- `tsp`: the GRL TSP app (thermal state of permafrost: borehole time series and trumpet curves), at `/app/tsp/` (behind nginx basic auth).
+
+The apps read their data over HTTP from the monitoring_db API (`/mdb/api/v1`, `/v2`); they have no database access of their own. Until 2026-12 the tsp app was a repository of its own (`webapp_grl_tsp`, imported here with its history, tags `tsp-*`; `docs/archive/tsp/`), and this repository was called `webapp_nukissiorfiit` (image `webapp_nuki`).
 
 Related repositories (read them when needed, but don't change them unless I ask):
 
-- `C:\thin\02_Code\docker_projects\dtu_sus_web_server`: builds and deploys this app on `sus-parcweb01`: `scripts/build_image.sh` (builds and tests the release image), playbook, compose file, nginx location, `ansible/vars/releases.yml`, release procedure in `docs/deploy/releases.md`. Its `docs/plan/` and `docs/roadmap.md` hold cross-repo decisions about this app (e.g. `PLAN_capacity-tuning.md`).
-- `C:\thin\02_Code\docker_projects\dtu_sus_data02`: the host that runs monitoring_db, the API this app reads. This app is not built or deployed there. data02 has its own copy of `scripts/build_image.sh`, used only for images deployed to data02: **never use it for this app**.
+- `C:\thin\02_Code\docker_projects\dtu_sus_web_server`: builds and deploys the apps on `sus-parcweb01`: `scripts/build_image.sh` (builds and tests the release image), playbook, compose file, nginx locations, `ansible/vars/releases.yml`, release procedure in `docs/deploy/releases.md`. Its `docs/plan/` and `docs/roadmap.md` hold cross-repo decisions about these apps (e.g. `PLAN_capacity-tuning.md`).
+- `C:\thin\02_Code\docker_projects\dtu_sus_data02`: the host that runs monitoring_db, the API these apps read. They are not built or deployed there. data02 has its own copy of `scripts/build_image.sh`, used only for images deployed to data02: **never use it for these apps**.
 - `dtu_sus_monitoring_db`: the backend API (`docs/read_api.md` documents v1 and v2).
-- `webapp_grl_tsp`: the reference implementation for API v2 access (`app/api_client.py`, `app/rawseries.py`).
 
 Planned work is in `docs/roadmap.md`. Read it at the start of any non-trivial change.
 
 ## Code layout
 
-- `app/app.py`: entry point (`gunicorn app:server`): the Flask server and the mount of the Dash page. `app/v2/`: the page itself (layout, callbacks, API client, redirects from the old `/app/nuki/v2/` URLs). `app/config.py`: settings from env (`APP_ENV` selects `secrets/.env.<env>`).
-- `app/v2/api_client.py`: **all** data access (API v1 metadata and v2). Keep API access in this module; callbacks don't call the API directly.
-- `app/v3/`: the v3 page under construction at `/app/nuki/v3/`: `plots/` pure figure builders, `cards/` card components, `tabs.py` maps installation kind to cards. It reuses v2 modules by import; data access stays in `app/v2/api_client.py`.
-- `tests/`: `run.sh` (entry point), `unit/` (unittest, against `fake_api.py`), `smoke_check.py`, `fixtures/`.
+- `apps/<app>/` is each app's import root (`gunicorn app:server` runs there; `/app` is on `PYTHONPATH` so `core` imports from both). One app runs per process.
+- `apps/nuki/app.py`: entry point: the Flask server and the mount of the Dash pages. `apps/nuki/v2/`: the page at `/app/nuki/` (layout, callbacks, API client, redirects from the old `/app/nuki/v2/` URLs). `apps/nuki/config.py`: settings from `/app/secrets/.env.<APP_ENV>`.
+- `apps/nuki/v2/api_client.py`: **all** of nuki's data access (API v1 metadata and v2). Keep API access in this module; callbacks don't call the API directly.
+- `apps/nuki/v3/`: the v3 page under construction at `/app/nuki/v3/`: `plots/` pure figure builders, `cards/` card components, `tabs.py` maps installation kind to cards. It reuses v2 modules by import; data access stays in `apps/nuki/v2/api_client.py`.
+- `apps/tsp/`: flat modules (`app.py`, `layout.py`, `callbacks.py`, `figures.py`, `api_client.py` (all of tsp's data access), `rawseries.py`, `config.py` (settings from the environment), `texts.py`).
+- `core/`: code shared by the apps, imported as `core.<module>` (so far `trumpet.py`). Sharing more (API client, raw series, figures) is roadmap R20.
+- `scripts/start.sh`: the image's command; reads `APP` (no default) and runs gunicorn with that app's settings.
+- `tests/`: `run.sh` (entry point for all apps); `nuki/`, `tsp/` (each: `unit/`, `fake_api.py`, `fixtures/`, `smoke_check.py`), `core/unit/`. Test names start with `nuki:`, `tsp:`, `core:` or `image:`.
+- `requirements/`: `requirements.in`, `requirements-dev.in` and their hashed locks, one set for the image.
 - `Dockerfile`: stages `runtime`, `dev`, `prod`. **`prod` must stay the last stage**, since releases run a plain `docker build`.
 
 ## Principles
 
 - **The release is the image the tests passed on.** Releases are built from a tag on `develop/main` by `scripts/build_image.sh` in dtu_sus_web_server (not the copy in dtu_sus_data02), which runs `bash tests/run.sh <image>` and publishes nothing unless it passes. Keep `tests/run.sh` working with that interface (image as argument, exit code, `PASS:`/`FAIL:` lines).
-- **Reproducible builds.** Dependencies are hash-locked. Add a dependency to `app/requirements.in` (or `requirements-dev.in`) and regenerate the lock with `python scripts/compile_lock.py`; never edit `requirements*.txt` by hand and never add unpinned installs to the Dockerfile. The Python base image digest is in two places (`Dockerfile` `ARG PYTHON_IMAGE` and `compose.pins.env` `NUKI_PYTHON_IMAGE`); change both together.
+- **Reproducible builds.** Dependencies are hash-locked. Add a dependency to `requirements/requirements.in` (or `requirements-dev.in`) and regenerate the lock with `python scripts/compile_lock.py`; never edit `requirements*.txt` by hand and never add unpinned installs to the Dockerfile. The Python base image digest is in two places (`Dockerfile` `ARG PYTHON_IMAGE` and `compose.pins.env` `WEBAPP_PYTHON_IMAGE`); change both together.
 - **Dev tools stay out of the production image** (IPython, ipdb, `--reload`). The image tests check this.
-- **The app must not overload the shared API** (4 workers for all apps). Changes to request patterns (more requests, longer ranges, retries, parallelism) are a design decision: state the effect on the API in the plan and ask me. See roadmap R1 and R2.
-- Changes that affect deployment (port, URL prefix `/app/nuki/`, healthcheck, env variable names, the image's user) need a matching change in dtu_sus_web_server. Flag them in the report; don't edit that repository.
-- New env variables are documented in `webapp_nuki.env.example`, with a safe default in `app/config.py` where possible.
+- **The apps must not overload the shared API** (4 workers for all apps). Changes to request patterns (more requests, longer ranges, retries, parallelism) are a design decision: state the effect on the API in the plan and ask me. See roadmap R1 and R2. Gunicorn settings per app are part of this (`scripts/start.sh`).
+- Changes that affect deployment (image name, `APP`, port, URL prefixes `/app/nuki/` and `/app/tsp/`, healthcheck, env variable names, the image's user, paths used by the playbooks' post-checks such as `/app/apps/nuki`) need a matching change in dtu_sus_web_server. Flag them in the report; don't edit that repository.
+- New env variables are documented in the app's template (`webapp_nuki.env.example`, `webapp_grl_tsp.env.example`), with a safe default in the app's `config.py` where possible.
 - **The principles can be challenged.** If a principle or convention here (or in a plan) stands in the way of a clearly better solution, say so: name the principle, the better solution, and what it would gain and cost. Then either ask me, or implement the compliant solution and flag the trade-off in the report. Never quietly ship a worse solution just to stay within the rules, and never quietly break a rule either. This doesn't apply to the safety rules below, which hold unless I change them.
 
 ## Safety rules
 
 - **No deployments.** Don't build or publish release bundles, don't run `build_image.sh`, don't SSH to any host, don't run `docker` against a remote host. Local `docker build` and `tests/run.sh` are fine.
-- **No secrets.** Don't read, print or search `secrets/` (env files with tokens and passwords) or `app/secrets/`. Use `webapp_nuki.env.example` to know what variables exist. Tests must never need real secrets, the real API or the network: extend `tests/fake_api.py` and `tests/fixtures/` instead.
+- **No secrets.** Don't read, print or search `secrets/` (env files with tokens and passwords) or `apps/nuki/secrets/` (or a leftover `app/secrets/`). Use the `*.env.example` templates to know what variables exist. Tests must never need real secrets, the real API or the network: extend the app's `tests/<app>/fake_api.py` and `tests/<app>/fixtures/` instead.
 - Never commit secrets or `.env` files. Check `.gitignore` before adding new files.
 - Don't `git push`, merge, rebase or rewrite history unless I ask.
 
@@ -41,19 +50,20 @@ Planned work is in `docs/roadmap.md`. Read it at the start of any non-trivial ch
 Tests run in Docker (no local Python environment needed). From the repo root, in Git Bash:
 
 ```bash
-docker build -t webapp_nuki:local .
-bash tests/run.sh webapp_nuki:local                        # full suite, what the release build runs
-TEST_FILTER='^unit:' APP_SRC=app bash tests/run.sh webapp_nuki:local   # unit tests on the checkout, no rebuild
-bash tests/run.sh --quick webapp_nuki:local                # skip the smoke tests
+docker build -t webapp_grl_tsp:local .
+bash tests/run.sh webapp_grl_tsp:local                     # full suite (both apps), what the release build runs
+APP_SRC=. TEST_FILTER=':unit:' bash tests/run.sh webapp_grl_tsp:local   # all unit tests on the checkout, no rebuild
+TEST_FILTER='^nuki:' bash tests/run.sh webapp_grl_tsp:local             # one app (also ^tsp:, ^core:, image)
+bash tests/run.sh --quick webapp_grl_tsp:local             # skip the smoke tests
 ```
 
-- Rebuild the image after changing `app/requirements*.txt` or the `Dockerfile`; otherwise `APP_SRC=app` is enough.
+- Rebuild the image after changing `requirements/*.txt` or the `Dockerfile`; otherwise `APP_SRC=.` (the checkout root) is enough.
 - Shell scripts: `bash -n <script>`. Shell scripts keep LF line endings (`.gitattributes`).
 - Lock files: `python scripts/compile_lock.py` (needs Docker).
-- Running the app locally: `docker compose --project-name nuki -f compose.develop.yml -f compose.develop.local.yml up -d --build webapp_nuki`, then `http://localhost:8050/app/nuki/`. It needs the dev env file in `secrets/` and a local monitoring_db backend (`CROSS_REPO_DEV_README.md`); if they are missing, say so instead of creating them.
+- Running the apps locally: `docker compose -f compose.develop.yml up -d --build` (project `webapp_dev`; one app: add `webapp_nuki` or `webapp_grl_tsp`), then `http://localhost:8050/app/nuki/` and `http://localhost:8052/app/tsp/`. nuki needs its dev env file in `secrets/` (header of `compose.develop.yml`), both need a local monitoring_db backend (`CROSS_REPO_DEV_README.md`); if they are missing, say so instead of creating them.
 - Ruff, mypy and pytest are not set up. Say so, don't claim they passed.
 
-Before every commit, run at least the unit tests; run the full suite for anything touching the Dockerfile, requirements, `tests/` or the app's startup. If a check can't run, say so in the report. Never write "passed" for a check that didn't run.
+Before every commit, run at least the unit tests; run the full suite for anything touching the Dockerfile, requirements, `tests/` or an app's startup. If a check can't run, say so in the report. Never write "passed" for a check that didn't run.
 
 ## Planning and delegation
 

@@ -35,11 +35,11 @@ Notes on the data:
   apparently before the string was in the borehole, so its 2023 max curve has no zero
   crossing (ALT n/a). The tests use it as recorded.
 
-Re-record: start the monitoring_db dev stack, run `python tests/fixtures/record.py`, check
+Re-record: start the monitoring_db dev stack, run `python tests/tsp/fixtures/record.py`, check
 the diff and update this file and the golden values in
 `tests/core/unit/test_trumpet.py` (the tests of core/trumpet.py, which read these fixtures too).
 
-The fake API (`tests/fake_api.py`) serves these files: `metadata.json` as it is, the daily
+The fake API (`tests/tsp/fake_api.py`) serves these files: `metadata.json` as it is, the daily
 fixtures of a device (`DATA` in `fake_api.py`) merged and cut to the requested days, and the raw
 fixtures of a device (`RAW_DATA`) merged and cut to the requested timestamps (start and end
 inclusive) on `/api/v2/measurements/raw`. Only the two devices above have raw data; any other

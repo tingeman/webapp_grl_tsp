@@ -1,10 +1,10 @@
 """Unit tests of the comparison axis of the v3 page (docs/archive/PLAN_v3-layout_COMPLETE.md, T8;
-app/v3/cards/compare.py): the "Compare with…" picker of the gt_timeseries and generic_lines
+apps/nuki/v3/cards/compare.py): the "Compare with…" picker of the gt_timeseries and generic_lines
 cards, the comparison overlay (``timeseries.comparison_overlay``, composed in the browser;
 here with its Python reference ``timeseries.compose``), the requests it makes (counted at the
-stub API, tests/fake_api.py) and how the picks follow the tab, the logger, the mast, Daily/Full
+stub API, tests/nuki/fake_api.py) and how the picks follow the tab, the logger, the mast, Daily/Full
 and the Full zoom. Driven over HTTP with Flask's test client, as test_v3_borehole.py does (its
-helpers are reused). Fixture data: tests/fixtures/make_fixtures.py (Mast 9: SIS2024-03 and
+helpers are reused). Fixture data: tests/nuki/fixtures/make_fixtures.py (Mast 9: SIS2024-03 and
 the mast's Tekbox series 2024-10-14..18, SIS2026-02 and the mast's Campbell series
 2026-09-19..23; each device's battery is a device sensor). Each test's docstring is its name
 in the test output ("unit: v3_compare: <docstring>")."""

@@ -1,4 +1,4 @@
-"""The monitoring_db API client (app/api_client.py) against the fake API (tests/fake_api.py):
+"""The monitoring_db API client (apps/tsp/api_client.py) against the fake API (tests/tsp/fake_api.py):
 what it requests (from the fake API's request log), what it returns, and the messages it
 gives when the API fails."""
 import datetime as dt

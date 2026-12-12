@@ -1,5 +1,5 @@
-"""Client.raw of the monitoring_db API client (app/api_client.py) against the fake API
-(tests/fake_api.py): the requests it makes (chunks, datetimes, parameters), what it returns and
+"""Client.raw of the monitoring_db API client (apps/tsp/api_client.py) against the fake API
+(tests/tsp/fake_api.py): the requests it makes (chunks, datetimes, parameters), what it returns and
 the messages it gives when the API fails or answers in an unexpected shape."""
 import datetime as dt
 import time

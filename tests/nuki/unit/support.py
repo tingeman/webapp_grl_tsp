@@ -8,7 +8,7 @@ APP_ENV=production, because config.py needs one at import time. With APP_SRC set
 tests/run.sh copies the checkout's apps/ and core/ over /app first, so the checkout's code
 is tested without a rebuild.
 
-Every test gets its own stub API (tests/fake_api.py) on 127.0.0.1 in a thread, and the
+Every test gets its own stub API (tests/nuki/fake_api.py) on 127.0.0.1 in a thread, and the
 backend settings of the app pointed at it (root URL form, .../mdb; self.v1_url is the
 production form .../mdb/api/v1), with no retries and no backoff unless a test sets them. No
 test depends on another.

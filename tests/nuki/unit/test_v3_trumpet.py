@@ -1,13 +1,13 @@
-"""Unit tests of the trumpet card (app/v3/cards/trumpet.py): its own data (PLAN_v3-trumpet.md T1:
+"""Unit tests of the trumpet card (apps/nuki/v3/cards/trumpet.py): its own data (PLAN_v3-trumpet.md T1:
 the installation's whole daily record per logger choice, requested after the tab's own load,
 none for a period, Daily/Full, zoom or pick change or a revisit) and its controls (T2: the
 year slider with greyed incomplete years, the info line (T6: source, record, year), the Means / Daily extremes switch, the
 "Show values" table, the size) and the year band in the time series (T3: ``time_band``,
 ``gt_timeseries.marks``, the Python references of the browser's ``BAND_FN`` / ``MARKS_JS``);
 driven over HTTP with Flask's test client against the stub
-monitoring_db API (tests/fake_api.py), the clientside gates by their Python references
+monitoring_db API (tests/nuki/fake_api.py), the clientside gates by their Python references
 (trumpet.gate, trumpet.revisit), as test_v3_borehole.py does for the tab's loader. The
-drawing's JS is checked by its strings here (the part it reads is checked in full). Fixture data: tests/fixtures/make_fixtures.py (Mast 9: borehole SIS2024-03
+drawing's JS is checked by its strings here (the part it reads is checked in full). Fixture data: tests/nuki/fixtures/make_fixtures.py (Mast 9: borehole SIS2024-03
 recorded by the Tekbox 2024-10-14..18). Each test's docstring is its name in the test output
 ("unit: v3_trumpet: <docstring>")."""
 import datetime as dt

@@ -1,12 +1,12 @@
 """HTTP checks of a running webapp_grl_tsp container, run inside it with the image's python
-by tests/run.sh (docker exec <app> python /tests/smoke_check.py <check>), against the app on
+by tests/run.sh (docker exec <app> python /tests/tsp/smoke_check.py <check>), against the app on
 127.0.0.1:8050. Prints "OK <details>" and exits 0, or prints the problem and exits 1.
 
   index      GET /app/tsp/ returns 200 and the Dash page with the /app/tsp/ prefix and the
              title "Thermal state of permafrost"; the stylesheets come from /app/tsp/assets/
   callback   the page's callbacks over POST /app/tsp/_dash-update-component, as a browser
-             (tests/dash_page.py): the borehole list comes from the API (the fake API of
-             tests/fake_api.py); choosing QAA2017-03 and Load gives the trumpet of 2021-2022
+             (tests/tsp/dash_page.py): the borehole list comes from the API (the fake API of
+             tests/tsp/fake_api.py); choosing QAA2017-03 and Load gives the trumpet of 2021-2022
              with "ALT: 1.97 m"; the year slider set to 2022 gives the trumpet of 2022-2023
   callback_raw  the same borehole with the Daily switch off and Load: the time series comes
              from /raw (the page's ts-graph has traces) and the label under it says

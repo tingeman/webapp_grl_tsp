@@ -1,4 +1,4 @@
-"""Unit tests of the plot style settings of the v3 page (app/v3/plots/style.py,
+"""Unit tests of the plot style settings of the v3 page (apps/nuki/v3/plots/style.py,
 docs/plan/PLAN_v3-trumpet.md T8): the PlotStyle class, its instances for the profile and the
 trumpet (one shared base, so the two plots stay aligned side by side), the scale, and that the
 figures and graph containers use them; v2's profile is unchanged. No Dash callbacks, no HTTP.

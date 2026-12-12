@@ -4,7 +4,7 @@ Plan: [PLAN_repo-merge.md](PLAN_repo-merge.md). Branch: `agent-repo-merge`.
 
 ## Now
 
-T5 done. Next: T6 (docs and the deployment change list, USER_STEPS for 2027.1): simple-task for the mechanical doc edits, main session for the user steps.
+T6 done. Next: T7 and T8, your steps: [USER_STEPS_release-2027-1.md](USER_STEPS_release-2027-1.md) (merge, GitHub renames, tag and build 2027.1, the dtu_sus_web_server changes, deploy, archive the old tsp repository). Then tell me, and I finish the plan.
 
 ## Done
 
@@ -12,6 +12,7 @@ T5 done. Next: T6 (docs and the deployment change list, USER_STEPS for 2027.1): 
 - T2, T3 2026-12-12: `apps/nuki`, `apps/tsp`, `core/`, `requirements/`, one image (`scripts/start.sh`, `APP` required, gunicorn PID 1 with each app's current settings, user `webapp` uid 30000, `apps/nuki/secrets` → `/app/secrets` link so the production mount is unchanged), one lock, `tests/run.sh` for both apps (`APP_SRC` = checkout root); 661 tests pass (`3c19024`)
 - T2b 2026-12-12: no sudo in the release image, dev stage only; image checks per app; 663 tests (`a5789a7`)
 - T4 2026-12-12: one dev compose `compose.develop.yml` (project `webapp_dev`, nuki :8050, tsp :8052, nginx as profile `nginx`), `compose.develop.local.yml` and `compose.develop.tsp.yml` removed, dev container and env templates (`APP`) updated; both apps started and answered 200 against the local backend (`e749bdf`)
+- T6 2026-12-12: CLAUDE.md, README (both apps), agents, plan-work skill, roadmap (title, R23 = W7), test docstrings and fixture README for the new layout; your steps for 2027.1 with every dtu_sus_web_server change. Found: nuki's API post-check (`from config import settings`) fails in the new image (WORKDIR `/app`), fix in the steps; tsp's post-checks run as uid 30000; 663 tests pass (`<T6>`)
 - T5 2026-12-12: `core/trumpet.py` shared by both apps, both copies removed; its 31 tests moved to `tests/core/unit/` (`core:unit:` layer, fixtures read from `tests/tsp/fixtures/`); 663 tests pass (`756a98c`)
 
 ## Open questions
@@ -22,6 +23,8 @@ T5 done. Next: T6 (docs and the deployment change list, USER_STEPS for 2027.1): 
 Answered 2026-12-11: name `webapp_grl_tsp` for repository and image (via GitHub renames, see PLAN Design notes); history with `git-filter-repo` (you install it); first merged release `2027.1`.
 
 ## Notes for the next session
+
+- Left after T6 (small, for later; candidates for the roadmap at the finish): `compose.prod.yml` is stale (no `APP`, comments about another app; not referenced anywhere): fix or delete. Comments and docstrings in `apps/` still name old repo paths (`app/v2/`, `app/v3/`, `tests/unit/...`, `app/assets/`) and "webapp_grl_tsp's" in the old sense (nuki's `api_client.py`, `v3/plots/style.py`, `v3/plots/trumpet.py`, `v3/cards/trumpet.py`): one mechanical pass.
 
 - Dev stack (T4): `docker compose -f compose.develop.yml up -d --build`. Your old dev container `webapp-nuki` (project `nuki`, old layout) still holds port 8050 and the name: remove it first (`docker rm -f webapp-nuki`). The untracked `app/secrets/` (old mount point) can be deleted after that. `nginx/nginx.conf` (dev) proxies only `/app/nuki/`.
 - T6 leftovers from T5: `tests/tsp/fixtures/README.md` still names old paths (`tests/fixtures/record.py`, `tests/fake_api.py`); `core/` is outside nuki's AST checks on `apps/nuki/v2/*.py` (fine for pure numpy code, worth a core-wide check when more code moves there).
