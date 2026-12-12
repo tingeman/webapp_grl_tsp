@@ -77,6 +77,13 @@ Dockerfile        stages runtime, dev, prod (prod last)
 - Agent: implementer (together with T2).
 - Deployment impact: none.
 
+### T2b. No sudo in the release image (added 2026-12-12)
+- Files: `Dockerfile` (sudo and the sudoers entry only in the dev stage), `tests/run.sh` (image check per app: the app user cannot use sudo and is not in group `sudo`).
+- Acceptance: the prod image has no passwordless sudo for either app; the dev stage keeps it; full suite passes.
+- Validation: full suite; the new checks fail on the image before the change.
+- Agent: main session.
+- Deployment impact: none (nothing on web01 uses sudo in the containers).
+
 ### T4. Development compose and env templates
 - Files: `compose.develop.yml` (+ `compose.develop.local.yml`): one build, services for nuki (port 8050) and tsp (port 8052); `webapp_nuki.env.example`, `webapp_grl_tsp.env.example` (moved, `APP` documented); `CROSS_REPO_DEV_README.md`.
 - Acceptance: `docker compose ... config` validates; both services start against a local backend when the dev env files exist (if they don't, say so rather than creating them).
