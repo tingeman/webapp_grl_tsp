@@ -23,7 +23,7 @@
 #   tests/tsp/dash_page.py), MDB_API_BASE_URL set to an unreachable dummy.
 # * image checks ("<app>:image: ..."), in one container per app with APP=<app>: the user is
 #   webapp (uid/gid 30000), pip check passes, the app's packages and its app module import,
-#   the dev tools (IPython, ipdb) are not installed, and /app/start.sh would run gunicorn
+#   the dev tools (IPython, ipdb) and sudo are not available, and /app/start.sh would run gunicorn
 #   with that app's settings and without --reload. Checks of the image as a whole
 #   ("image: ..."): its command is /app/start.sh (no --reload), its HEALTHCHECK requests
 #   /app/$APP/ with python, the Dockerfile's ARG PYTHON_IMAGE default is WEBAPP_PYTHON_IMAGE
@@ -272,6 +272,8 @@ img_start() {   # img_start <app>
     emit ipython python -c "import IPython"
     emit ipdb python -c "import ipdb"
     emit influx python -c "import influxdb_client"
+    emit sudo sh -c "sudo -n true"
+    emit groups id -Gn
   ' > "$T/img_$app.out" 2>&1 &
   IMG_PID[$app]=$!
 }
@@ -306,6 +308,11 @@ t_no_dev_tools() {
   need_img "$1"
   [ "${F[img_$1.ipython.rc]:-}" != 0 ] || fail_t "IPython is installed"
   [ "${F[img_$1.ipdb.rc]:-}" != 0 ] || fail_t "ipdb is installed"
+}
+t_no_sudo() {
+  need_img "$1"
+  [ "${F[img_$1.sudo.rc]:-}" != 0 ] || fail_t "the app user can run sudo without a password"
+  case " ${F[img_$1.groups.out]:-} " in *" sudo "*) fail_t "the app user is in the group sudo: ${F[img_$1.groups.out]:-}" ;; esac
 }
 t_no_influx() { need_img "$1"; [ "${F[img_$1.influx.rc]:-}" != 0 ] || fail_t "influxdb_client is installed"; }
 
@@ -491,6 +498,7 @@ add_test "nuki:image: pip check passes" t_pip_check nuki
 add_test "nuki:image: python packages import" t_imports nuki
 add_test "nuki:image: app module imports from /app/apps/nuki and exposes the Flask server, core imports" t_app_import nuki
 add_test "nuki:image: lacks the dev tools IPython and ipdb" t_no_dev_tools nuki
+add_test "nuki:image: the app user cannot use sudo" t_no_sudo nuki
 add_test "nuki:image: lacks the removed influxdb_client package" t_no_influx nuki
 add_test "nuki:image: start.sh runs gunicorn on :8050 with 4 workers, timeout 120, without --reload" t_start nuki
 
@@ -500,6 +508,7 @@ add_test "tsp:image: pip check passes" t_pip_check tsp
 add_test "tsp:image: python packages import" t_imports tsp
 add_test "tsp:image: app module imports from /app/apps/tsp and exposes the Flask server, core imports" t_app_import tsp
 add_test "tsp:image: lacks the dev tools IPython and ipdb" t_no_dev_tools tsp
+add_test "tsp:image: the app user cannot use sudo" t_no_sudo tsp
 add_test "tsp:image: start.sh runs gunicorn on :8050 with 2 gthread workers x 4 threads, timeout 120, --preload, without --reload" t_start tsp
 
 needs smoke_nuki

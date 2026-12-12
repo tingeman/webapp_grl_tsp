@@ -30,7 +30,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     unixodbc \
     locales \
     gnupg2 \
-    sudo \
     bash \
     nano \
     git \
@@ -52,9 +51,7 @@ RUN sed -i -e 's/# en_US.UTF-8 UTF-8/en_US.UTF-8 UTF-8/' /etc/locale.gen && \
     echo 'LANG="en_US.UTF-8"' >> /etc/default/locale && \
     echo 'LANGUAGE="en_US.UTF-8"' >> /etc/default/locale
 
-# Allow the non-root user to use sudo without password
-RUN usermod -aG sudo $USERNAME \
-    && echo "$USERNAME ALL=(ALL) NOPASSWD:ALL" >> /etc/sudoers
+# No sudo in the release image: the app user cannot become root (the dev stage adds it).
 
 # Create project directories and set permissions
 RUN mkdir -p /app /app/logs /app/secrets \
@@ -103,6 +100,12 @@ CMD ["/app/start.sh"]
 # so it only adds packages and never changes a production version.
 FROM runtime AS dev
 USER root
+# sudo without password for the app user, in the dev stage only (never in prod)
+RUN apt-get update && apt-get install -y --no-install-recommends sudo \
+    && rm -rf /var/lib/apt/lists/* \
+    && usermod -aG sudo webapp \
+    && echo "webapp ALL=(ALL) NOPASSWD:ALL" > /etc/sudoers.d/webapp \
+    && chmod 440 /etc/sudoers.d/webapp
 COPY ./requirements/requirements-dev.txt /tmp/requirements-dev.txt
 RUN set -ex && \
     pip install --no-cache-dir --require-hashes -r /tmp/requirements-dev.txt && \
