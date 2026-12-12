@@ -5,4 +5,4 @@
 
 git config --global user.email "thin@dtu.dk"
 git config --global user.name "Thomas Ingeman-Nielsen"
-git config --global --add safe.directory /app
+git config --global --add safe.directory /workspace

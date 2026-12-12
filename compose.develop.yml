@@ -1,12 +1,46 @@
-# The development server is started with the command:
-# docker compose -f compose.develop.yml up --build
-# It builds the Dockerfile's dev stage (IPython, ipdb, gunicorn --reload, one worker with 4 threads) and
-# mounts ./app over /app, so a code change reloads the app without a rebuild. Rebuild after
-# a change to app/requirements*.txt or the Dockerfile. See README, "Development".
+# Development stack for both apps, from one build of the Dockerfile's dev stage (IPython,
+# ipdb, gunicorn --reload, one worker; image webapp_grl_tsp:dev). ./apps and ./core are
+# mounted over the image's copies, so a code change reloads the app without a rebuild.
+# Rebuild (--build) after a change to requirements/*.txt or the Dockerfile. See
+# CROSS_REPO_DEV_README.md.
+#
+#   docker compose -f compose.develop.yml up -d --build      # both apps
+#       nuki: http://localhost:8050/app/nuki/     tsp: http://localhost:8052/app/tsp/
+#   docker compose -f compose.develop.yml up -d --build webapp_nuki      # one app only
+#   docker compose -f compose.develop.yml logs -f webapp_grl_tsp
+#   docker compose -f compose.develop.yml down
+#   docker attach webapp-nuki            # ipdb (detach with Ctrl-P Ctrl-Q)
+#
+# Data: the monitoring_db dev stack's read API on the workstation (localhost:8099, started
+# from the monitoring_db repository), reached from the containers as host.docker.internal.
+#
+# Env: APP (nuki|tsp) selects the app (scripts/start.sh). nuki reads
+# apps/nuki/secrets/.env.$APP_ENV: the local file secrets/webapp_nuki.dev.env (gitignored,
+# template webapp_nuki.env.example) is mounted there; docker creates the mount point
+# apps/nuki/secrets/ in the checkout (ignored by .gitignore and .dockerignore). tsp reads
+# its settings from the environment below (template webapp_grl_tsp.env.example); it needs
+# no secrets.
+#
+# nginx_nuki (ports 80/443, certificates in secrets/nginx/) is started only when named:
+#   docker compose -f compose.develop.yml up -d --build nginx_nuki webapp_nuki
+name: webapp_dev
+
+x-webapp: &webapp
+  build:
+    context: .
+    dockerfile: Dockerfile
+    target: dev
+  image: webapp_grl_tsp:dev
+  restart: unless-stopped   # come back after a Docker/PC restart
+  extra_hosts:
+    - "host.docker.internal:host-gateway"
+  stdin_open: true   # docker run -i: for ipdb, through docker attach <container>
+  tty: true          # docker run -t
 
 services:
   nginx_nuki:
     image: nginx:alpine
+    profiles: ["nginx"]   # also started when named on the command line
     ports:
       - "80:80"
       - "443:443"
@@ -17,30 +51,31 @@ services:
     depends_on:
       - webapp_nuki
 
-
   webapp_nuki:
-    build:
-      context: .
-      dockerfile: Dockerfile
-      target: dev
-    container_name: webapp-nuki
-    restart: unless-stopped   # come back after a Docker/PC restart
+    <<: *webapp
+    container_name: webapp-nuki   # nginx/nginx.conf proxies to this name
     volumes:
-      # The code. Not :ro, as the env file below is mounted inside it: docker creates the
-      # mount point app/secrets/.env.development in the checkout (ignored by .gitignore).
-      - ./app:/app
-      - ./secrets/webapp_nuki.dev.env:/app/secrets/.env.development:ro
+      # The code. Not :ro, as the env file below is mounted inside ./apps.
+      - ./apps:/app/apps
+      - ./core:/app/core
+      - ./secrets/webapp_nuki.dev.env:/app/apps/nuki/secrets/.env.development:ro
     ports:
-      - 8050:8050
-    stdin_open: true # docker run -i: for ipdb, through docker attach webapp-nuki
-    tty: true        # docker run -t
+      - "8050:8050"
     environment:
-      - APP_ENV=development
-      - DASH_ASYNC_SUPPORT=0
-      - PYTHONDONTWRITEBYTECODE=1   # no __pycache__ in the mounted ./app
+      APP: nuki
+      APP_ENV: development
+      DASH_ASYNC_SUPPORT: "0"
+      PYTHONDONTWRITEBYTECODE: "1"   # no __pycache__ in the mounted ./apps
 
-
-# To (re)build images:       docker compose -f compose.develop.yml build
-# To run/start images:       docker compose -f compose.develop.yml up
-# To run/start images and leave running: docker compose -f compose.develop.yml up --detach     (or -d)
-# To enter specific image:   docker compose exec -ti webapp_qeqert02 /bin/bash
+  webapp_grl_tsp:
+    <<: *webapp
+    container_name: webapp-grl-tsp-dev
+    volumes:
+      - ./apps:/app/apps
+      - ./core:/app/core
+    ports:
+      - "8052:8050"
+    environment:
+      APP: tsp
+      MDB_API_BASE_URL: http://host.docker.internal:8099
+      PYTHONDONTWRITEBYTECODE: "1"

@@ -1,36 +1,34 @@
-# The development server is started with the command:
-# docker compose -f compose.develop.yml up -d
+# Dev container (VS Code "Reopen in Container", see devcontainer.json): the Dockerfile's dev
+# stage with a shell instead of gunicorn. The checkout is at /workspace; ./apps and ./core
+# are also mounted over the image's /app/apps and /app/core, so code run from /app (the
+# image's layout, PYTHONPATH=/app) is the checkout's. Set up for nuki (APP=nuki, its dev env
+# file); for tsp, set APP=tsp and MDB_API_BASE_URL. Start an app inside the container with
+#   /app/start.sh --dev           (gunicorn --reload on port 8050, mapped to host port 8040)
 
 services:
-  # nginx:
-  #   build: 
-  #     context: ./nginx
-  #   ports:
-  #     - "80:80"
-  #     - "443:443"
-  #   restart: always
-  #   depends_on:
-  #     - webapp_nuki
-
-  webapp_nuki_devcon:
-    container_name: webapp-nuki-devcon
+  webapp_devcon:
+    container_name: webapp-devcon
     build:
       context: ..
       dockerfile: Dockerfile
       target: dev   # ipdb, IPython; releases build the last stage (prod)
-    # volumes:
-    #   - ./secrets:/app/secrets
+    image: webapp_grl_tsp:dev
+    volumes:
+      - ..:/workspace
+      - ../apps:/app/apps
+      - ../core:/app/core
+      # nuki reads apps/nuki/secrets/.env.$APP_ENV (gitignored local file, template
+      # webapp_nuki.env.example)
+      - ../secrets/webapp_nuki.dev.env:/app/apps/nuki/secrets/.env.development:ro
     ports:
-      - 8040:8040
+      - "8040:8050"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     stdin_open: true # docker run -i
     tty: true        # docker run -t
-    # override command with /bin/bash to keep container running without launching gunicorn
+    # a shell keeps the container running without starting gunicorn
     command: /bin/bash
     environment:
-      - APP_ENV=development
-
-
-# To (re)build images:       docker compose -f compose.develop.yml build
-# To run/start images:       docker compose -f compose.develop.yml up
-# To run/start images and leave running: docker compose -f compose.develop.yml up --detach     (or -d)
-# To enter specific image:   docker compose exec -ti webapp_qeqert02 /bin/bash
+      APP: nuki
+      APP_ENV: development
+      PYTHONDONTWRITEBYTECODE: "1"

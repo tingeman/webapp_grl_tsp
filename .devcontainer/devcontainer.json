@@ -1,16 +1,12 @@
 {
-    "name": "Webapp_nukissiorfiit Dev Container",
+    "name": "webapp_grl_tsp Dev Container",
     "dockerComposeFile": "compose.devcon.yml",
-    "service": "webapp_nuki_devcon",
-    "workspaceFolder": "/app",
-    "mounts": [
-        "source=${localWorkspaceFolder}/app,target=/app,type=bind",
-        "source=${localWorkspaceFolder},target=/workspace,type=bind"
-    ],
+    "service": "webapp_devcon",
+    "workspaceFolder": "/workspace",
     "customizations": {
         "vscode": {
             "settings": {
-                "python.defaultInterpreterPath": "/usr/bin/python"
+                "python.defaultInterpreterPath": "/usr/local/bin/python"
             },
             "extensions": [
                 "ms-python.python",

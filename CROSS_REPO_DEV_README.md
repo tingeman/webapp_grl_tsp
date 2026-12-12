@@ -10,7 +10,8 @@ This file is the operational guide for cross-repo local development and the plac
 
 Repositories in shared workspace:
 - Backend: `dtu_sus_monitoring_db`
-- Frontend: `webapp_nukissiorfiit`
+- Frontend: `webapp_nukissiorfiit` (to be renamed `webapp_grl_tsp`): both apps, nuki
+  (`apps/nuki/`) and GRL TSP (`apps/tsp/`), from one image
 
 Goals:
 - Keep existing production/remote-db settings intact.
@@ -20,20 +21,47 @@ Goals:
 
 ### Backend (local monitoring_db develop stack)
 Start it from the backend repo (`dtu_sus_monitoring_db`) as described there (its README and `CLAUDE.md`).
-This app only needs the API reachable at `BACKEND_API_BASE_URL` (see `webapp_nuki.env.example`).
+Both apps read the API at host port 8099, reached from the containers as
+`http://host.docker.internal:8099`: nuki through `BACKEND_API_BASE_URL` in its dev env file
+(see `webapp_nuki.env.example`), tsp through `MDB_API_BASE_URL`, set in `compose.develop.yml`.
 
-### Frontend (base compose + local override)
+### Frontend (one compose file, both apps)
+`compose.develop.yml` (project `webapp_dev`) builds the Dockerfile's `dev` stage once (image
+`webapp_grl_tsp:dev`) and runs one service per app, each with its `APP`:
+
+| Service | Container | `APP` | URL |
+|---|---|---|---|
+| `webapp_nuki` | `webapp-nuki` | `nuki` | <http://localhost:8050/app/nuki/> |
+| `webapp_grl_tsp` | `webapp-grl-tsp-dev` | `tsp` | <http://localhost:8052/app/tsp/> |
+
+`./apps` and `./core` are mounted over `/app/apps` and `/app/core`, so gunicorn `--reload`
+picks up code changes. Rebuild (`--build`) after a change to `requirements/*.txt` or the
+`Dockerfile`.
+
 From frontend repo root:
 
 ```powershell
-docker compose --project-name nuki -f .\compose.develop.yml -f .\compose.develop.local.yml up -d --build webapp_nuki
+docker compose -f .\compose.develop.yml up -d --build                    # both apps
+docker compose -f .\compose.develop.yml up -d --build webapp_nuki        # nuki only
+docker compose -f .\compose.develop.yml up -d --build webapp_grl_tsp     # tsp only
+docker compose -f .\compose.develop.yml logs -f webapp_nuki
+docker attach webapp-nuki                                                # ipdb; detach with Ctrl-P Ctrl-Q
 ```
 
-### Optional: start frontend nginx too (serves port 80)
+### Optional: start frontend nginx too (serves ports 80/443, nuki only)
+
+`nginx_nuki` is in the compose profile `nginx`, so it starts only when named. It needs the
+certificates in `secrets/nginx/`.
 
 ```powershell
-docker compose --project-name nuki -f .\compose.develop.yml -f .\compose.develop.local.yml up -d --build nginx webapp_nuki
+docker compose -f .\compose.develop.yml up -d --build nginx_nuki webapp_nuki
 ```
+
+### Dev container (VS Code)
+
+`.devcontainer/` opens the checkout at `/workspace` in the `dev` image, with `apps/` and
+`core/` also mounted over `/app/apps` and `/app/core`, set up for nuki (`APP=nuki`, the nuki
+dev env file). Start the app inside with `/app/start.sh --dev`: <http://localhost:8040/app/nuki/>.
 
 ## Current Working State (2026-06-23)
 
@@ -46,7 +74,7 @@ Validated working setup:
 
 Reachable URLs:
 
-- Frontend Dash app: <http://localhost:8050/app/nuki/>
+- Frontend Dash apps: <http://localhost:8050/app/nuki/>, <http://localhost:8052/app/tsp/>
 - Backend admin direct: <http://localhost:8099/admin/>
 - Backend admin via nginx: <http://localhost:8081/mdb/admin/>
 - Adminer: <http://localhost:8080>
@@ -55,43 +83,36 @@ Important routing notes:
 
 - backend root on `8099` does not provide a landing page; use `/admin/`
 - backend nginx route is prefixed with `/mdb/`
-- frontend Dash app is mounted at `/app/nuki/`
+- the Dash apps are mounted at `/app/nuki/` and `/app/tsp/`
 
 ## Stop / Down Workflow
 
-### Stop the frontend stack (keep containers)
-
-Stop the backend stack from the backend repo.
+Stop or remove the backend stack from the backend repo.
 
 ```powershell
-# frontend
-docker compose --project-name nuki -f .\compose.develop.yml -f .\compose.develop.local.yml stop
+docker compose -f .\compose.develop.yml stop     # stop (keep containers)
+docker compose -f .\compose.develop.yml down     # remove
 ```
 
-### Remove the frontend stack
+Containers started before the merge (project `nuki`, from `compose.develop.yml` +
+`compose.develop.local.yml`) are not part of project `webapp_dev`; remove them once with
+`docker rm -f webapp-nuki` (or `docker compose --project-name nuki down` from a checkout
+before the merge), since the new `webapp-nuki` uses the same container name and port.
 
-Remove the backend stack from the backend repo.
+## Env Files
 
-```powershell
-# frontend
-docker compose --project-name nuki -f .\compose.develop.yml -f .\compose.develop.local.yml down
-```
+Frontend local env file (local-only, gitignored, never committed):
+- `secrets/webapp_nuki.dev.env` (template `webapp_nuki.env.example`): mounted read-only at
+  `/app/apps/nuki/secrets/.env.development` (nuki reads `apps/nuki/secrets/.env.$APP_ENV`,
+  `APP_ENV=development`). Docker creates the mount point `apps/nuki/secrets/` in the
+  checkout; it is ignored by `.gitignore` and `.dockerignore`.
 
-## Why Override Instead of Editing Base
+tsp needs no env file in development: its settings come from `environment:` in
+`compose.develop.yml` (template `webapp_grl_tsp.env.example`; defaults apply to the rest).
 
-`compose.develop.yml` is kept as-is to preserve the existing working remote-db behavior.
-
-`compose.develop.local.yml` only overrides the mounted env file for `webapp_nuki`:
-- App env: `secrets/webapp_nuki.dev.env`
-
-This avoids accidental changes to production-like defaults.
-
-## Local-Only Env Files
-
-Frontend local env file:
-- `secrets/webapp_nuki.dev.env`
-
-This is a local development file and should stay local-only.
+`compose.develop.local.yml` and `compose.develop.tsp.yml` were merged into
+`compose.develop.yml` (2026-12, repo merge). The local override only re-mounted the same env
+file and is no longer needed.
 
 ## Git Workflow in Shared Workspace
 
@@ -125,3 +146,4 @@ Example commit style:
 - 2026-06-23: Added backend Bash dump script at `scripts/db/dump_postgres.sh` for full DB backups from env settings.
 - 2026-06-23: Added restore workflow in `scripts/db/restore_postgres.sh` that recreates DB from `template0`, pins Timescale extension version from `compose.pins.env`, and restores production dump into local DB.
 - 2026-06-23: Verified live local endpoints for backend and frontend stacks.
+- 2026-12-12: Repo merge: one `compose.develop.yml` (project `webapp_dev`) for nuki (8050) and tsp (8052) from one `dev` image; `compose.develop.local.yml` and `compose.develop.tsp.yml` removed; `.devcontainer/` moved to the `apps/`, `core/` layout.
