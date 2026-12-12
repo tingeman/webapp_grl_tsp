@@ -276,6 +276,7 @@ img_start() {   # img_start <app>
     emit core python -c "import core; print(core.__file__)"
     emit start /app/start.sh --print
     emit startdev /app/start.sh --dev --print
+    emit checkapi /app/start.sh --check-api
     emit ipython python -c "import IPython"
     emit ipdb python -c "import ipdb"
     emit influx python -c "import influxdb_client"
@@ -334,6 +335,28 @@ t_start() {   # t_start <app>
   contains "/app/start.sh --dev --print" "${F[img_$1.startdev.out]:-}" "--reload"
 }
 
+# --check-api in the image container (--network none): the API cannot be reached, so it must
+# fail, name the URL from the app's settings, and not print a traceback.
+CHECKURL_nuki="http://mdb-api:8099/mdb/api/v1/metadata"
+CHECKURL_tsp="http://mdb-api.invalid/mdb/api/v1/metadata"
+t_check_api_down() {   # t_check_api_down <app>
+  local want="CHECKURL_$1"
+  need_img "$1"
+  expect "/app/start.sh --check-api without network (rc)" "${F[img_$1.checkapi.rc]:-}" "1"
+  contains "/app/start.sh --check-api without network" "${F[img_$1.checkapi.out]:-}" "check-api ($1): GET ${!want} failed:"
+  lacks "/app/start.sh --check-api without network" "${F[img_$1.checkapi.out]:-}" "Traceback"
+}
+
+# --check-api in the smoke container, against the stub API: 200 from the metadata URL.
+CHECKURL_SMOKE_nuki="http://mdb-api:8099/mdb/api/v1/metadata"
+CHECKURL_SMOKE_tsp="http://mdb-api:8099/mdb/api/v1/metadata"
+t_smoke_check_api() {   # t_smoke_check_api <app>
+  local want="CHECKURL_SMOKE_$1"
+  need_app "$1"
+  expect "/app/start.sh --check-api (rc; ${F[app_$1.checkapi.out]:-})" "${F[app_$1.checkapi.rc]:-}" "0"
+  expect "/app/start.sh --check-api" "${F[app_$1.checkapi.out]:-}" "GET ${!want} -> 200"
+}
+
 t_cmd() {
   local cmd
   cmd="$(inspect '{{json .Config.Cmd}}')"
@@ -386,7 +409,8 @@ smoke_setup() {   # smoke_setup <app>
   mapfile -t env < <(app_env "$app" smoke)
   script="$EMIT"'
       emit pid1 sh -c "tr \"\\0\" \" \" < /proc/1/cmdline"
-      emit pid1uid stat -c %u /proc/1'
+      emit pid1uid stat -c %u /proc/1
+      emit checkapi /app/start.sh --check-api'
   for c in ${!checks}; do script="$script"$'\n'"      emit $c python /tests/$app/smoke_check.py $c"; done
   facts "app_$app" "$( (
     docker network create --internal "$net" >/dev/null || { echo "net.out could not create $net"; exit 0; }
@@ -508,6 +532,7 @@ add_test "nuki:image: lacks the dev tools IPython and ipdb" t_no_dev_tools nuki
 add_test "nuki:image: the app user cannot use sudo" t_no_sudo nuki
 add_test "nuki:image: lacks the removed influxdb_client package" t_no_influx nuki
 add_test "nuki:image: start.sh runs gunicorn on :8050 with 4 workers, timeout 120, without --reload" t_start nuki
+add_test "nuki:image: start.sh --check-api without network fails with the metadata URL from the env file, no traceback" t_check_api_down nuki
 
 needs img_tsp
 add_test "tsp:image: runs as webapp, uid and gid 30000" t_user tsp
@@ -517,6 +542,7 @@ add_test "tsp:image: app module imports from /app/apps/tsp and exposes the Flask
 add_test "tsp:image: lacks the dev tools IPython and ipdb" t_no_dev_tools tsp
 add_test "tsp:image: the app user cannot use sudo" t_no_sudo tsp
 add_test "tsp:image: start.sh runs gunicorn on :8050 with 2 gthread workers x 4 threads, timeout 120, --preload, without --reload" t_start tsp
+add_test "tsp:image: start.sh --check-api without network fails with the metadata URL from MDB_API_BASE_URL, no traceback" t_check_api_down tsp
 
 needs smoke_nuki
 add_test --slow "nuki:smoke: app starts with the dummy env file and becomes healthy" t_smoke_healthy nuki
@@ -526,6 +552,7 @@ add_test --slow "nuki:smoke: GET /app/nuki/v3/ returns 200 with the v3 Dash page
 add_test --slow "nuki:smoke: /app/nuki/v2/... answers 301 to /app/nuki/..., the review page is served at /app/nuki/v0p1-review/" t_smoke_check nuki redirects
 add_test --slow "nuki:smoke: page callbacks return the masts, loggers, period, Daily and Full figures and a zoom patch from the stub API data" t_smoke_check nuki v2callback
 add_test --slow "nuki:smoke: download of Mast 6, All loggers, returns an xlsx that opens with the Info, full and daily sheets" t_smoke_check nuki v2download
+add_test --slow "nuki:smoke: start.sh --check-api (the deploy post-check) gets 200 from the stub API's metadata" t_smoke_check_api nuki
 add_test --slow "nuki:smoke: app log has no traceback or data error" t_smoke_log_nuki
 
 needs smoke_tsp
@@ -535,6 +562,7 @@ add_test --slow "tsp:smoke: GET /app/tsp/ returns 200 with the Dash page and loc
 add_test --slow "tsp:smoke: Load of QAA2017-03 gives the trumpet with ALT 1.97 m, the slider another year" t_smoke_check tsp callback
 add_test --slow "tsp:smoke: raw-mode Load of QAA2017-03 gives time series traces and a resolution label" t_smoke_check tsp callback_raw
 add_test --slow "tsp:smoke: 3 concurrent slow Loads do not block GET /app/tsp/ (threaded workers)" t_smoke_check tsp concurrency
+add_test --slow "tsp:smoke: start.sh --check-api (the deploy post-check) gets 200 from the stub API's metadata" t_smoke_check_api tsp
 add_test --slow "tsp:smoke: app log has no traceback or error" t_smoke_log_tsp
 add_test --slow "tsp:smoke: without MDB_API_BASE_URL the app stops with a one-line configuration error" t_smoke_noconf
 

@@ -42,7 +42,7 @@ the local folder may still be called webapp_nukissiorfiit.
 | `apps/tsp/` | The tsp app (import root of its process), flat modules: `app.py`, `config.py`, `api_client.py`, `rawseries.py`, `figures.py`, `layout.py`, `callbacks.py`, `texts.py`, `assets/`. See "The tsp app". |
 | `core/` | Code shared by both apps, imported as `core.<module>` (`/app` is on `PYTHONPATH`): `trumpet.py`, the daily aggregates and the annual trumpet statistics (pypf method). |
 | `requirements/` | `requirements.in`, `requirements-dev.in` and their hash locks `requirements.txt`, `requirements-dev.txt` (one set for the image). |
-| `scripts/start.sh` | The image's command: reads `APP` and runs gunicorn in `/app/apps/$APP` with that app's settings (`--dev`: development settings with `--reload`). |
+| `scripts/start.sh` | The image's command: reads `APP` and runs gunicorn in `/app/apps/$APP` with that app's settings (`--dev`: development settings with `--reload`; `--check-api`: one GET of the app's API metadata URL from its own settings, exit 0 only on 200, used by the deploy post-checks). |
 | `scripts/compile_lock.py` | Writes the lock files (see "Dependencies"). |
 | `Dockerfile` | Stages `runtime`, `dev`, `prod` (prod last: what a release ships). |
 | `compose.pins.env` | Base image digest (`WEBAPP_PYTHON_IMAGE`) and uv version (`WEBAPP_UV_VERSION`). |

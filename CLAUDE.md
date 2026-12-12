@@ -23,7 +23,7 @@ Planned work is in `docs/roadmap.md`. Read it at the start of any non-trivial ch
 - `apps/nuki/v3/`: the v3 page under construction at `/app/nuki/v3/`: `plots/` pure figure builders, `cards/` card components, `tabs.py` maps installation kind to cards. It reuses v2 modules by import; data access stays in `apps/nuki/v2/api_client.py`.
 - `apps/tsp/`: flat modules (`app.py`, `layout.py`, `callbacks.py`, `figures.py`, `api_client.py` (all of tsp's data access), `rawseries.py`, `config.py` (settings from the environment), `texts.py`).
 - `core/`: code shared by the apps, imported as `core.<module>` (so far `trumpet.py`). Sharing more (API client, raw series, figures) is roadmap R20.
-- `scripts/start.sh`: the image's command; reads `APP` (no default) and runs gunicorn with that app's settings.
+- `scripts/start.sh`: the image's command; reads `APP` (no default) and runs gunicorn with that app's settings. `--check-api` is the API check the deploy playbooks run (`docker exec <container> /app/start.sh --check-api`): keep its interface (exit code, `GET <url> -> <status>`), so the playbooks need no app paths.
 - `tests/`: `run.sh` (entry point for all apps); `nuki/`, `tsp/` (each: `unit/`, `fake_api.py`, `fixtures/`, `smoke_check.py`), `core/unit/`. Test names start with `nuki:`, `tsp:`, `core:` or `image:`.
 - `requirements/`: `requirements.in`, `requirements-dev.in` and their hashed locks, one set for the image.
 - `Dockerfile`: stages `runtime`, `dev`, `prod`. **`prod` must stay the last stage**, since releases run a plain `docker build`.

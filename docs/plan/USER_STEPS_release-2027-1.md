@@ -146,28 +146,39 @@ also rolls back both (step 7).
 - [ ] **`ansible/playbook_install_webapp_nuki.yml`**:
   - `release_image_service: webapp_nuki` → `release_image_service: webapp_grl_tsp`
   - `compose_service_environment:` `WEBAPP_NUKI_VERSION:` → `WEBAPP_GRL_TSP_VERSION:`
-  - the post-check `monitoring_db API metadata`: `docker exec` runs in the image's WORKDIR `/app`, but nuki's
-    `config` module is now in `/app/apps/nuki`. As it stands the check fails with
-    `ModuleNotFoundError: No module named 'config'` (checked against the image on 2026-12-12). Replace the
-    command's script with:
+  - the post-check `monitoring_db API metadata`: replace its `command:` with the image's own check, so the
+    playbook needs no paths or settings names of the app (`docker exec` runs in `/app`, and nuki's `config`
+    is now in `/app/apps/nuki`: the current inline script fails with
+    `ModuleNotFoundError: No module named 'config'`, checked 2026-12-12). Same URL, same 20 s timeout,
+    exit 0 only on 200; it prints `GET <url> -> 200`.
 
 ```yaml
-              - >-
-                import sys, urllib.request;
-                sys.path.insert(0, '/app/apps/nuki');
-                from config import settings;
-                u = settings.backend_api_base_url.rstrip('/') + '/metadata';
-                r = urllib.request.urlopen(u, timeout=20);
-                print('GET', u, '->', r.status);
-                raise SystemExit(0 if r.status == 200 else 1)
+          - name: monitoring_db API metadata
+            container: webapp-nuki
+            user: "30000"
+            command: [/app/start.sh, --check-api]
 ```
 
+  - the comment above the post-checks: "the image's `/app/start.sh --check-api` requests the metadata URL from
+    the app's own settings (`/app/secrets/.env.production`); runs as the image user (uid 30000), the only user
+    that can read the env file."
   - the header: source repository `https://github.com/tingeman/webapp_grl_tsp` (one image for nuki and tsp),
     entry `webapp_grl_tsp` in releases.yml; rollback text: see step 7 (the bundle directory is now
     `/srv/releases/webapp_grl_tsp/`).
 
 - [ ] **`ansible/playbook_install_webapp_grl_tsp.yml`**: both post-checks `user: "30001"` → `user: "30000"`, and the
-  comment "(uid 30001)" → "(uid 30000, user webapp)". The header: the image also runs nuki (`APP=tsp` here).
+  comment "(uid 30001)" → "(uid 30000, user webapp)". The check `monitoring_db API metadata` can use the same
+  image check as nuki (same URL as today: `MDB_API_BASE_URL` + `/api/v1/metadata`):
+
+```yaml
+          - name: monitoring_db API metadata
+            container: webapp-grl-tsp
+            user: "30000"
+            command: [/app/start.sh, --check-api]
+```
+
+  The other checks stay (`the app answers /app/tsp/`: its inline script names no app path; `nginx reaches
+  webapp-grl-tsp:8050`). The header: the image also runs nuki (`APP=tsp` here).
 
 - [ ] **Docs and comments** (no effect on the deploy): `docs/deploy/releases.md` (line 5 and the build example at
   line 63: `scripts/build_image.sh webapp_grl_tsp https://github.com/tingeman/webapp_grl_tsp.git <tag>`; the release
