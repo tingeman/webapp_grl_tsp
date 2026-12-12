@@ -33,7 +33,10 @@ Test controls (in-process):
   server.force_only     None (all API requests) or "metadata" / "daily" / "raw": what force applies to
   server.delay          seconds to wait before answering an API request (default 0);
                         over HTTP: GET /__delay?s=<seconds> (used by the smoke concurrency check)
-  server.max_inflight   the most API requests that were being answered at the same time
+  server.max_inflight   the most API requests that were being answered at the same time (from
+                        arrival until the answer is about to be written: a client that has read
+                        an answer may send its next request before this handler thread has
+                        finished, which must not count as a third request in flight)
   server.reset()        clears all of the above
 
 Only the standard library is used. From the command line, each request is logged to stdout
@@ -266,13 +269,13 @@ class Handler(BaseHTTPRequestHandler):
                 result = srv.force
             else:
                 result = handler(srv, params)
-            try:
-                self._send(*result)
-            except OSError:      # the client gave up (timeout test)
-                pass
         finally:
             with srv.lock:
                 srv.inflight -= 1
+        try:
+            self._send(*result)
+        except OSError:      # the client gave up (timeout test)
+            pass
 
 
 def load_fixtures(fixtures_dir):

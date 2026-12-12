@@ -402,12 +402,18 @@ class PerformanceTest(unittest.TestCase):
         cols = [col(f"S{k}", -0.5 * (k + 1), [round(-5.0 + 0.001 * ((i * (k + 7)) % 997), 3) for i in range(n)])
                 for k in range(20)]
         p = payload("1960-08-01", cols)
-        t0 = time.perf_counter()
-        daily = trumpet.parse_daily(p)
-        stores = trumpet.all_trumpets(daily)
-        elapsed = time.perf_counter() - t0
-        self.assertEqual(len(stores["years"]), 67)
-        self.assertLess(elapsed, 1.0, f"{elapsed:.2f} s")
+        # best of up to 3 runs: the release build runs the apps' unit containers side by side,
+        # so one run can be slowed by the others; the limit is about the code, not the load
+        elapsed = float("inf")
+        for _ in range(3):
+            t0 = time.perf_counter()
+            daily = trumpet.parse_daily(p)
+            stores = trumpet.all_trumpets(daily)
+            elapsed = min(elapsed, time.perf_counter() - t0)
+            self.assertEqual(len(stores["years"]), 67)
+            if elapsed < 1.0:
+                break
+        self.assertLess(elapsed, 1.0, f"best of 3: {elapsed:.2f} s")
 
 
 if __name__ == "__main__":
