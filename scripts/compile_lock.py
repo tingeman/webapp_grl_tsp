@@ -12,7 +12,10 @@ Usage: python scripts/compile_lock.py [--upgrade] [--package NAME]... [--constra
 
 Runs uv inside a container of the pinned python image, so only Python 3.8+ (stdlib only)
 and Docker are needed on the host. Works from Windows PowerShell, WSL, Linux and Git Bash.
-NUKI_PYTHON_IMAGE / NUKI_UV_VERSION env vars override the pins in compose.pins.env.
+WEBAPP_PYTHON_IMAGE / WEBAPP_UV_VERSION env vars override the pins in compose.pins.env.
+One lock for the image of both apps: requirements/requirements.in -> requirements.txt and
+requirements/requirements-dev.in -> requirements-dev.txt. An existing lock is kept as the
+preference (uv keeps its versions unless --upgrade/--package).
 """
 
 import argparse
@@ -23,7 +26,7 @@ import sys
 from pathlib import Path
 
 REPO_DIR = Path(__file__).resolve().parent.parent
-APP_DIR = REPO_DIR / 'app'
+REQ_DIR = REPO_DIR / 'requirements'
 PINS_FILE = REPO_DIR / 'compose.pins.env'
 LOCK_FILES = ('requirements.txt', 'requirements-dev.txt')
 
@@ -76,15 +79,15 @@ def main(argv=None):
     args = parser.parse_args(argv)
 
     pins = read_pins(PINS_FILE)
-    image = os.environ.get('NUKI_PYTHON_IMAGE') or pins.get('NUKI_PYTHON_IMAGE', '')
-    uv_version = os.environ.get('NUKI_UV_VERSION') or pins.get('NUKI_UV_VERSION', '')
+    image = os.environ.get('WEBAPP_PYTHON_IMAGE') or pins.get('WEBAPP_PYTHON_IMAGE', '')
+    uv_version = os.environ.get('WEBAPP_UV_VERSION') or pins.get('WEBAPP_UV_VERSION', '')
     if not image:
-        sys.exit('NUKI_PYTHON_IMAGE not set and not found in compose.pins.env')
+        sys.exit('WEBAPP_PYTHON_IMAGE not set and not found in compose.pins.env')
     if not uv_version:
-        sys.exit('NUKI_UV_VERSION not set and not found in compose.pins.env')
+        sys.exit('WEBAPP_UV_VERSION not set and not found in compose.pins.env')
 
     # Native resolved paths: C:\... on Windows, POSIX paths on WSL/Linux. Both are accepted by docker -v.
-    mounts = ['-v', f'{APP_DIR.resolve()}:/work']
+    mounts = ['-v', f'{REQ_DIR.resolve()}:/work']
     compile_args = [
         '--generate-hashes',
         '--python-version',
@@ -134,7 +137,7 @@ def main(argv=None):
         )
 
     for name in LOCK_FILES:
-        print(f'Wrote app/{name} ({count_pins(APP_DIR / name)} pins)')
+        print(f'Wrote requirements/{name} ({count_pins(REQ_DIR / name)} pins)')
     return 0
 
 

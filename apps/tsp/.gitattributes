@@ -1,5 +1,0 @@
-# Shell scripts run in Linux containers and WSL; keep LF on Windows checkouts too.
-*.sh text eol=lf
-# Vendored Bootstrap CSS: kept byte-identical to the published file (its SRI hash is in the
-# README), so no line-ending conversion.
-app/assets/bootstrap.min.css -text

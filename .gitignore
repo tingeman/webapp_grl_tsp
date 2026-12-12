@@ -1,5 +1,12 @@
 # Project specific
 secrets/
+release-out/
+*.env
+!*.env.example
+# compose.pins.env holds image pins, not secrets (build_image.sh allows *.pins.env)
+!compose.pins.env
+.ruff_cache/
+.vscode/
 
 # Byte-compiled / optimized / DLL files
 __pycache__/

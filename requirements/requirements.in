@@ -1,5 +1,6 @@
-# Production direct dependencies. Edit here, then run python scripts/compile_lock.py
-# to regenerate the hash-locked requirements.txt (see README, "Dependencies").
+# Production direct dependencies of the image (both apps: apps/nuki and apps/tsp). Edit here,
+# then run python scripts/compile_lock.py to regenerate the hash-locked requirements.txt
+# (see README, "Dependencies").
 # The first lock (2026.1) was compiled with --exclude-newer 2026-06-29: the versions pip
 # would have installed when the production image of 2026-06-29 was built from the then
 # unpinned list. The lower bounds are those versions, the upper bounds the next major.
@@ -9,6 +10,8 @@ pydantic>=2.13,<3
 pydantic-settings>=2.14,<3
 setuptools>=82,<83
 pandas>=3.0,<4
+# tsp (apps/tsp: trumpet, raw series); pandas pulls it in too
+numpy>=2.5,<3
 matplotlib>=3.11,<4
 plotly>=6.8,<7
 dash>=4.3,<5
@@ -19,5 +22,5 @@ flask>=3.1,<4
 werkzeug>=3.1,<4
 gunicorn>=26,<27
 kaleido>=1.3,<2
-# Phase 2 Excel download (app/v2/download.py)
+# Phase 2 Excel download (apps/nuki/v2/download.py)
 openpyxl>=3.1,<4

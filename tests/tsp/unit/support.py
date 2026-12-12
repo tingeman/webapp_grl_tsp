@@ -1,11 +1,11 @@
-"""Shared helpers of the unit tests (tests/unit/test_*.py).
+"""Shared helpers of the unit tests (tests/tsp/unit/test_*.py).
 
-The unit tests run inside the built image, as the app user tsp (uid 30001), in one
+The unit tests run inside the built image, as the app user webapp (uid 30000), in one
 container with --network none (see run_unit.py and tests/run.sh). The app's modules are
-imported from /app as top-level modules, as gunicorn does (TSP_APP_DIR overrides the
-directory). tests/run.sh sets MDB_API_BASE_URL to an unreachable dummy in that container,
-so importing app.py works. With APP_SRC set, tests/run.sh copies the checkout's app/ over
-/app first, so the checkout's code is tested without a rebuild.
+imported from /app/apps/tsp as top-level modules, as gunicorn does (TSP_APP_DIR overrides
+the directory). tests/run.sh sets MDB_API_BASE_URL to an unreachable dummy in that container,
+so importing app.py works. With APP_SRC set, tests/run.sh copies the checkout's apps/ and
+core/ over /app first, so the checkout's code is tested without a rebuild.
 
 run_unit.py runs every test on its own (no setUpClass), so shared things are module-level
 and created on first use:
@@ -28,7 +28,7 @@ import threading
 from pathlib import Path
 
 TESTS_DIR = Path(__file__).resolve().parent.parent
-APP_DIR = Path(os.environ.get("TSP_APP_DIR", "/app"))
+APP_DIR = Path(os.environ.get("TSP_APP_DIR", "/app/apps/tsp"))
 for p in (str(TESTS_DIR), str(APP_DIR)):
     if p not in sys.path:
         sys.path.insert(0, p)

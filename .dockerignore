@@ -1,0 +1,9 @@
+# Not in the build context: env files and mount points with secrets (a dev compose file may
+# create apps/<app>/secrets as a mount point; the image links apps/nuki/secrets to
+# /app/secrets), and byte code.
+secrets
+**/secrets
+**/*.env
+!**/*.pins.env
+**/__pycache__
+**/*.pyc

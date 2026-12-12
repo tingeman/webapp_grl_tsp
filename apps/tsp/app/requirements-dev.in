@@ -1,7 +1,0 @@
-# Dev/test-only tools, not in the production image. Production versions come from
-# requirements.txt. Installed on top of it in the Dockerfile's dev stage:
-#   pip install --require-hashes -r requirements-dev.txt
--c requirements.txt
-ipython>=9.15,<10
-ipdb>=0.13,<0.14
-matplotlib-inline>=0.2,<0.3

@@ -1,4 +1,4 @@
-"""Runs the unit tests (tests/unit/test_*.py) in the built image and prints one line per test,
+"""Runs the nuki unit tests (tests/nuki/unit/test_*.py) in the built image and prints one line per test,
 in the format of tests/run.sh:
 
     PASS: unit: <module>: <description>
@@ -8,7 +8,7 @@ in the format of tests/run.sh:
 one-line docstring (required: a test without one fails). tests/run.sh reads the same names
 from the files, applies TEST_FILTER and passes the selected names:
 
-    python /tests/unit/run_unit.py [<name>...]      no names: all tests
+    python /tests/nuki/unit/run_unit.py [<name>...]      no names: all tests
 
 A name that matches no test prints a FAIL line. Exit code 0 when everything passed, else 1.
 Each test's own output (log lines, prints) is captured and shown only when it fails.
@@ -69,7 +69,7 @@ def run_one(test):
 
 def main(argv):
     if os.getuid() == 0:
-        print("FAIL: unit: runner: run the unit tests as the app user plotly (uid 30000), not root")
+        print("FAIL: unit: runner: run the unit tests as the app user webapp (uid 30000), not root")
         return 1
     suite = unittest.defaultTestLoader.discover(UNIT_DIR, pattern="test_*.py", top_level_dir=UNIT_DIR)
     for h in logging.getLogger().handlers:

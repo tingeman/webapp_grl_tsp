@@ -843,6 +843,7 @@ numpy==2.5.0 \
     --hash=sha256:f27582c55ba4c750b7c58c8faf021d2cd9324a662b466229db8a417b41368af9 \
     --hash=sha256:f7e5fa4382967ae6548bd2f174219afb908e294b0d5f625af01166edd5f7d9aa
     # via
+    #   -r requirements.in
     #   contourpy
     #   matplotlib
     #   pandas

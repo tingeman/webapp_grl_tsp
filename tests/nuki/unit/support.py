@@ -1,11 +1,12 @@
-"""Shared helpers of the unit tests (tests/unit/test_*.py).
+"""Shared helpers of the unit tests (tests/nuki/unit/test_*.py).
 
-The unit tests run inside the built image, as the app user plotly (uid 30000), in one
+The unit tests run inside the built image, as the app user webapp (uid 30000), in one
 container with --network none (see run_unit.py and tests/run.sh). The app is imported from
-/app; tests/run.sh puts a dummy env file at /app/secrets/.env.production and sets
+/app/apps/nuki (NUKI_APP_DIR overrides it); tests/run.sh puts a dummy env file at
+/app/secrets/.env.production (apps/nuki/secrets links there in the image) and sets
 APP_ENV=production, because config.py needs one at import time. With APP_SRC set,
-tests/run.sh copies the checkout's app/ over /app first, so the checkout's code is tested
-without a rebuild.
+tests/run.sh copies the checkout's apps/ and core/ over /app first, so the checkout's code
+is tested without a rebuild.
 
 Every test gets its own stub API (tests/fake_api.py) on 127.0.0.1 in a thread, and the
 backend settings of the app pointed at it (root URL form, .../mdb; self.v1_url is the
@@ -21,7 +22,7 @@ from pathlib import Path
 from unittest import mock
 
 TESTS_DIR = Path(__file__).resolve().parent.parent
-APP_DIR = Path(os.environ.get("NUKI_APP_DIR", "/app"))
+APP_DIR = Path(os.environ.get("NUKI_APP_DIR", "/app/apps/nuki"))
 for p in (str(TESTS_DIR), str(APP_DIR)):
     if p not in sys.path:
         sys.path.insert(0, p)
