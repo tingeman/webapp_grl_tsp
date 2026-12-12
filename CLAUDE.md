@@ -40,7 +40,7 @@ Planned work is in `docs/roadmap.md`. Read it at the start of any non-trivial ch
 
 ## Safety rules
 
-- **No deployments.** Don't build or publish release bundles, don't run `build_image.sh`, don't SSH to any host, don't run `docker` against a remote host. Local `docker build` and `tests/run.sh` are fine.
+- **No deployments.** Don't run the deploy playbooks (only `ansible-playbook --syntax-check`), don't SSH to any host, don't run `docker` against a remote host. Building, testing and publishing a release bundle with dtu_sus_web_server's `scripts/build_image.sh` (never data02's copy) is fine, as are local `docker build` and `tests/run.sh`.
 - **No secrets.** Don't read, print or search `secrets/` (env files with tokens and passwords) or `apps/nuki/secrets/` (or a leftover `app/secrets/`). Use the `*.env.example` templates to know what variables exist. Tests must never need real secrets, the real API or the network: extend the app's `tests/<app>/fake_api.py` and `tests/<app>/fixtures/` instead.
 - Never commit secrets or `.env` files. Check `.gitignore` before adding new files.
 - Don't `git push`, merge, rebase or rewrite history unless I ask.
