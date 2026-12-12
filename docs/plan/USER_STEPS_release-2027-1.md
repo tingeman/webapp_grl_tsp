@@ -8,12 +8,16 @@ same pages, with the same requests to the API and the same gunicorn settings, fr
 that both containers run, with `APP=nuki` or `APP=tsp`. Package versions: tsp moves to nuki's (dash 4.3.0,
 pandas 3.0.3, plotly 6.8.0, numpy 2.5.0, gunicorn 26.0.0; decided 2026-12-12).
 
-What changes in dtu_sus_web_server (section 4): one `releases.yml` entry for both services, both compose files
+What changes in dtu_sus_web_server (T7.4): one `releases.yml` entry for both services, both compose files
 (image, `APP`), both playbooks (release entry; tsp's post-checks run as uid 30000; nuki's API post-check needs the
 new code path). Unchanged: container names, compose projects, port 8050, URL prefixes, the image's
 HEALTHCHECK URLs, env files and their mounts, nginx.
 
-## 1. Merge into develop/main (workstation)
+## T7. Rename, release and deploy
+
+Steps T7.1 to T7.8, in this order.
+
+### T7.1 Merge into develop/main (workstation)
 
 - [ ] Fast-forward `develop/main` to `agent-repo-merge` (`develop/main` `130502a` is an ancestor, so a plain ff works).
 
@@ -24,11 +28,11 @@ git merge --ff-only agent-repo-merge
 git log --oneline -1
 ```
 
-## 2. Rename the repositories on GitHub and update the remotes
+### T7.2 Rename the repositories on GitHub and update the remotes
 
 Order matters: the name `webapp_grl_tsp` must be free before the nuki repository can take it.
 
-- [ ] Rename the old tsp repository to `webapp_grl_tsp_archive`. Don't archive it yet (that's step 8, after
+- [ ] Rename the old tsp repository to `webapp_grl_tsp_archive`. Don't archive it yet (that's T8, after
   the deploy, so you can still push a hotfix tag there if 2027.1 has to be rolled back and rebuilt).
 - [ ] Rename `webapp_nukissiorfiit` to `webapp_grl_tsp`. GitHub redirects the old URLs (clone, fetch, web),
   but update the remotes anyway.
@@ -53,7 +57,7 @@ If someone else (tdvi) has a clone of either repository: tell them. Their `webap
 working through the redirect; a clone of the old tsp repository now points at the merged one and must be
 re-pointed to `webapp_grl_tsp_archive`.
 
-## 3. Push, tag and build 2027.1 (workstation)
+### T7.3 Push, tag and build 2027.1 (workstation)
 
 - [ ] Push `develop/main`, `agent-repo-merge` and the tsp tags. The nuki tags `2026.*` are already on GitHub;
   tsp's old tags `2026.1`, `2026.2` stay only in the archive repository (here they are `tsp-2026.1`, `tsp-2026.2`).
@@ -91,10 +95,10 @@ Get-ChildItem $dst -Filter 'webapp_grl_tsp-2027.1.*' | Select-Object Name, Lengt
 (Get-FileHash "$dst\webapp_grl_tsp-2027.1.tar.gz" -Algorithm SHA256).Hash.ToLower()   # = tarball_sha256 of the manifest
 ```
 
-## 4. Changes in dtu_sus_web_server (one commit)
+### T7.4 Changes in dtu_sus_web_server (one commit)
 
-Deploy both services from the same commit (step 5). One entry for both means one version for both: a rollback
-also rolls back both (step 7).
+Deploy both services from the same commit (T7.5). One entry for both means one version for both: a rollback
+also rolls back both (T7.7).
 
 - [ ] **`ansible/vars/releases.yml`**: `webapp_grl_tsp` becomes the entry for both services; the `webapp_nuki`
   entry goes (comment it out with its values, for the rollback).
@@ -111,7 +115,7 @@ also rolls back both (step 7).
     #   tarball_sha256 2e5906f06d03277ba2a8e7270a69aaafc68e55f5606d690aa1fb778e363b7291).
     version: "2027.1"
     tarball_sha256: "<from the manifest of the tested build>"
-  # webapp_nuki: since 2027.1 deployed from the webapp_grl_tsp entry. Last own release, for a rollback (step 7):
+  # webapp_nuki: since 2027.1 deployed from the webapp_grl_tsp entry. Last own release, for a rollback (T7.7):
   #   version "2026.6.1", tarball_sha256 "e5a00bb67735ee4035b17a1bb9467c6f2f46866b9004efef38d4d337aee1cc0d"
   #   (tingeman/webapp_nukissiorfiit, now webapp_grl_tsp, tag 2026.6.1, commit 04a7d9296d48).
 ```
@@ -163,7 +167,7 @@ also rolls back both (step 7).
     the app's own settings (`/app/secrets/.env.production`); runs as the image user (uid 30000), the only user
     that can read the env file."
   - the header: source repository `https://github.com/tingeman/webapp_grl_tsp` (one image for nuki and tsp),
-    entry `webapp_grl_tsp` in releases.yml; rollback text: see step 7 (the bundle directory is now
+    entry `webapp_grl_tsp` in releases.yml; rollback text: see T7.7 (the bundle directory is now
     `/srv/releases/webapp_grl_tsp/`).
 
 - [ ] **`ansible/playbook_install_webapp_grl_tsp.yml`**: both post-checks `user: "30001"` → `user: "30000"`, and the
@@ -194,7 +198,7 @@ Before committing: `ansible-playbook --syntax-check -i hosts playbook_install_we
 `WEBAPP_GRL_TSP_VERSION=2027.1` set (and the same for the tsp file) on the workstation, if the secrets files the compose
 files name exist there; otherwise check the YAML by eye.
 
-## 5. Deploy (workstation → web01)
+### T7.5 Deploy (workstation → web01)
 
 Deploy tsp first (internal, behind basic auth), then nuki (public). Each playbook copies and checks the bundle;
 the second one finds it already in `/srv/releases/webapp_grl_tsp/`.
@@ -208,7 +212,7 @@ ansible-playbook -kK -i hosts playbook_install_webapp_nuki.yml -v --ask-vault-pa
 Each ends with its post-checks and the check through nginx (nuki 200, tsp 401 with `WWW-Authenticate: Basic`). A
 `no entry for 'webapp_nuki'` error means the nuki playbook still has the old `release_image_service`.
 
-## 6. Check
+### T7.6 Check
 
 ```bash
 # on web01 (ssh)
@@ -227,20 +231,41 @@ docker logs --since 10m webapp-grl-tsp 2>&1 | tail -20
   zoom refetch in Full resolution).
 - [ ] With credentials from the workstation: `curl -u <user> -sS -o /dev/null -w '%{http_code}\n' https://arctic.sustain.dtu.dk/app/tsp/` → 200.
 
-## 7. Rollback (if needed)
+### T7.7 Rollback (if needed)
 
-`git revert` the dtu_sus_web_server commit of step 4 (it brings back both entries, both compose files and both
+`git revert` the dtu_sus_web_server commit of T7.4 (it brings back both entries, both compose files and both
 playbooks as they were), commit, and run both playbooks again. The old bundles are normally still in
 `/srv/releases/webapp_nuki/` (2026.6.1) and `/srv/releases/webapp_grl_tsp/` (2026.2), otherwise they are copied from
 the share. Neither app has a database or a volume, so nothing else needs undoing.
 
-## 8. Afterwards
+### T7.8 Afterwards
 
 - [ ] `main` of the merged repository to the deployed tag: `git switch main && git merge --ff-only 2027.1 && git push origin main`
   (`main` is an ancestor today, checked 2026-12-12).
-- [ ] Archive the old tsp repository (plan T8): a README in `webapp_grl_tsp_archive` pointing to
-  `https://github.com/tingeman/webapp_grl_tsp` ("merged with its history under `apps/tsp/`, tags `tsp-*`"), commit
-  and push it there, then Settings > Archive this repository (read-only).
 - [ ] On web01, later: `/srv/releases/webapp_nuki/` is no longer managed by release_image's retention (no service
   uses it); delete it when the rollback to 2026.6.1 is no longer needed. Old image tags `webapp_nuki:*` too.
-- [ ] Tell me when this is done: I'll finish the plan (roadmap, archive the plan files).
+
+## T8. Archive the old tsp repository
+
+After T7, once 2027.1 runs well (until then the archive repository can still take a hotfix tag for a rollback
+rebuild of tsp 2026.2).
+
+- [ ] Add a README to `webapp_grl_tsp_archive` that points to the merged repository, then commit and push it there:
+
+```bash
+# Git Bash, in the old tsp clone (remote `github` = webapp_grl_tsp_archive since T7.2)
+cd /c/thin/02_Code/python_web_apps/webapp_grl_tsp
+git switch main
+# put this at the top of README.md:
+#   > **Archived.** This repository was merged, with its full history, into
+#   > https://github.com/tingeman/webapp_grl_tsp (the app is under `apps/tsp/`, the tags are `tsp-2026.1`,
+#   > `tsp-2026.2`). Releases from 2027.1 on are built there.
+git commit -am "README: archived, merged into tingeman/webapp_grl_tsp"
+git push github main
+```
+
+- [ ] On github.com: `webapp_grl_tsp_archive` > Settings > Danger Zone > Archive this repository (read-only).
+
+## When T7 and T8 are done
+
+Tell me: I'll finish the plan (roadmap, deferred items, archive the plan files).
