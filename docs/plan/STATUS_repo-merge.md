@@ -4,7 +4,7 @@ Plan: [PLAN_repo-merge.md](PLAN_repo-merge.md). Branch: `agent-repo-merge`.
 
 ## Now
 
-T7 (2026-12-13): **T7.1, T7.3 build and publish, T7.4 done; next T7.2 + push (you), then T7.5 deploy (you).**
+**2027.1 deployed 2026-12-13** (both playbooks with their post-checks passed; browser checks of nuki, nuki v3 and tsp OK). Next: T7.8 `main` to the tag `2027.1` (you push), T8 archive the old tsp repository (you), then the plan's finish (me). Pushed 2026-12-13 by you: `develop/main` `dd17d32`, `agent-repo-merge`, the tags; renames done (`webapp_grl_tsp`, `webapp_grl_tsp_archive`). dtu_sus_web_server's `develop/main` (`26f84e8`) did not show as pushed here (the checkout's remote `github` still showed `5ad34b6`): push it if not done.
 
 - This repository: `develop/main` = `agent-repo-merge` = `dd17d32`; local annotated tag `2027.1` on `dd17d32` (moved from `0394af1`, never pushed). **Nothing pushed yet**: GitHub refuses the SSH key here and `gh` is not installed, so the renames (T7.2) and the push (T7.3) are yours. Do them before the deploy, so the release can be rebuilt from GitHub.
 - Build: `build_image.sh webapp_grl_tsp <local checkout> 2027.1` (Git Bash, core.autocrlf=false) 2026-12-13T12:11:54Z, **667/667**, `RESULT: OK`; tarball_sha256 `7cdbb305e7d3997adc804a7463c6b5bf4e5d2cd08adadcff3d93ad544420deb7`, image_id `sha256:861f38759225...`, git_sha `dd17d3215616`. The manifest's `source` still names `webapp_nukissiorfiit.git` (renames not done). The monitoring_db dev containers were stopped for the build (`docker stop`; `docker start` brings them back). Earlier failed builds: flaky tests under load, fixed in `ae01005`.
@@ -14,6 +14,7 @@ T7 (2026-12-13): **T7.1, T7.3 build and publish, T7.4 done; next T7.2 + push (yo
 
 ## Done
 
+- T7 2026-12-13: 2027.1 built (667/667), published, `releases.yml` in dtu_sus_web_server (`26f84e8`), deployed (tsp, then nuki), checks OK (tag `2027.1` = `dd17d32`)
 - T1 2026-12-11: tsp imported with its history under `apps/tsp/` (git filter-repo, from tsp `develop/main` = `main` = 8fd8a78, the deployed 2026.2); tags `tsp-2026.1`, `tsp-2026.2`; nuki 515 tests pass, tsp's own suite from `apps/tsp` 144 (`293ef15`)
 - T2, T3 2026-12-12: `apps/nuki`, `apps/tsp`, `core/`, `requirements/`, one image (`scripts/start.sh`, `APP` required, gunicorn PID 1 with each app's current settings, user `webapp` uid 30000, `apps/nuki/secrets` → `/app/secrets` link so the production mount is unchanged), one lock, `tests/run.sh` for both apps (`APP_SRC` = checkout root); 661 tests pass (`3c19024`)
 - T2b 2026-12-12: no sudo in the release image, dev stage only; image checks per app; 663 tests (`a5789a7`)
