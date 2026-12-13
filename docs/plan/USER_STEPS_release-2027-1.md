@@ -233,7 +233,7 @@ docker logs --since 10m webapp-grl-tsp 2>&1 | tail -20
 
 ### T7.7 Rollback (if needed)
 
-`git revert` the dtu_sus_web_server commit of T7.4 (it brings back both entries, both compose files and both
+`git revert 26f84e8 269005a` in dtu_sus_web_server (the two T7.4 commits: `releases.yml`, and the rest; reverting both brings back both entries, both compose files and both
 playbooks as they were), commit, and run both playbooks again. The old bundles are normally still in
 `/srv/releases/webapp_nuki/` (2026.6.1) and `/srv/releases/webapp_grl_tsp/` (2026.2), otherwise they are copied from
 the share. Neither app has a database or a volume, so nothing else needs undoing.
