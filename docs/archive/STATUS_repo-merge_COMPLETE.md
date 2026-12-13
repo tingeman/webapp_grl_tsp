@@ -1,8 +1,12 @@
 # Status: merge webapp_grl_tsp into this repository
 
-Plan: [PLAN_repo-merge.md](PLAN_repo-merge.md). Branch: `agent-repo-merge`.
+Plan: [PLAN_repo-merge_COMPLETE.md](PLAN_repo-merge_COMPLETE.md). Branch: `agent-repo-merge`.
 
 ## Now
+
+**Complete 2026-12-13.** 2027.1 deployed and checked; `main` = tag `2027.1` (`dd17d32`), pushed. T8: the archived note is committed and pushed in the old tsp repository (`38de0e1`); archiving it on GitHub is deferred (roadmap R25). Deferred items moved to the roadmap: R25, R26. Plan files archived.
+
+State at the end of T7:
 
 **2027.1 deployed 2026-12-13** (both playbooks with their post-checks passed; browser checks of nuki, nuki v3 and tsp OK). Next: T7.8 `main` to the tag `2027.1` (you push), T8 archive the old tsp repository (you), then the plan's finish (me). Pushed 2026-12-13 by you: `develop/main` `dd17d32`, `agent-repo-merge`, the tags; renames done (`webapp_grl_tsp`, `webapp_grl_tsp_archive`). dtu_sus_web_server's `develop/main` (`26f84e8`) did not show as pushed here (the checkout's remote `github` still showed `5ad34b6`): push it if not done.
 
@@ -10,10 +14,11 @@ Plan: [PLAN_repo-merge.md](PLAN_repo-merge.md). Branch: `agent-repo-merge`.
 - Build: `build_image.sh webapp_grl_tsp <local checkout> 2027.1` (Git Bash, core.autocrlf=false) 2026-12-13T12:11:54Z, **667/667**, `RESULT: OK`; tarball_sha256 `7cdbb305e7d3997adc804a7463c6b5bf4e5d2cd08adadcff3d93ad544420deb7`, image_id `sha256:861f38759225...`, git_sha `dd17d3215616`. The manifest's `source` still names `webapp_nukissiorfiit.git` (renames not done). The monitoring_db dev containers were stopped for the build (`docker stop`; `docker start` brings them back). Earlier failed builds: flaky tests under load, fixed in `ae01005`.
 - Published to `\\ait-pdfs\Qdrev\SUS\Groups\Arctic_backup\SUS-PArcWeb01\releases\webapp_grl_tsp\` (3 files, hash checked on the share).
 - dtu_sus_web_server: T7.4 edits (`269005a`, brought up to date after the Ubuntu 26.04 rebuild; conflicts in README, the tsp playbook comment and the roadmap resolved) and `releases.yml` (`26f84e8`: `webapp_grl_tsp` 2027.1 for both services, the `webapp_nuki` entry kept as a comment for the rollback) on its `agent-repo-merge`, **fast-forwarded into its `develop/main`** (= `26f84e8`, not pushed). Playbooks nuki, tsp, install_all pass `--syntax-check`. Its working copy has `agent-repo-merge` checked out (same commit as `develop/main`).
-- Then: T7.5 deploy and T7.6 checks (you, `USER_STEPS_release-2027-1.md`), T7.8 (`main` to the tag), T8 (archive the old tsp repository), and the plan's finish.
+- Then: T7.5 deploy and T7.6 checks (you, [USER_STEPS_release-2027-1_COMPLETE.md](USER_STEPS_release-2027-1_COMPLETE.md)), T7.8 (`main` to the tag), T8 (archive the old tsp repository), and the plan's finish.
 
 ## Done
 
+- T8 2026-12-13: README note in the old tsp repository (`38de0e1`, pushed); archiving on GitHub deferred to R25
 - T7 2026-12-13: 2027.1 built (667/667), published, `releases.yml` in dtu_sus_web_server (`26f84e8`), deployed (tsp, then nuki), checks OK (tag `2027.1` = `dd17d32`)
 - T1 2026-12-11: tsp imported with its history under `apps/tsp/` (git filter-repo, from tsp `develop/main` = `main` = 8fd8a78, the deployed 2026.2); tags `tsp-2026.1`, `tsp-2026.2`; nuki 515 tests pass, tsp's own suite from `apps/tsp` 144 (`293ef15`)
 - T2, T3 2026-12-12: `apps/nuki`, `apps/tsp`, `core/`, `requirements/`, one image (`scripts/start.sh`, `APP` required, gunicorn PID 1 with each app's current settings, user `webapp` uid 30000, `apps/nuki/secrets` → `/app/secrets` link so the production mount is unchanged), one lock, `tests/run.sh` for both apps (`APP_SRC` = checkout root); 661 tests pass (`3c19024`)

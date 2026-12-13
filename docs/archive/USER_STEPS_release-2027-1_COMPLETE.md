@@ -1,6 +1,6 @@
 # Your steps: release 2027.1, the first from the merged repository (nuki and tsp, one image)
 
-Plan: [PLAN_repo-merge.md](PLAN_repo-merge.md) (T7, T8). Roadmap: R19. Every command block starts with a comment
+Plan: [PLAN_repo-merge_COMPLETE.md](PLAN_repo-merge_COMPLETE.md) (T7, T8). Roadmap: R19. Every command block starts with a comment
 saying where it runs.
 
 What changes in production: nothing a visitor sees. `/app/nuki/` (public) and `/app/tsp/` (basic auth) serve the

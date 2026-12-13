@@ -1,6 +1,6 @@
 # Plan: merge webapp_grl_tsp into this repository
 
-Status: **draft (2026-12-11), open questions answered**. Roadmap: R19 (new). Branch: `agent-repo-merge` (from `develop/main`).
+Status: **complete (2026-12-13): release 2027.1 deployed 2026-12-13; T8 (archiving the old repository on GitHub) deferred to roadmap R25**. Roadmap: R19 (new). Branch: `agent-repo-merge` (from `develop/main`).
 
 ## Goal
 
@@ -99,7 +99,7 @@ Dockerfile        stages runtime, dev, prod (prod last)
 - Deployment impact: none.
 
 ### T6. Docs and the deployment change list
-- Files: `CLAUDE.md` (layout, commands, related repos: tsp now lives here; drop the reference-implementation note), `README.md` (merged, both apps, release command with the new repo URL), `.claude/agents/*.md`, `.claude/skills/plan-work/SKILL.md`, `docs/roadmap.md` (tsp items from dtu_sus_web_server's roadmap that concern the app code: W7, W9(c) noted), `docs/archive/tsp/` (tsp's archived plans), a `docs/plan/USER_STEPS_release-2027-1.md` with the exact dtu_sus_web_server changes for you.
+- Files: `CLAUDE.md` (layout, commands, related repos: tsp now lives here; drop the reference-implementation note), `README.md` (merged, both apps, release command with the new repo URL), `.claude/agents/*.md`, `.claude/skills/plan-work/SKILL.md`, `docs/roadmap.md` (tsp items from dtu_sus_web_server's roadmap that concern the app code: W7, W9(c) noted), `docs/archive/tsp/` (tsp's archived plans), a `docs/archive/USER_STEPS_release-2027-1_COMPLETE.md` with the exact dtu_sus_web_server changes for you.
 - Acceptance: no doc says "webapp_grl_tsp repository" except as history; the user steps list every deployment change: image `webapp_grl_tsp` in `releases.yml` (one entry for both services, repo URL unchanged after the renames) and both compose files, `APP=nuki` / `APP=tsp`, the uid change for tsp (check volumes and file ownership), healthcheck unchanged by URL, playbooks building/loading one image.
 - Validation: read-through; unit tests.
 - Agent: simple-task for the mechanical edits, main session for the user steps.

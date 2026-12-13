@@ -32,7 +32,7 @@ the local folder may still be called webapp_nukissiorfiit.
 ## Notes
 - ***2025-08-29:*** Unpinned requirements let an automatic rebuild upgrade packages, and the app then ran in async mode, which broke its Django ORM calls (fixed then with `sync_to_async()`). Since then the dependencies are hash-locked (see "Dependencies"), and since 2026.5 the app has no database access of its own: all data comes from the monitoring_db API (`apps/nuki/v2/api_client.py`); the Django and InfluxDB code was removed in 2026-12 (roadmap R3).
 - ***2026-11-15:*** The app is being moved from the monitoring_db API v1 to v2 (docs/archive/PLAN_api-v2_COMPLETE.md). Phase 1 keeps the page and adds a logger selector (Tekbox / Campbell CR350 per mast); a new page will be developed side by side at /app/nuki/v2/ (since the switch-over it is served at /app/nuki/ and the classic page is gone; /app/nuki/v2/ redirects).
-- ***2026-12-12:*** Repository merge: webapp_grl_tsp (the tsp app, with its history) and this repository became one repository and one image (`docs/plan/PLAN_repo-merge.md`). The code moved from `app/` to `apps/nuki/` and `apps/tsp/`, the shared code to `core/`, the locks to `requirements/`.
+- ***2026-12-12:*** Repository merge: webapp_grl_tsp (the tsp app, with its history) and this repository became one repository and one image (`docs/archive/PLAN_repo-merge_COMPLETE.md`). The code moved from `app/` to `apps/nuki/` and `apps/tsp/`, the shared code to `core/`, the locks to `requirements/`.
 
 ## Layout
 
