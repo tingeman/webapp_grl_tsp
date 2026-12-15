@@ -3,7 +3,7 @@
 This repository holds the **Dash web apps** that read the monitoring_db REST API, built as **one image**; the env variable `APP` picks the app a container runs (`scripts/start.sh`). Each app has its own container and URL prefix on the DTU SUS web server `sus-parcweb01` (`arctic.sustain.dtu.dk`):
 
 - `nuki`: the Nukissiorfiit monitoring stations (ground temperatures, inclination, battery voltage), at `/app/nuki/` (public).
-- `tsp`: the GRL TSP app (thermal state of permafrost: borehole time series and trumpet curves), at `/app/tsp/` (behind nginx basic auth).
+- `tsp`: the GRL TSP app (thermal state of permafrost: borehole time series and trumpet curves), at `/app/tsp/` (behind nginx basic auth): the tab page (`core/tabpage/`, Load button, links `?st=`/`?in=`/`?n=`), and the previous page at `/app/tsp/v1/`.
 
 The apps read their data over HTTP from the monitoring_db API (`/mdb/api/v1`, `/v2`); they have no database access of their own. Until 2026-12 the tsp app was a repository of its own (`webapp_grl_tsp`, imported here with its history, tags `tsp-*`; `docs/archive/tsp/`), and this repository was called `webapp_nukissiorfiit` (image `webapp_nuki`).
 
@@ -18,11 +18,10 @@ Planned work is in `docs/roadmap.md`. Read it at the start of any non-trivial ch
 ## Code layout
 
 - `apps/<app>/` is each app's import root (`gunicorn app:server` runs there; `/app` is on `PYTHONPATH` so `core` imports from both). One app runs per process.
-- `apps/nuki/app.py`: entry point: the Flask server and the mount of the Dash pages. `apps/nuki/v2/`: the page at `/app/nuki/` (layout, callbacks, API client, redirects from the old `/app/nuki/v2/` URLs). `apps/nuki/config.py`: settings from `/app/secrets/.env.<APP_ENV>`.
-- `apps/nuki/v2/api_client.py`: **all** of nuki's data access (API v1 metadata and v2). Keep API access in this module; callbacks don't call the API directly.
-- `apps/nuki/v3/`: the v3 page under construction at `/app/nuki/v3/`: `plots/` pure figure builders, `cards/` card components, `tabs.py` maps installation kind to cards. It reuses v2 modules by import; data access stays in `apps/nuki/v2/api_client.py`.
-- `apps/tsp/`: flat modules (`app.py`, `layout.py`, `callbacks.py`, `figures.py`, `api_client.py` (all of tsp's data access), `rawseries.py`, `config.py` (settings from the environment), `texts.py`).
-- `core/`: code shared by the apps, imported as `core.<module>` (so far `trumpet.py`). Sharing more (API client, raw series, figures) is roadmap R20.
+- `apps/nuki/app.py`: entry point: the Flask server and the mount of the Dash pages. `apps/nuki/v2/`: the page at `/app/nuki/` (layout, callbacks, texts, redirects from the old `/app/nuki/v2/` URLs; its API client and helpers are in `core/mdb/`). `apps/nuki/config.py`: settings from `/app/secrets/.env.<APP_ENV>`.
+- `apps/nuki/v3/__init__.py`: nuki's `PageConfig` for the shared tab page at `/app/nuki/v3/` (under construction; no Load button).
+- `apps/tsp/`: `app.py` (one Flask server: the tab page at `/app/tsp/`, `tabs_page.py` = tsp's `PageConfig`, station list and loggers; the previous page at `/app/tsp/v1/`), `config.py` (settings from the environment, `client_args`). The v1 page's flat modules (`layout.py`, `callbacks.py`, `figures.py`, `api_client.py` (v1's data access), `rawseries.py`, `texts.py`) stay until v1 is retired.
+- `core/`: code shared by the apps, imported as `core.<module>`: `trumpet.py`; `mdb/` (`api_client.py`: **all** data access of nuki and of tsp's tab page (API v1 metadata and v2; keep API access in this module, callbacks don't call the API directly; the client takes plain arguments, each app maps its settings in `config.client_args`), raw series, join, download, profile, figures, control helpers, shared texts); `tabpage/` (the tab page: `create_app(server, client, PageConfig)`, `plots/` pure figure builders, `cards/` card components, `tabs.py` installation kind to cards, `query.py` and `links.py` the URL state and links); `assets/` (Bootstrap, `style.css`, `profile.js`, one copy for both pages). Sharing more is roadmap R20.
 - `scripts/start.sh`: the image's command; reads `APP` (no default) and runs gunicorn with that app's settings. `--check-api` is the API check the deploy playbooks run (`docker exec <container> /app/start.sh --check-api`): keep its interface (exit code, `GET <url> -> <status>`), so the playbooks need no app paths.
 - `tests/`: `run.sh` (entry point for all apps); `nuki/`, `tsp/` (each: `unit/`, `fake_api.py`, `fixtures/`, `smoke_check.py`), `core/unit/`. Test names start with `nuki:`, `tsp:`, `core:` or `image:`.
 - `requirements/`: `requirements.in`, `requirements-dev.in` and their hashed locks, one set for the image.
@@ -60,7 +59,7 @@ bash tests/run.sh --quick webapp_grl_tsp:local             # skip the smoke test
 - Rebuild the image after changing `requirements/*.txt` or the `Dockerfile`; otherwise `APP_SRC=.` (the checkout root) is enough.
 - Shell scripts: `bash -n <script>`. Shell scripts keep LF line endings (`.gitattributes`).
 - Lock files: `python scripts/compile_lock.py` (needs Docker).
-- Running the apps locally: `docker compose -f compose.develop.yml up -d --build` (project `webapp_dev`; one app: add `webapp_nuki` or `webapp_grl_tsp`), then `http://localhost:8050/app/nuki/` and `http://localhost:8052/app/tsp/`. nuki needs its dev env file in `secrets/` (header of `compose.develop.yml`), both need a local monitoring_db backend (`CROSS_REPO_DEV_README.md`); if they are missing, say so instead of creating them.
+- Running the apps locally: `docker compose -f compose.develop.yml up -d --build` (project `webapp_dev`; one app: add `webapp_nuki` or `webapp_grl_tsp`), then `http://localhost:8050/app/nuki/` and `http://localhost:8052/app/tsp/`. nuki needs its dev env file in `secrets/` (header of `compose.develop.yml`), both need a monitoring_db backend: the local dev stack, or the production API over the VPN with the override `compose.develop.prodapi.yml` (nuki then reads `secrets/webapp_nuki.dev-prodapi.env`; `CROSS_REPO_DEV_README.md`); if they are missing, say so instead of creating them.
 - Ruff, mypy and pytest are not set up. Say so, don't claim they passed.
 
 Before every commit, run at least the unit tests; run the full suite for anything touching the Dockerfile, requirements, `tests/` or an app's startup. If a check can't run, say so in the report. Never write "passed" for a check that didn't run.
