@@ -1,8 +1,9 @@
-"""Layout of the v3 page (docs/archive/PLAN_v3-layout_COMPLETE.md, T3). Like the v2 layout it makes no API
-call: the mast list, the station model and the tabs are filled by callbacks after the page
-has loaded, so GET /app/nuki/v3/ never depends on the API.
+"""Layout of the tab page (nuki's v3 page, docs/archive/PLAN_v3-layout_COMPLETE.md, T3; in core/tabpage/
+since PLAN_tsp-tabs T2, its own texts from the app's PageConfig). Like nuki's v2 layout it makes
+no API call: the station list, the station model and the tabs are filled by callbacks after the
+page has loaded, so GET <prefix> never depends on the API.
 
-Component ids (string ids are the page's; the cards' ids are dicts, see v3/cards/__init__.py):
+Component ids (string ids are the page's; the cards' ids are dicts, see cards/__init__.py):
 
     url              page location; its first render loads the mast catalogue
     masts            dcc.Store: the mast list, a mast with its "loggers" once chosen (as v2)
@@ -10,14 +11,16 @@ Component ids (string ids are the page's; the cards' ids are dicts, see v3/cards
     tab-stores       holds three dcc.Stores per tab, ids tabs.store_id(scope),
                      tabs.key_id(scope) and cards.data.load_id(scope), plus the stores of
                      cards with their own data (a borehole tab: the trumpet's four,
-                     v3/cards/trumpet.py), made anew for each station model (the per-tab
-                     data cache, v3/cards/data.py)
+                     cards/trumpet.py), made anew for each station model (the per-tab
+                     data cache, cards/data.py)
     tab-stores-rev   dcc.Store: set with tab-stores (the station), so the tab content is
                      built after the new stores exist
-    banner           the "under construction" note (v2's, shared), with a link to the v2 page
+    banner           the "under construction" note (core.mdb.layout.banner), with a link to
+                     the other layout (PageConfig.banner; left out when None)
     masts-message    problem with the mast list, the mast's loggers or its station model
-    mast, logger, period, resolution   the controls, v2's (v2.layout.controls); the
-                     logger's default here is "All loggers" when the mast has 2 or more
+    mast, logger, period, resolution   the controls (core.mdb.layout.controls, the station
+                     label from PageConfig); the logger's default here is "All loggers" when
+                     the mast has 2 or more
     tabs             dcc.Tabs: one tab per installation, then Recording devices (value: the
                      tab's scope, tabs.py); children only labels, the content is tab-content
     tabs-note        why some tabs are greyed out (a single logger is selected)
@@ -30,24 +33,28 @@ from __future__ import annotations
 import dash_bootstrap_components as dbc
 from dash import dcc, html
 
-from v2 import layout as v2_layout
+from core.mdb import layout as mdb_layout
 
 from . import tabs, texts
 from .cards import data
 
 
-def banner(current_url: str):
-    return v2_layout.banner(texts.BANNER_LINK, current_url)
+def banner(config):
+    """The banner of PageConfig.banner ((link text, url)), or None."""
+    if not config.banner:
+        return None
+    link_text, url = config.banner
+    return mdb_layout.banner(link_text, url)
 
 
-def tab_section():
+def tab_section(empty: str = texts.TABS_EMPTY):
     return dbc.Card(dbc.CardBody([
         dcc.Tabs(id="tabs", value=None, children=[], className="nuki-v3-tabs"),
         html.Div(id="tabs-note", className="nuki-info mt-2"),
         # the spinner for building the tab content only: Dash's Loading also reacts to its
         # descendants' callbacks, which would blank the whole tab during a load, a pick or a
         # zoom (they have their own spinners: the tab status, the graphs)
-        dcc.Loading(html.Div(texts.TABS_EMPTY, id="tab-content", className="nuki-v3-tab-content mt-3"),
+        dcc.Loading(html.Div(empty, id="tab-content", className="nuki-v3-tab-content mt-3"),
                     type="circle", delay_show=300, target_components={"tab-content": "children"}),
     ]), className="nuki-card mb-3")
 
@@ -91,13 +98,14 @@ def card_row(cards: list):
     return dbc.Row([dbc.Col(c, **tabs.ROW_COL) for c in cards], className="gx-3 align-items-start nuki-v3-card-row")
 
 
-def tab_content(model, scope, logger_value, status=None):
+def tab_content(model, scope, logger_value, status=None, empty: str = texts.TABS_EMPTY):
     """The content of one tab: header, ``status`` (the tab's data request and status, see
-    v3/cards/data.py; left out when None or when the tab is disabled) and cards (none when the
-    tab is disabled), in the rows of ``tabs.card_rows``."""
+    cards/data.py; left out when None or when the tab is disabled) and cards (none when the
+    tab is disabled), in the rows of ``tabs.card_rows``; ``empty`` (PageConfig.tabs_empty)
+    without such a tab."""
     tab = tabs.tab_context(model, scope, logger_value)
     if tab.installation is None and scope != tabs.DEVICES:
-        return texts.TABS_EMPTY
+        return empty
     children = [tab_header(tab)]
     if not tab.disabled:
         if status is not None:
@@ -110,9 +118,9 @@ def tab_content(model, scope, logger_value, status=None):
 
 def tab_stores(model):
     """The empty stores of each tab of the station model: its data store (tabs.store_id), its
-    key store (tabs.key_id) and its load store (data.load_id), see v3/cards/data.py; then
+    key store (tabs.key_id) and its load store (data.load_id), see cards/data.py; then
     those of its cards that have stores of their own (``tab_stores(scope)`` of the card
-    module: the trumpet's, v3/cards/trumpet.py)."""
+    module: the trumpet's, cards/trumpet.py)."""
     out = []
     for it in tabs.tab_items(model, None):
         scope = it["scope"]
@@ -125,25 +133,32 @@ def tab_stores(model):
     return out
 
 
-def build(current_url: str):
-    """The page. ``current_url``: the current (v2) page, linked from the banner."""
+def header(config):
+    """The page header: PageConfig.title, then its badge (left out when None) and subtitle."""
+    badge = ([dbc.Badge(config.badge, color="warning", className="text-dark me-2")]
+             if config.badge is not None else [])
+    return html.Header(dbc.Container([
+        html.H1(config.title, className="nuki-title"),
+        html.Div(badge + [html.Span(config.subtitle, className="nuki-subtitle")]),
+    ], fluid="xl"), className="nuki-header")
+
+
+def build(config):
+    """The page, with the texts, banner and station label of ``config`` (a PageConfig)."""
+    top = banner(config)
     return html.Div([
         dcc.Location(id="url", refresh=False),
         dcc.Store(id="masts"),
         dcc.Store(id="model"),
         html.Div(id="tab-stores"),
         dcc.Store(id="tab-stores-rev"),
-        html.Header(dbc.Container([
-            html.H1(texts.TITLE, className="nuki-title"),
-            html.Div([dbc.Badge(texts.BADGE, color="warning", className="text-dark me-2"),
-                      html.Span(texts.SUBTITLE, className="nuki-subtitle")]),
-        ], fluid="xl"), className="nuki-header"),
+        header(config),
         dbc.Container([
-            banner(current_url),
+            *([top] if top is not None else []),
             html.Div(id="masts-message"),
-            v2_layout.controls(),
-            tab_section(),
+            mdb_layout.controls(config.station_label, config.station_placeholder),
+            tab_section(config.tabs_empty),
             station_cards(),
-            html.Footer(texts.FOOTER, className="nuki-footer"),
+            html.Footer(config.footer, className="nuki-footer"),
         ], fluid="xl", className="nuki-main"),
     ])

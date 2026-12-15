@@ -1,13 +1,29 @@
 """Texts of the shared monitoring_db modules (core/mdb/: api_client, download, figures,
-controls; one place for wording). Moved word for word from nuki's apps/nuki/v2/texts.py in
-PLAN_tsp-tabs T1; apps/nuki/v2/texts.py re-exports every name, so nuki's pages read them there
-too.
+controls, layout; one place for wording). Moved word for word from nuki's apps/nuki/v2/texts.py
+in PLAN_tsp-tabs T1, and in T2 those of the controls card, the banner, the profile and download
+forms that the tab page (core/tabpage/) shares; apps/nuki/v2/texts.py re-exports every name, so
+nuki's pages read them there too.
 
 Templates use str.format fields; the field names are part of the interface. Plotly hover
 templates double the braces of their own %{...} fields.
 """
 
+# ---- page ---------------------------------------------------------------------------------
+# the under-construction banner at the top of a page: BANNER, then a link to the other layout
+# (core/mdb/layout.py banner)
+BANNER = "This page is under construction. It is incomplete and may change or break at any time."
+
 # ---- controls -------------------------------------------------------------------------------
+MAST = "Mast"
+MAST_PLACEHOLDER = "Choose a mast"
+LOGGER = "Logger"
+LOGGER_PLACEHOLDER = "Choose a logger"
+PERIOD = "Period"
+RESOLUTION = "Values"
+RES_DAILY = "Daily"
+RES_FULL = "Full"
+RESOLUTION_HELP = ("Daily: the daily mean. Full: every measurement, at most one year; zoom "
+                   "in for full detail. A zoom is kept when you switch.")
 # the last option of the logger dropdown when the mast has 2 or more loggers (T11)
 LOGGER_ALL = "All loggers"
 
@@ -16,6 +32,9 @@ MASTS_UNAVAILABLE = "The list of masts could not be loaded. {reason}"
 LOGGERS_UNAVAILABLE = "The loggers of this mast could not be loaded. {reason}"
 NO_MASTS = "No mast with data was found in the database."
 CHOOSE_FIRST = "Choose a mast and a logger."
+CHOOSE_PERIOD = "Choose a start and an end date."
+PERIOD_REVERSED = "The start date is after the end date."
+UNEXPECTED = "Something went wrong while preparing the plots. Please try again."
 
 # ---- info line ------------------------------------------------------------------------------
 # what the figure shows
@@ -83,6 +102,17 @@ CHANGE_AFTER = "▸ {text}"
 HOVER_RAW = "%{{x|%Y-%m-%d %H:%M:%S}} UTC<br>%{{y:.3f}} {unit}<extra>{name}</extra>"
 
 # ---- ground temperature profile (T10) ------------------------------------------------------
+PROFILE_DAY = "Day"
+PROFILE_ENVELOPE = "Envelope"
+ENV_DAY = "Day min/max"
+ENV_ANNUAL = "Annual envelope"
+ENV_BOTH = "Both"
+ENVELOPE_HELP = ("Day min/max: the lowest and highest value of the chosen day at each depth. "
+                 "Annual envelope: the lowest and highest daily mean of the 365 days up to "
+                 "the chosen day.")
+PROFILE_EMPTY = "The profile appears here when a logger's data is loaded."
+PROFILE_ERROR = "The data for the profile could not be loaded. {reason}"
+
 PROFILE_NO_DAY = "No ground temperature data on {day}."
 # the line above the profile: {day}; the annual part only with an annual envelope
 PROFILE_LABEL = "Daily mean of {day}"
@@ -112,6 +142,15 @@ API_INVALID = "The data service sent an answer that cannot be read. Please try a
 DOWNLOAD_TOO_LARGE = "Download too large; choose fewer years or loggers"
 
 # ---- download (T12) -------------------------------------------------------------------------
+DOWNLOAD_INTRO = ("An Excel workbook with every measurement (one \"full\" sheet per logger) and "
+                  "the daily mean, minimum, maximum and count (one \"daily\" sheet per logger) "
+                  "of the chosen loggers and calendar years (UTC). Large downloads take a while.")
+DOWNLOAD_FROM = "From year"
+DOWNLOAD_TO = "To year"
+DOWNLOAD_LOGGERS = "Loggers"
+DOWNLOAD_ALL = "Toggle all recording devices at this station"
+DOWNLOAD_BUTTON = "Download Excel file"
+DOWNLOAD_RUNNING = "Preparing the file..."
 DOWNLOAD_CHOOSE_YEARS = "Choose the years to download."
 DOWNLOAD_YEARS_REVERSED = "The first year is after the last year."
 DOWNLOAD_CHOOSE_LOGGERS = "Choose at least one logger to download."

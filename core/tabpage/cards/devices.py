@@ -1,5 +1,5 @@
 """The Recording devices card (PLAN_v3-layout_COMPLETE.md T7), the card of the Recording devices tab
-(``tabs.DEVICES``): a device picker, then generic line panels (``v3.plots.lines``) of that
+(``tabs.DEVICES``): a device picker, then generic line panels (``core.tabpage.plots.lines``) of that
 device's device sensors (the sensors without an installation, whatever their role: its
 battery, ...; ``api_client.station_model``). Daily means or Full resolution, and in Full mode
 the refetch of the visible window on zoom or pan (``data.register_zoom``).
@@ -31,7 +31,7 @@ import dash_bootstrap_components as dbc
 from dash import MATCH, Input, Output, State, dcc, html, no_update
 
 from core.mdb import figures
-from v2 import layout as v2_layout
+from core.mdb import layout as mdb_layout
 
 from .. import texts
 from ..plots import lines
@@ -52,7 +52,7 @@ def layout(scope: str, tab: TabContext | None = None):
         dcc.Dropdown(id=card_id(NAME, scope, "device"), options=[], value=None, clearable=False,
                      searchable=False, className="nuki-v3-device-picker mb-2"),
         dcc.Store(id=card_id(NAME, scope, "view")),
-        dcc.Loading(dcc.Graph(id=card_id(NAME, scope, "graph"), config=v2_layout.CONFIG,
+        dcc.Loading(dcc.Graph(id=card_id(NAME, scope, "graph"), config=mdb_layout.CONFIG,
                               figure=empty, style=figures.graph_style(empty)),
                     type="circle", delay_show=300),
     ]), id=card_id(NAME, scope), className="nuki-card nuki-v3-card mb-3")

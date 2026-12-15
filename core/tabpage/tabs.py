@@ -1,6 +1,6 @@
 """The installation tabs of the v3 page (docs/archive/PLAN_v3-layout_COMPLETE.md, "Tabs"): which tabs a
 station has, which cards each tab gets, and the per-tab store. Plain functions (no Dash
-callbacks, no HTTP); ``v3.callbacks`` and ``v3.layout`` use them.
+callbacks, no HTTP); ``core.tabpage.callbacks`` and ``core.tabpage.layout`` use them.
 
 Tabs come from the station model (``api_client.station_model``, already ordered boreholes,
 masts, other kinds), one per installation, then ``DEVICES`` ("Recording devices"). A tab's
@@ -10,7 +10,7 @@ selected, the tabs of installations that logger never recorded (not in the insta
 
 Cards per tab: ``CARDS`` maps an installation kind to card names, ``OTHER_CARDS`` is for any
 other kind, ``DEVICE_CARDS`` for the Recording devices tab and ``STATION_CARDS`` for the cards
-below the tabs. ``MODULES`` maps a card name to its module (v3/cards/); a name without a module
+below the tabs. ``MODULES`` maps a card name to its module (core/tabpage/cards/); a name without a module
 is shown as the placeholder card. T5-T9 add their modules to ``MODULES``:
 
     gt_timeseries, gt_profile, trumpet   T5 (borehole)
@@ -21,13 +21,13 @@ is shown as the placeholder card. T5-T9 add their modules to ``MODULES``:
 Placement: the cards of a tab are full width, one below the other, in ``card_names`` order,
 except the groups of ``ROWS`` (by kind): consecutive cards placed side by side in one row on
 wide windows (``ROW_COL``: from xl, 1200 px), stacked below (PLAN_v3-trumpet.md T2: the
-profile and the trumpet). ``card_rows`` gives the rows; ``v3.layout.tab_content`` builds them.
+profile and the trumpet). ``card_rows`` gives the rows; ``core.tabpage.layout.tab_content`` builds them.
 The card modules know nothing of their place, so they can go in any tab.
 
 Tab data: ``FETCHERS`` maps an installation kind to the fetcher of its tab (a name of
-``v3.cards.data.FETCHERS``; ``DEVICES`` for the Recording devices tab); a tab without one gets
+``core.tabpage.cards.data.FETCHERS``; ``DEVICES`` for the Recording devices tab); a tab without one gets
 no data request (``fetcher_of``). The tab's stores and the request are described in
-v3/cards/data.py.
+core/tabpage/cards/data.py.
 """
 from __future__ import annotations
 
@@ -56,7 +56,7 @@ MODULES: dict = {          # card name -> card module; names missing here are pl
     download.NAME: download,
 }
 
-# installation kind (or DEVICES) -> the fetcher of its tab's data (v3.cards.data.FETCHERS);
+# installation kind (or DEVICES) -> the fetcher of its tab's data (core.tabpage.cards.data.FETCHERS);
 # any other installation kind (and none) gets OTHER_FETCHER, as it gets OTHER_CARDS (T6);
 # the Recording devices tab: the filtered fetch of the picked device (T7)
 FETCHERS = {"borehole": "installation", "mast": "installation", DEVICES: "devices"}
@@ -102,7 +102,7 @@ def all_card_modules() -> list:
     return out
 
 
-store_id = data.store_id      # a tab's data store (v3/cards/data.py)
+store_id = data.store_id      # a tab's data store (core/tabpage/cards/data.py)
 key_id = data.key_id          # a tab's key store
 cache_key = data.cache_key    # (scope, logger, start, end, mode)
 

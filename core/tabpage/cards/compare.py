@@ -2,7 +2,7 @@
 multi-select "Compare with…" in the card header (gt_timeseries, generic_lines), at most 2
 series of the station (``api_client.station_model``'s "series" items), drawn as one more row
 at the bottom of the card's figure (same figure: linked x), with a right-hand axis for a
-second unit (``v3.plots.timeseries``).
+second unit (``core.tabpage.plots.timeseries``).
 
 No toggle: without picks there is no comparison row and no request. The options are the
 station's series recorded by the selected logger (all with "All loggers"), without the card's
@@ -53,7 +53,7 @@ browser adds to the stored base figure:
   refetch then fetches the base window and the picks (``data.fetch_window``). Daily: the zoom
   is kept.
 
-Requests per action (on top of the tab's own, see v3/cards/data.py): pick/unpick with no
+Requests per action (on top of the tab's own, see core/tabpage/cards/data.py): pick/unpick with no
 picks left: none; a pick change with 1-2 picks: one filtered request per pick per chunk
 (Daily: the daily chunks of the period; Full: the raw window, one chunk); controls change:
 the tab's own requests plus the same per pick; Full zoom: one /raw for the tab plus one per

@@ -39,8 +39,8 @@ How to try other sizes and fonts
 - Fonts of both: ``SQUARE_BASE``'s ``tick_font``, ``title_font``, ...; of one plot type only:
   the ``replace(...)`` of ``PROFILE_STYLE`` or ``TRUMPET_STYLE`` (fonts only, else they no
   longer line up).
-- The builders take the style as an argument (``v3.plots.profile.spec(..., style=)``,
-  ``v3.plots.trumpet.trumpet_figure(..., style=)``), defaulting to these instances; roadmap
+- The builders take the style as an argument (``core.tabpage.plots.profile.spec(..., style=)``,
+  ``core.tabpage.plots.trumpet.trumpet_figure(..., style=)``), defaulting to these instances; roadmap
   R17 (a settings dialog per card, later) is meant to pass a card's own instance, e.g.
   ``replace(PROFILE_STYLE, tick_font=15)``, without changing these defaults.
 

@@ -22,8 +22,8 @@ import v3  # noqa: E402
 from core.mdb import api_client  # noqa: E402
 from core.mdb.api_client import Client  # noqa: E402
 from v2 import texts as v2_texts  # noqa: E402
-from v3 import tabs, texts  # noqa: E402
-from v3.cards import data, gt_profile, gt_timeseries, trumpet  # noqa: E402
+from core.tabpage import tabs, texts  # noqa: E402
+from core.tabpage.cards import data, gt_profile, gt_timeseries, trumpet  # noqa: E402
 
 from test_v3_page import ALL_M9, CAMPBELL_M9, M9, TEKBOX_M9, components, text_of  # noqa: E402
 
@@ -333,7 +333,7 @@ class LoadTest(BoreholeCase):
         model = self.model()
         bh = "SIS2024-03"
         req = self.request_of(self.show(model, bh), bh)
-        with mock.patch.object(data.controls, "info_parts", side_effect=RuntimeError("boom")),                 self.assertLogs("nuki.v3", "ERROR"):
+        with mock.patch.object(data.controls, "info_parts", side_effect=RuntimeError("boom")),                 self.assertLogs("core.tabpage", "ERROR"):
             r = self.load(req, bh)
         self.assertIn(v2_texts.UNEXPECTED, text_of(r[sid(data.status_id(bh, "message"))]["children"]))
         self.assertEqual(self.stores[bh]["parts"], {})
@@ -509,8 +509,8 @@ class CardsTest(BoreholeCase):
     def test_profile_card(self):
         """the profile card: the plot PROFILE_STYLE's size (T8: 450 px tall, v3 only: v2 keeps 460, and at most 562 px wide), the drawing template 450 px tall too; the "Show values" fold (closed) under it, filled by the drawing callback with the table of VALUES_FN after v2's drawing"""
         from core.mdb import figures as mdb_figures
-        from v3.plots import profile as v3_profile
-        from v3.plots.style import PROFILE_STYLE
+        from core.tabpage.plots import profile as v3_profile
+        from core.tabpage.plots.style import PROFILE_STYLE
         card = json.loads(json.dumps(gt_profile.layout("SIS2024-03").to_plotly_json(), default=lambda o: o.to_plotly_json()))
         graph = [c for c in components(card) if c["props"].get("id") == {"card": "gt_profile", "scope": "SIS2024-03",
                                                                           "part": "graph"}][0]
@@ -607,9 +607,9 @@ class CardsTest(BoreholeCase):
     def test_profile_aligned(self):
         """T6: the profile's figure has the trumpet's height and margins (T8: PROFILE_STYLE's, = TRUMPET_STYLE's; v2 keeps PROFILE_MARGIN) and its depth axis reaches DEPTH_PAD times the deeper of its data's depth and the request's depth_max (data.installation_depth: the installation's deepest ground temperature sensor with data in the station model), reversed (T7: positive depths, down), as the trumpet's; v2's profile keeps -1.08 times its own depth"""
         from core.mdb import figures as mdb_figures
-        from v3.plots import DEPTH_PAD
-        from v3.plots import profile as v3_profile
-        from v3.plots.style import PROFILE_STYLE, TRUMPET_STYLE
+        from core.tabpage.plots import DEPTH_PAD
+        from core.tabpage.plots import profile as v3_profile
+        from core.tabpage.plots.style import PROFILE_STYLE, TRUMPET_STYLE
         model = self.model()
         self.assertEqual(data.installation_depth(model, "SIS2024-03"), 0.5)
         self.assertIsNone(data.installation_depth(model, "NUKI-SIS-M9-MAST"))
@@ -643,7 +643,7 @@ class CardsTest(BoreholeCase):
         """T7: the v3 profile shows depths positive, as the trumpet: axis titles "Temperature [°C]" and "Depth [m]", a reversed depth axis (0 on top), positive y values from profile.js (T8: the template's depth_sign +1; no flip in DRAW_JS), the hover text from the positive depth labels ("0.10 m"), "Show values" with positive depths; v2's profile unchanged (round brackets, negative-down axis, labels "-0.10 m")"""
         from core.mdb import figures as mdb_figures
         from v2 import texts as v2_texts_
-        from v3.plots import profile as v3_profile
+        from core.tabpage.plots import profile as v3_profile
         model = self.model()
         self.open(model, "SIS2024-03", period=TEKBOX_DAYS)
         store = self.part("SIS2024-03", gt_profile.NAME)["store"]
@@ -674,7 +674,7 @@ class CardsTest(BoreholeCase):
         # profile.js draws y = -depth, its default)
         import pathlib
         import v2
-        js_v2 = (pathlib.Path(v2.__file__).parent / "assets" / "profile.js").read_text(encoding="utf-8")
+        js_v2 = (pathlib.Path(v2.ASSETS) / "profile.js").read_text(encoding="utf-8")     # core/assets/
         self.assertIn("var sign = (draw.depth_sign === undefined || draw.depth_sign === null) ? -1 : draw.depth_sign;",
                       js_v2)
         self.assertIn("return sign * store.depths[r];", js_v2)
@@ -724,7 +724,7 @@ class CardsTest(BoreholeCase):
         self.assertEqual(len(marks), 1)
         self.assertTrue(marks[0].startswith('{"card":"gt_timeseries","part":"graph","scope":["MATCH"]}.figure@'))
         body = self.http.get(v3.URL_PREFIX).get_data(as_text=True)
-        self.assertRegex(body, r'src="/app/nuki/assets/profile\.js\?m=\d+"')
+        self.assertRegex(body, r'src="/app/nuki/v3/base/profile\.js\?m=\d+"')     # core/assets/profile.js
         self.assertIn("nuki.profile", gt_profile.DRAW_JS)
 
 

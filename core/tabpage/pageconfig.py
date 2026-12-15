@@ -1,0 +1,79 @@
+"""The configuration of a tab page (``core.tabpage.PageConfig``, PLAN_tsp-tabs T2): everything
+an app's tab page has of its own. ``core.tabpage.create_app(server, client, config)`` builds
+the page from it; the cards, tabs, loading, download and comparison are the same code for
+every app.
+
+A plain frozen dataclass, no Dash and no HTTP: the app makes one at import time (nuki:
+apps/nuki/v3/__init__.py ``CONFIG``).
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Callable
+
+from core.mdb import texts as mdb_texts
+
+from . import texts
+
+
+def client_masts(client) -> list:
+    """The default ``PageConfig.catalogue``: the client's station list (``Client.masts``)."""
+    return client.masts()
+
+
+def client_mast(client, name):
+    """The default ``PageConfig.entry``: one entry with its loggers (``Client.mast``)."""
+    return client.mast(name)
+
+
+@dataclass(frozen=True)
+class PageConfig:
+    """What differs between the apps' tab pages.
+
+    url_prefix          the page's URL prefix, with both slashes ("/app/nuki/v3/"); the
+                        prefix without its trailing slash redirects to it (301)
+    page_title          the browser tab's title (<title>)
+    title               the page heading (H1)
+    subtitle            the line under the heading
+    badge               the badge before the subtitle (None: no badge)
+    footer              the footer's text
+    noindex             ask search engines not to index the page (robots meta tag)
+    banner              (link text, url): the under-construction banner above the controls
+                        (texts.BANNER, then a link to the other layout); None: no banner
+    catalogue           (client) -> list: the station dropdown's entries, in the shape of
+                        ``Client.masts`` ({"name", "station_identifiers", ...}; stored in the
+                        ``masts`` store)
+    entry               (client, name) -> the entry of that name with its "loggers" (the shape
+                        of ``Client.mast``), None when it is no longer there
+    preselect_station   the first entry is selected when the page loads (else nothing is
+                        selected until the user picks one)
+    station_label, station_placeholder   the station dropdown's label and placeholder
+    tabs_empty          the tab area's text while no station is chosen
+    load_button         a Load button (PLAN_tsp-tabs T3; not implemented yet: False changes
+                        nothing)
+    download_budget_s   the download's time budget in seconds, or a function giving it (read
+                        at each download); None: DEFAULT_DOWNLOAD_BUDGET_S
+    extra_stylesheets, extra_scripts   URLs linked after the page's own (same origin)
+    """
+    url_prefix: str
+    page_title: str
+    title: str
+    subtitle: str = ""
+    badge: str | None = None
+    footer: str = ""
+    noindex: bool = False
+    banner: tuple | None = None
+    catalogue: Callable = client_masts
+    entry: Callable = client_mast
+    preselect_station: bool = True
+    station_label: str = mdb_texts.MAST
+    station_placeholder: str = mdb_texts.MAST_PLACEHOLDER
+    tabs_empty: str = texts.TABS_EMPTY
+    load_button: bool = False
+    download_budget_s: float | Callable | None = None
+    extra_stylesheets: tuple = ()
+    extra_scripts: tuple = ()
+
+    def __post_init__(self):
+        if not (self.url_prefix.startswith("/") and self.url_prefix.endswith("/")):
+            raise ValueError(f"url_prefix must start and end with '/': {self.url_prefix!r}")

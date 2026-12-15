@@ -24,9 +24,9 @@ from support import config  # noqa: F401  (sets up sys.path and the settings)
 from core.mdb import api_client, figures, join  # noqa: E402
 from v2 import texts as v2_texts  # noqa: E402
 from core.mdb import profile as mdb_profile  # noqa: E402
-from v3 import texts  # noqa: E402
-from v3.cards import data, gt_profile, gt_timeseries, trumpet  # noqa: E402
-from v3.plots import trumpet as tr  # noqa: E402
+from core.tabpage import texts  # noqa: E402
+from core.tabpage.cards import data, gt_profile, gt_timeseries, trumpet  # noqa: E402
+from core.tabpage.plots import trumpet as tr  # noqa: E402
 
 from test_v3_borehole import TEKBOX_DAYS, sid  # noqa: E402
 from test_v3_compare import AIR, CompareCase, apply_patch  # noqa: E402
@@ -370,7 +370,7 @@ class ErrorTest(TrumpetCase):
         self.open(model, BH)
         _, go = self.trumpet_gate(BH)
         with mock.patch.object(trumpet.tr, "daily_data", side_effect=RuntimeError("boom")), \
-                self.assertLogs("nuki.v3", "ERROR") as logs:
+                self.assertLogs("core.tabpage", "ERROR") as logs:
             self.run_trumpet(go, BH)
         self.assertEqual(len([r for r in logs.records if r.levelname == "ERROR"]), 1)
         note = self.trumpet_part(BH)["note"]
@@ -500,7 +500,7 @@ class ControlsTest(TrumpetCase):
 
     def test_layout(self):
         """the card: TSP's slider (step None: only the years; no track; mouseup), the label under it, the Means / Daily extremes switch (means), the plot TRUMPET_STYLE's size (T8: 450 px tall and at most 562 px wide, height/width 0.8), the "Show values" fold (closed) under it"""
-        from v3.plots.style import TRUMPET_STYLE
+        from core.tabpage.plots.style import TRUMPET_STYLE
         card = trumpet.layout(BH).to_plotly_json()
         by_id = {json.dumps(c["props"]["id"], sort_keys=True): c for c in components(json.loads(
             json.dumps(card, default=lambda o: o.to_plotly_json()))) if c["props"].get("id") is not None}
@@ -541,8 +541,8 @@ class ControlsTest(TrumpetCase):
 
     def test_aligned_with_profile(self):
         """T6: the trumpet figure has the profile's height and margins (T8: TRUMPET_STYLE's, = PROFILE_STYLE's) and its depth axis reaches the deeper of the record's depths and the load request's depth_max (the installation's, from the station model), padded by DEPTH_PAD; the gate puts the installation's label and depth into the load request"""
-        from v3.plots import DEPTH_PAD
-        from v3.plots.style import PROFILE_STYLE, TRUMPET_STYLE
+        from core.tabpage.plots import DEPTH_PAD
+        from core.tabpage.plots.style import PROFILE_STYLE, TRUMPET_STYLE
         days = np.arange(np.datetime64("2023-08-01"), np.datetime64("2024-10-01"))
         sel = synthetic(days)
         own = trumpet.trumpet_part(sel, "B1")["figures"]["means"]["2023"]["layout"]

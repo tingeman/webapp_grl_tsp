@@ -20,9 +20,9 @@ from test_v3_page import TEKBOX_M9, CAMPBELL_M9, V3PageCase, components, ids_of,
 import v3  # noqa: E402
 from core.mdb import controls  # noqa: E402
 from v2 import texts as v2_texts  # noqa: E402
-from v3 import layout, tabs, texts  # noqa: E402
-from v3.cards import PageContext, card_id  # noqa: E402
-from v3.cards import download  # noqa: E402
+from core.tabpage import layout, tabs, texts  # noqa: E402
+from core.tabpage.cards import PageContext, card_id  # noqa: E402
+from core.tabpage.cards import download  # noqa: E402
 
 M6 = "NUKI-SIS-M6"
 SCOPE = tabs.STATION
@@ -143,10 +143,14 @@ class LayoutTest(DownloadCardCase):
         self.assertIn(part_id("button"), ids)
 
     def test_budget(self):
-        """the budget: PageContext.download_budget_s when given, else DOWNLOAD_TIME_BUDGET_S of the settings (read at each download)"""
+        """the budget: PageContext.download_budget_s when a number; nuki's (a function) is DOWNLOAD_TIME_BUDGET_S of the settings, read at each download; none: the default"""
         self.assertEqual(download.budget(PageContext(client=None, url_prefix="", download_budget_s=3.0)), 3.0)
+        page = PageContext(client=None, url_prefix="", download_budget_s=v3.CONFIG.download_budget_s)
         self.set_settings(download_time_budget_s=12.5)
-        self.assertEqual(download.budget(PageContext(client=None, url_prefix="")), 12.5)
+        self.assertEqual(download.budget(page), 12.5)
+        self.set_settings(download_time_budget_s=7.0)
+        self.assertEqual(download.budget(page), 7.0)
+        self.assertEqual(download.budget(PageContext(client=None, url_prefix="")), download.DEFAULT_BUDGET_S)
 
 
 class TicksTest(DownloadCardCase):

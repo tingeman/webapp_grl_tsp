@@ -49,33 +49,15 @@ import dash_bootstrap_components as dbc
 from dash import dcc, html
 
 from core.mdb import figures
+from core.mdb import layout as mdb_layout
 
 from . import texts
 
-CONFIG = {"displaylogo": False, "responsive": True}
-
-
-def _field(label: str, control, **col):
-    return dbc.Col([dbc.Label(label, className="nuki-label"), control], **col)
-
-
-def controls():
-    resolution = dbc.RadioItems(
-        id="resolution", value="daily", persistence=True, persistence_type="session",
-        options=[{"label": texts.RES_DAILY, "value": "daily"},
-                 {"label": texts.RES_FULL, "value": "full"}],
-        className="btn-group", inputClassName="btn-check",
-        labelClassName="btn btn-outline-primary", labelCheckedClassName="active")
-    return dbc.Card(dbc.CardBody(dbc.Row([
-        _field(texts.MAST, dcc.Dropdown(id="mast", options=[], placeholder=texts.MAST_PLACEHOLDER,
-                                        clearable=False), xs=12, md=6, xl=3),
-        _field(texts.LOGGER, dcc.Dropdown(id="logger", options=[], placeholder=texts.LOGGER_PLACEHOLDER,
-                                          clearable=False), xs=12, md=6, xl=4),
-        _field(texts.PERIOD, dcc.DatePickerRange(
-            id="period", display_format="YYYY-MM-DD", first_day_of_week=1, clearable=False,
-            updatemode="bothdates", className="nuki-period"), xs=12, md=6, xl=3),
-        _field(texts.RESOLUTION, html.Div(resolution, title=texts.RESOLUTION_HELP), xs=12, md=6, xl=2),
-    ], className="g-3 align-items-start")), className="nuki-card mb-3")
+# shared with the tab page (PLAN_tsp-tabs T2): the graphs' config, the labelled field, the
+# controls card and the banner
+CONFIG = mdb_layout.CONFIG
+_field = mdb_layout._field
+controls = mdb_layout.controls
 
 
 def figure_section():
@@ -161,11 +143,7 @@ def cards():
     ], className="g-3 mb-3 align-items-start")
 
 
-def banner(link_text: str, url: str):
-    """The under-construction banner at the top of the page, with a link to the other layout
-    (shared with the v3 page)."""
-    return dbc.Alert([texts.BANNER, " ", html.A(link_text, id="banner-link", href=url)],
-                     id="banner", color="warning", className="nuki-alert mb-3")
+banner = mdb_layout.banner
 
 
 def build(review_url=None, v3_url=None):

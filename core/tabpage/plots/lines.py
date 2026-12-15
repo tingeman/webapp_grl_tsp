@@ -20,11 +20,11 @@ as on v2. Full mode (``mode="raw"``): one thinned line per series, as on v2.
 from __future__ import annotations
 
 from core.mdb import api_client, figures
-from v2 import texts as v2_texts
+from core.mdb import texts as mdb_texts
 
 from . import timeseries
 
-# ---- user-visible texts (move to v3.texts when it exists) -------------------------------------
+# ---- user-visible texts (move to core.tabpage.texts when it exists) -------------------------------------
 PANEL_INCLINATION = "Inclination"
 PANEL_OTHER = "{name} ({unit})"         # a series outside the known quantities
 PANEL_OTHER_NO_UNIT = "{name}"
@@ -33,14 +33,14 @@ PANEL_OTHER_NO_UNIT = "{name}"
 def _known(series: dict) -> list:
     """[(key, title, items)] of the known quantities, in page order."""
     return [
-        ("ground", v2_texts.ROW_GROUND, api_client.ground_temperature(series)),
-        ("air", v2_texts.ROW_AIR, api_client.weather(series, "AirTemp")),
-        ("humidity", v2_texts.ROW_HUMIDITY, api_client.weather(series, "RelHum")),
-        ("pressure", v2_texts.ROW_PRESSURE, api_client.weather(series, "BarometricPressure")),
+        ("ground", mdb_texts.ROW_GROUND, api_client.ground_temperature(series)),
+        ("air", mdb_texts.ROW_AIR, api_client.weather(series, "AirTemp")),
+        ("humidity", mdb_texts.ROW_HUMIDITY, api_client.weather(series, "RelHum")),
+        ("pressure", mdb_texts.ROW_PRESSURE, api_client.weather(series, "BarometricPressure")),
         ("inclination", PANEL_INCLINATION, api_client.inclination(series)),
-        ("heading", v2_texts.ROW_HEADING, api_client.heading(series)),
-        ("sensor_temperature", v2_texts.ROW_SENSOR_TEMPERATURE, api_client.sensor_temperature(series)),
-        ("battery", v2_texts.ROW_BATTERY, api_client.battery(series)),
+        ("heading", mdb_texts.ROW_HEADING, api_client.heading(series)),
+        ("sensor_temperature", mdb_texts.ROW_SENSOR_TEMPERATURE, api_client.sensor_temperature(series)),
+        ("battery", mdb_texts.ROW_BATTERY, api_client.battery(series)),
     ]
 
 

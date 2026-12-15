@@ -1,7 +1,7 @@
 """The placeholder card: a titled, empty card standing in for a card type that has no module
-yet (``v3.tabs`` uses it for every card name not in ``tabs.MODULES``). No callbacks, no data.
+yet (``core.tabpage.tabs`` uses it for every card name not in ``tabs.MODULES``). No callbacks, no data.
 
-``for_card(name)`` gives an object with the card interface (v3/cards/__init__.py) for that
+``for_card(name)`` gives an object with the card interface (core/tabpage/cards/__init__.py) for that
 name: its ``layout(scope, tab)`` is the card's title (``texts.CARD_TITLES``) and a note, with
 the id ``{"card": name, "scope": scope}``, so a test (or the real card later) finds it where
 the real card will be.

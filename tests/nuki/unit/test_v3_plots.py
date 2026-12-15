@@ -13,8 +13,8 @@ import support  # noqa: F401  (sets up sys.path)
 from core import trumpet as core_trumpet  # noqa: E402
 from core.mdb import api_client, figures  # noqa: E402
 from v2 import texts  # noqa: E402
-from v3.plots import lines, profile, timeseries, trumpet  # noqa: E402
-from v3.plots import DEPTH_PAD  # noqa: E402
+from core.tabpage.plots import lines, profile, timeseries, trumpet  # noqa: E402
+from core.tabpage.plots import DEPTH_PAD  # noqa: E402
 
 UTC = dt.timezone.utc
 START = dt.date(2021, 8, 1)

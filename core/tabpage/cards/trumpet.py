@@ -1,6 +1,6 @@
 """The annual trumpet plot card of a borehole tab (PLAN_v3-layout_COMPLETE.md T5; its own data:
 PLAN_v3-trumpet.md T1; its controls: T2): a year slider, a Means / Daily extremes switch, the
-trumpet curve of that hydrological year (``v3.plots.trumpet``) and its values folded under it,
+trumpet curve of that hydrological year (``core.tabpage.plots.trumpet``) and its values folded under it,
 as the webapp_grl_tsp app's trumpet section (``callbacks.year_marks``, ``year_label``,
 ``trumpet_table``, ``draw_year``; ``layout.trumpet_section``), drawn in the browser.
 
@@ -24,9 +24,9 @@ another logger choice makes one, and a mast change makes new (empty) stores, so 
 
 The components (dict ids, "scope" the tab's, so ``MATCH`` serves every borehole tab)
 ------------------------------------------------------------------------------------
-Outside the tab content (``tab_stores(scope)``, put by ``v3.layout.tab_stores`` next to the
+Outside the tab content (``tab_stores(scope)``, put by ``core.tabpage.layout.tab_stores`` next to the
 tab's own stores, for the tabs that have this card; they outlive a switch of tabs), as the
-tab's stores of v3/cards/data.py:
+tab's stores of core/tabpage/cards/data.py:
 
     store_id(scope)  {"card": "trumpet-store", ...}  None, or {"key" (trumpet_key), "rev" (a
                      new id per load: the copy draws each load once, so a year picked
@@ -43,9 +43,9 @@ tab's stores of v3/cards/data.py:
 
 Inside the card (``card_id(NAME, scope, part)``): "note", "body", "year" (dcc.Slider), "label"
 (the info line under the plot), "mode" (RadioItems), "graph", "table" (the "Show values"
-fold's content, v3/cards/values.py), "drawn" (dcc.Store: the trumpet store "rev" drawn).
+fold's content, core/tabpage/cards/values.py), "drawn" (dcc.Store: the trumpet store "rev" drawn).
 
-How the callbacks resolve (the renderer's rules: v3/cards/data.py, tests/unit/test_v3_wiring.py)
+How the callbacks resolve (the renderer's rules: core/tabpage/cards/data.py, tests/unit/test_v3_wiring.py)
 -------------------------------------------------------------------------------------------------
 The stores are made in one chunk with the tab stores, for every borehole tab, while no tab
 content (request store, cards) may exist for them. A callback with one of these stores as an
@@ -133,14 +133,14 @@ one; then ``record_text``: "daily data <first> to <last>", the record's days wit
 The table (``year_table``): depth, max, min, mean, valid days of the year and mode, titled
 with the period and the mode, in the "Show values" fold (closed).
 
-Size (PLAN_v3-trumpet.md T8): ``v3.plots.style.TRUMPET_STYLE``: the plot 450 px tall and at
+Size (PLAN_v3-trumpet.md T8): ``core.tabpage.plots.style.TRUMPET_STYLE``: the plot 450 px tall and at
 most 562 px wide (``PlotStyle.graph_style``), left-aligned; the tab places this card next to
-the profile on wide windows (``v3.tabs.ROWS``).
+the profile on wide windows (``core.tabpage.tabs.ROWS``).
 
 Order and alignment (T6): title, the slider row, the plot, the info line, the button row (the
 Means / Daily extremes switch), "Show values", as the profile card. The slider row has the
 profile's slider row's height (``.nuki-v3-slider-row``, v3.css) and the figure the profile's
-height and margins (both styles derive from ``v3.plots.style.SQUARE_BASE``); its depth axis
+height and margins (both styles derive from ``core.tabpage.plots.style.SQUARE_BASE``); its depth axis
 reaches the deeper of the record's depths and the load request's ``depth_max`` (the
 installation's depth from the station model, ``data.installation_depth``, which the gates put
 in with ``DEPTH_FN``, its browser twin), as the profile's, so a depth sits at the same height
@@ -158,7 +158,7 @@ The year band in the time series (PLAN_v3-trumpet.md T3): the slider's value
 year shown, and it is None whenever the card shows no trumpet (loading, an error, no data:
 ``COPY_JS``), so the band follows it alone. The time series card draws the band
 (``gt_timeseries.MARKS_JS``, an Input on this slider) with ``BAND_FN``, the browser twin of
-``v3.plots.trumpet.time_band`` (``year_band``'s style, named, clipped to the data).
+``core.tabpage.plots.trumpet.time_band`` (``year_band``'s style, named, clipped to the data).
 
 Requests per action: opening a borehole tab: one /daily request set over the record, after
 the tab's own (none while the tab's load fails); another logger choice or mast: one (also
@@ -179,8 +179,8 @@ from dash import MATCH, Input, Output, State, dcc, html, no_update
 from core import trumpet as core_trumpet
 from core.mdb import api_client, join
 from core.mdb import controls
-from v2 import layout as v2_layout
-from v2 import texts as v2_texts
+from core.mdb import layout as mdb_layout
+from core.mdb import texts as mdb_texts
 
 from .. import texts
 from ..plots import common_depth
@@ -188,7 +188,7 @@ from ..plots import trumpet as tr
 from ..plots.style import TRUMPET_STYLE
 from . import TabContext, card_id, data, values
 
-logger = logging.getLogger("nuki.v3")
+logger = logging.getLogger("core.tabpage")
 
 NAME = "trumpet"
 STORE = "trumpet-store"
@@ -222,7 +222,7 @@ def view_id(scope) -> dict:
 
 
 def tab_stores(scope: str) -> list:
-    """The card's stores outside the tab content (``v3.layout.tab_stores``)."""
+    """The card's stores outside the tab content (``core.tabpage.layout.tab_stores``)."""
     return [dcc.Store(id=store_id(scope), data=None), dcc.Store(id=key_id(scope), data=None),
             dcc.Store(id=load_id(scope), data=None), dcc.Store(id=view_id(scope), data=None)]
 
@@ -246,7 +246,7 @@ def layout(scope: str, tab: TabContext | None = None):
                 html.Div(slider, className="nuki-v3-year-slider"),
             ], className="nuki-v3-slider-row"),
             # explicit height: created inside the hidden body
-            dcc.Graph(id=card_id(NAME, scope, "graph"), config=v2_layout.CONFIG,
+            dcc.Graph(id=card_id(NAME, scope, "graph"), config=mdb_layout.CONFIG,
                       style=TRUMPET_STYLE.graph_style(), figure=tr.empty_figure("", TRUMPET_STYLE.height)),
             html.Div(id=card_id(NAME, scope, "label"), className="nuki-info nuki-v3-plot-info"),
             html.Div([dbc.Label(texts.TRUMPET_MODE, className="nuki-label"),
@@ -285,11 +285,11 @@ def year_label(t: dict, mode: str, prefix: str | None = None) -> str:
     parts = [prefix, year] if prefix else [year[:1].upper() + year[1:]]
     if not t["complete"]:
         parts.append(texts.TRUMPET_INCOMPLETE.format(coverage=tr.coverage_text(t)))
-    return v2_texts.HEADING_SEP.join(parts)
+    return mdb_texts.HEADING_SEP.join(parts)
 
 
 def source_text(req: dict, loggers: list) -> str:
-    """The data the trumpet uses, as the profile's source (``v3.cards.gt_profile.store_part``:
+    """The data the trumpet uses, as the profile's source (``core.tabpage.cards.gt_profile.store_part``:
     the installation's label, then ``data.who``'s logger part): "Borehole SIS2024-03 · CR300_M6
     (12096)" for a single logger (its short label), "Borehole SIS2024-03 · All loggers: Tekbox
     (…); CR300_M6 (12096) (joined by depth)" for All loggers, ``loggers`` the loggers whose
@@ -301,17 +301,17 @@ def source_text(req: dict, loggers: list) -> str:
         who = join.short_label(device) if device else str(value)
     else:
         names = [join.short_label(d) for d in loggers or []]
-        who = v2_texts.HEADING_ALL.format(loggers="; ".join(names) or v2_texts.INFO_NO_LOGGER)
+        who = mdb_texts.HEADING_ALL.format(loggers="; ".join(names) or mdb_texts.INFO_NO_LOGGER)
         if len(names) > 1:
             who = texts.TRUMPET_JOINED.format(who=who)
-    return v2_texts.HEADING_SEP.join([req.get("label") or req.get("scope") or "", who])
+    return mdb_texts.HEADING_SEP.join([req.get("label") or req.get("scope") or "", who])
 
 
 def record_text(source: str | None, first: str, last: str) -> str:
     """The info line's prefix: ``source`` (``source_text``), then "daily data 2024-10-14 to
     2026-12-05" (the record's first and last day with data)."""
     record = texts.TRUMPET_RECORD.format(start=first, end=last)
-    return v2_texts.HEADING_SEP.join([source, record]) if source else record
+    return mdb_texts.HEADING_SEP.join([source, record]) if source else record
 
 
 def _value(v) -> str:
@@ -459,7 +459,7 @@ def first_day(source: dict, single: str | None) -> dt.date | None:
 def trumpet_part(selected: list, hole: str, depth_max: float | None = None, source: str | None = None) -> dict:
     """The part (see the module docstring) of ground temperature ``api_client.Selected`` with
     a DailySeries each; ``hole`` names the borehole in the legend; the depth axis reaches the
-    deeper of the data's depths and ``depth_max`` (the installation's, ``v3.plots``); the info
+    deeper of the data's depths and ``depth_max`` (the installation's, ``core.tabpage.plots``); the info
     lines start with ``source`` (``source_text``) and the record's days with data."""
     if not any(len(s.series.time) for s in selected):
         return {"note": texts.TRUMPET_NO_DATA}
@@ -517,7 +517,7 @@ def load_outputs(client, req: dict | None):
                 {"key": None, "pending": None})
     except Exception:       # a bug or an unexpected payload: logged once, the card says so
         logger.exception("v3 trumpet %s %s failed", req.get("scope"), req.get("logger"))
-        return (_store(key, {"note": texts.TRUMPET_ERROR.format(reason=v2_texts.UNEXPECTED)}),
+        return (_store(key, {"note": texts.TRUMPET_ERROR.format(reason=mdb_texts.UNEXPECTED)}),
                 {"key": None, "pending": None})
     if result is not None:
         logger.info("v3 trumpet %s %s: %d request(s), API %.2f s, %d bytes, %.2f s", req.get("scope"),

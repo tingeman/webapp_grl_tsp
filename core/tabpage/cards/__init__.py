@@ -2,7 +2,7 @@
 
 A card is one titled box of the page (a time series, a profile, a download form, ...) that can
 be placed in any tab, or later on another page. Each card type is one module here; the figures
-it draws come from the pure builders in ``v3.plots``, its data from ``core.mdb.api_client`` (never
+it draws come from the pure builders in ``core.tabpage.plots``, its data from ``core.mdb.api_client`` (never
 HTTP in the card itself).
 
 The interface of a card module
@@ -10,10 +10,10 @@ The interface of a card module
 
     NAME: str
         The card's name: the module name (``"gt_timeseries"``), also its title key in
-        ``v3.texts.CARD_TITLES`` and the ``"card"`` value of its component ids.
+        ``core.tabpage.texts.CARD_TITLES`` and the ``"card"`` value of its component ids.
 
     layout(scope: str, tab: TabContext) -> Dash component
-        The card for one scope, built when its tab is opened (``v3.callbacks``, tab content).
+        The card for one scope, built when its tab is opened (``core.tabpage.callbacks``, tab content).
         Plain components only, no API request: the card fetches its data from its own
         callbacks. ``scope`` is the tab's (``TabContext.scope``): an installation identifier,
         ``tabs.DEVICES`` for the Recording devices tab or ``tabs.STATION`` for a station-level
@@ -21,7 +21,7 @@ The interface of a card module
 
     register(app, page: PageContext) -> None
         Registers the card's callbacks on the v3 Dash instance, once per app (not per scope),
-        with ``app.callback`` (never the global ``dash.callback``, see v2/__init__.py).
+        with ``app.callback`` (never the global ``dash.callback``, see core/tabpage/__init__.py).
 
 Component ids
 -------------
@@ -31,7 +31,7 @@ to tell the card's components apart, e.g. ``{"card": "gt_profile", "scope": scop
 every instance (both boreholes of a station, say), and the ids never clash between tabs or
 with the page's own (string) ids.
 
-The page's components a card may use (``v3.layout``): ``mast``, ``logger``, ``period``
+The page's components a card may use (``core.tabpage.layout``): ``mast``, ``logger``, ``period``
 (start_date, end_date), ``resolution`` ("daily" / "full"), ``model`` (the station model, see
 ``api_client.station_model``) and ``masts``.
 
@@ -43,7 +43,7 @@ outlive a switch of tabs (made anew when the mast changes, which also clears a t
 comparison picks). The data is ``None`` (nothing loaded) or ``{"key": tabs.cache_key(...),
 "parts": {card name: part}, ...}``: the key is (scope, logger, start, end, mode).
 
-The loading is shared, in ``v3.cards.data`` (read its docstring): one loader callback per page
+The loading is shared, in ``core.tabpage.cards.data`` (read its docstring): one loader callback per page
 fetches the active tab's data when its key store holds another key than the tab's request
 (``tabs.FETCHERS`` picks the fetch function by kind; a clientside gate keeps a request that
 is being loaded already from reaching it), and asks every card module of the tab for its
@@ -55,7 +55,7 @@ part. A card that draws from the tab's data adds to the interface above:
         callback (``data.copy_js``: Input the tab store, State the tab's request), so
         switching back to a tab draws it again without any request.
     own_series(item, scope) -> bool               (optional)
-        The card has a "Compare with…" picker (``v3.cards.compare``): whether a station
+        The card has a "Compare with…" picker (``core.tabpage.cards.compare``): whether a station
         model series item is one of the card's own series (left out of the options). The
         tab's request then carries the comparison items (``data.request(compare=...)``).
     NEEDS_DAILY: bool                            (optional, default False)
@@ -63,12 +63,12 @@ part. A card that draws from the tab's data adds to the interface above:
         one /daily request set for the loaded range.
     tab_stores(scope) -> list of dcc.Store        (optional)
         A card with data of its own (the trumpet: the installation's whole record, fetched
-        after the tab's load, ``v3.cards.trumpet``): its stores outside the tab content, made
-        with the tab's stores (``v3.layout.tab_stores``), so they outlive a switch of tabs.
+        after the tab's load, ``core.tabpage.cards.trumpet``): its stores outside the tab content, made
+        with the tab's stores (``core.tabpage.layout.tab_stores``), so they outlive a switch of tabs.
 
 Only the active tab's content exists (lazy loading), so only the active tab fetches.
 
-Which cards a tab gets is decided in ``v3.tabs`` (by installation kind); a card name without
+Which cards a tab gets is decided in ``core.tabpage.tabs`` (by installation kind); a card name without
 a module yet is shown as the ``placeholder`` card.
 """
 from __future__ import annotations
@@ -80,11 +80,14 @@ from dataclasses import dataclass, field
 class PageContext:
     """What a card's callbacks need from the page, given to ``register`` once:
     ``client`` the process's api_client.Client, ``url_prefix`` the page's prefix,
-    ``download_budget_s`` the download's time budget (None: DOWNLOAD_TIME_BUDGET_S of
-    config.settings, read at each download, as on the v2 page)."""
+    ``download_budget_s`` the download's time budget in seconds, or a function giving it
+    (read at each download; nuki: DOWNLOAD_TIME_BUDGET_S of its settings, as on the v2 page);
+    None: ``download.DEFAULT_BUDGET_S``; ``config`` the page's PageConfig (None in tests that
+    make a context by hand)."""
     client: object
     url_prefix: str
-    download_budget_s: float | None = None
+    download_budget_s: object = None
+    config: object = field(default=None, hash=False, compare=False)
 
 
 @dataclass(frozen=True)
@@ -98,7 +101,7 @@ class TabContext:
     disabled      the selected logger recorded nothing in this scope
     series        the station model's series items recorded by the selected logger (all of
                   them with All loggers): what a comparison picker may offer (T8,
-                  v3.cards.compare)
+                  core.tabpage.cards.compare)
     """
     scope: str
     station: str | None = None

@@ -314,13 +314,13 @@ class AssetsTest(unittest.TestCase):
         return r.status_code, r.get_data()
 
     def test_bootstrap_file(self):
-        """apps/nuki/v2/assets/bootstrap.min.css is byte-identical to apps/tsp/assets/bootstrap.min.css (sha256) and Bootstrap 5.3.8"""
-        data = (APP_DIR / "v2" / "assets" / "bootstrap.min.css").read_bytes()
+        """core/assets/bootstrap.min.css (the v2 page's assets folder) is byte-identical to apps/tsp/assets/bootstrap.min.css (sha256) and Bootstrap 5.3.8"""
+        data = (v2.ASSETS / "bootstrap.min.css").read_bytes()
         self.assertEqual(hashlib.sha256(data).hexdigest(), BOOTSTRAP_SHA256)
         self.assertIn(b"Bootstrap  v5.3.8", data[:200])
 
     def test_v2_serves_its_assets(self):
-        """GET /app/nuki/ links its bootstrap.min.css and style.css, served from apps/nuki/v2/assets/"""
+        """GET /app/nuki/ links its bootstrap.min.css and style.css, served from core/assets/ (v2.ASSETS)"""
         status, body = self.get(v2.URL_PREFIX)
         self.assertEqual(status, 200)
         html_ = body.decode()

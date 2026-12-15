@@ -325,12 +325,13 @@ def download_file(client: api_client.Client, masts, mast_name, values, from_year
 
 # ---- the controls' callback bodies (the mast list, a mast's loggers, the period) -------------
 
-def mast_list(client: api_client.Client):
+def mast_list(client: api_client.Client, catalogue=None):
     """(masts store, mast options, mast value, masts-message) of the page load: the mast list
-    (``client.masts()``), the first mast chosen; an alert instead when it cannot be loaded or
-    is empty."""
+    (``client.masts()``, or ``catalogue(client)`` when given: a page's own station list in the
+    same shape, PLAN_tsp-tabs T2), the first mast chosen; an alert instead when it cannot be
+    loaded or is empty."""
     try:
-        masts = client.masts()
+        masts = client.masts() if catalogue is None else catalogue(client)
     except api_client.ApiError as e:        # the client logged it
         return None, [], None, _alert(texts.MASTS_UNAVAILABLE.format(reason=str(e)), "danger")
     if not masts:
@@ -339,14 +340,15 @@ def mast_list(client: api_client.Client):
     return masts, options, masts[0]["name"], None
 
 
-def mast_with_loggers(client: api_client.Client, mast_name, masts):
+def mast_with_loggers(client: api_client.Client, mast_name, masts, entry=None):
     """(mast, masts store, masts-message) when a mast is chosen: the mast with its loggers
-    (``client.mast``) and the masts store with it in place, message None. When the mast is
-    not in the store, or cannot be loaded: (None, no_update, an alert or no_update)."""
+    (``client.mast``, or ``entry(client, mast_name)`` when given, PLAN_tsp-tabs T2) and the
+    masts store with it in place, message None. When the mast is not in the store, or cannot
+    be loaded: (None, no_update, an alert or no_update)."""
     if find_mast(masts, mast_name) is None:
         return None, no_update, no_update
     try:
-        mast = client.mast(mast_name)
+        mast = client.mast(mast_name) if entry is None else entry(client, mast_name)
     except api_client.ApiError as e:        # the client logged it
         return None, no_update, _alert(texts.LOGGERS_UNAVAILABLE.format(reason=str(e)), "danger")
     if mast is None:        # no longer in the API's metadata

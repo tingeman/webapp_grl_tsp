@@ -29,7 +29,7 @@ not refetch the tab's own series, which are not kept on the server):
                                                   plus the layout changes that make room for it
     compose(figure_dict, overlay)              -> the base figure dict with the overlay applied
 
-``compose`` is the reference of the browser's composition (``v3.cards.compare.COMPOSE_JS``,
+``compose`` is the reference of the browser's composition (``core.tabpage.cards.compare.COMPOSE_JS``,
 the same steps in JavaScript): set the ``overlay["set"]`` paths, append ``overlay["traces"]``
 and ``overlay["annotations"]``. The composed figure equals ``figure(rows_, ...,
 comparison=...)`` in its traces, axes, domains, titles and height.
@@ -48,7 +48,7 @@ from plotly.colors import hex_to_rgb, unlabel_rgb
 
 from core.mdb import figures
 
-# ---- user-visible texts (move to v3.texts when it exists) -------------------------------------
+# ---- user-visible texts (move to core.tabpage.texts when it exists) -------------------------------------
 COMPARE_TITLE = "Compared with {names}"     # the comparison row's title ({names}: legend labels)
 COMPARE_NAME_SEP = " / "
 

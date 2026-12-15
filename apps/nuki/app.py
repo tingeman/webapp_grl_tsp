@@ -1,6 +1,6 @@
 """Entry point of webapp_nuki (``gunicorn app:server``): the Flask server, the Dash page
-(app/v2/) mounted on it at /app/nuki/, and the v3 page under construction (app/v3/) at
-/app/nuki/v3/. Both pages share one API client (one metadata cache and one parallel cap per
+(apps/nuki/v2/) mounted on it at /app/nuki/, and the v3 page under construction (the shared tab
+page core/tabpage/ with nuki's configuration, apps/nuki/v3/) at /app/nuki/v3/. Both pages share one API client (one metadata cache and one parallel cap per
 process)."""
 import logging
 import os

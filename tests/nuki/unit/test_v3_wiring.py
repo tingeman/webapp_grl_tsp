@@ -19,8 +19,8 @@ from test_v3_borehole import BoreholeCase, sid  # noqa: E402
 from test_v3_page import ALL_M9, components  # noqa: E402
 
 import v3  # noqa: E402
-from v3 import tabs  # noqa: E402
-from v3.cards import data, trumpet  # noqa: E402
+from core.tabpage import tabs  # noqa: E402
+from core.tabpage.cards import data, trumpet  # noqa: E402
 
 
 def _key(i) -> str:

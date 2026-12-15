@@ -1,15 +1,20 @@
-"""Callbacks of the v3 page (docs/archive/PLAN_v3-layout_COMPLETE.md, T3).
+"""Callbacks of the tab page (nuki's v3 page, docs/archive/PLAN_v3-layout_COMPLETE.md, T3; in
+core/tabpage/ since PLAN_tsp-tabs T2).
 
-``register(app, client)`` attaches them with ``app.callback`` to the v3 Dash instance only
-(never the global ``dash.callback``: see v2/callbacks.py), then lets every card module
-(``tabs.all_card_modules()``) register its own. The control callbacks reuse v2's bodies
-(``core.mdb.controls.mast_list``, ``mast_with_loggers``, ``period_values``, ``logger_options``).
+``register(app, client, config)`` attaches them with ``app.callback`` to the page's Dash
+instance only (never the global ``dash.callback``: see core/tabpage/__init__.py), then lets
+every card module (``tabs.all_card_modules()``) register its own. The control callbacks reuse
+the shared bodies (``core.mdb.controls.mast_list``, ``mast_with_loggers``, ``period_values``,
+``logger_options``), with the station list and entry of the PageConfig (``catalogue``,
+``entry``).
 
 Data flow:
 
-1. Page load (``url``): the mast list into ``masts`` (v1 metadata, cached), the first mast.
-2. Mast: its loggers (as v2) and its station model (``client.station_model``: the same
-   cached v2 metadata of the station, so no extra request) into ``model``; the logger
+1. Page load (``url``): the station list (PageConfig.catalogue; nuki: the mast list, v1
+   metadata, cached) into ``masts``, the first one selected when PageConfig.preselect_station
+   (else none: nothing below happens until the user picks one).
+2. Mast: its loggers (PageConfig.entry; nuki: as v2) and its station model
+   (``client.station_model``: the same cached v2 metadata of the station, so no extra request) into ``model``; the logger
    options, default "All loggers" when the mast has 2 or more (else its one logger).
 3. Logger: the period picker (as v2).
 4. Model -> ``tab-stores``: one empty data store per tab.
@@ -19,7 +24,7 @@ Data flow:
 5. Active tab, logger, period or Daily/Full (after the new stores, ``tab-stores-rev``) ->
    ``tab-content``: the active tab's header, its data request and status, and its cards
    only (lazy: the other tabs' cards do not exist, so they fetch nothing). The tab's data:
-   v3/cards/data.py (the loader runs on the new content; it fetches only when the tab's key
+   cards/data.py (the loader runs on the new content; it fetches only when the tab's key
    store holds another key).
 """
 from __future__ import annotations
@@ -34,8 +39,9 @@ from core.mdb import controls
 
 from . import layout, tabs, texts
 from .cards import PageContext, compare, data
+from .pageconfig import PageConfig
 
-logger = logging.getLogger("nuki.v3")
+logger = logging.getLogger("core.tabpage")
 
 
 def _alert(text: str, color: str):
@@ -62,11 +68,11 @@ def tab_children(items) -> list:
             for it in items]
 
 
-def tab_content(model, scope, logger_value, start, end, resolution):
+def tab_content(model, scope, logger_value, start, end, resolution, empty: str = texts.TABS_EMPTY):
     """The active tab's content: header, the data request and status (a tab with a fetcher,
-    v3/cards/data.py), cards; texts.TABS_EMPTY without a model or tab."""
+    cards/data.py), cards; ``empty`` (PageConfig.tabs_empty) without a model or tab."""
     if not model or scope is None:
-        return texts.TABS_EMPTY
+        return empty
     tab = tabs.tab_context(model, scope, logger_value)
     fetch = tabs.fetcher_of(scope, tab.kind)
     status = None
@@ -79,12 +85,12 @@ def tab_content(model, scope, logger_value, start, end, resolution):
                            tabs.card_names(scope, tab.kind), fetch,
                            label=inst.get("prefix") or inst.get("label") or scope, compare=items)
         status = data.status(scope, req)
-    return layout.tab_content(model, scope, logger_value, status)
+    return layout.tab_content(model, scope, logger_value, status, empty)
 
 
-def register(app, client: api_client.Client, url_prefix: str = ""):
-    """Register the page's callbacks on ``app`` (the v3 Dash instance), using ``client``, and
-    those of its cards."""
+def register(app, client: api_client.Client, config: PageConfig):
+    """Register the page's callbacks on ``app`` (the page's Dash instance), using ``client``
+    and ``config`` (a PageConfig), and those of its cards."""
 
     @app.callback(
         Output("masts", "data"),
@@ -94,7 +100,8 @@ def register(app, client: api_client.Client, url_prefix: str = ""):
         Input("url", "pathname"),
     )
     def load_masts(_pathname):
-        return controls.mast_list(client)
+        masts, options, value, message = controls.mast_list(client, config.catalogue)
+        return masts, options, value if config.preselect_station else None, message
 
     @app.callback(
         Output("masts", "data", allow_duplicate=True),
@@ -107,7 +114,7 @@ def register(app, client: api_client.Client, url_prefix: str = ""):
         prevent_initial_call=True,
     )
     def fill_mast(mast_name, masts):
-        mast, masts, message = controls.mast_with_loggers(client, mast_name, masts)
+        mast, masts, message = controls.mast_with_loggers(client, mast_name, masts, config.entry)
         if mast is None:
             return masts, None, [], None, message
         try:
@@ -160,9 +167,10 @@ def register(app, client: api_client.Client, url_prefix: str = ""):
         State("model", "data"),
     )
     def show_tab(scope, _stores, logger_value, start, end, resolution, model):
-        return tab_content(model, scope, logger_value, start, end, resolution)
+        return tab_content(model, scope, logger_value, start, end, resolution, config.tabs_empty)
 
-    page = PageContext(client=client, url_prefix=url_prefix)
+    page = PageContext(client=client, url_prefix=config.url_prefix,
+                       download_budget_s=config.download_budget_s, config=config)
     data.register(app, page, tabs.card)
     for module in tabs.all_card_modules():
         module.register(app, page)

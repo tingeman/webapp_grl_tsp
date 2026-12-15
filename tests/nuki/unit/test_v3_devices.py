@@ -16,8 +16,8 @@ from test_v3_page import ALL_M9, CAMPBELL_M9, M9, TEKBOX_M9, components, text_of
 
 from core.mdb import api_client  # noqa: E402
 from v2 import texts as v2_texts  # noqa: E402
-from v3 import tabs, texts  # noqa: E402
-from v3.cards import card_id, data, devices  # noqa: E402
+from core.tabpage import tabs, texts  # noqa: E402
+from core.tabpage.cards import card_id, data, devices  # noqa: E402
 
 D = tabs.DEVICES
 

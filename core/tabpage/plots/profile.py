@@ -1,6 +1,6 @@
 """The ground temperature profile (v3, PLAN_v3-layout_COMPLETE.md T4): a stable v3 entry point over
 ``core.mdb.profile.store_data`` and ``core.mdb.figures.profile_spec``. The browser draws the profile of
-any day from the store (v2's assets/profile.js, then ``v3.cards.gt_profile.DRAW_JS``); nothing
+any day from the store (v2's assets/profile.js, then ``core.tabpage.cards.gt_profile.DRAW_JS``); nothing
 is computed here beyond v2.
 
     store(selected, scope, revision=None, changes=None, source=None, depth_max=None) -> dict
@@ -9,10 +9,10 @@ is computed here beyond v2.
     has_profile(store_), last_day(store_), slider_marks(first, last), day_number(d)  (v2)
 
 The v3 differences (the v2 page's profile is unchanged): size, margins and font sizes are
-``v3.plots.style.PROFILE_STYLE`` (PLAN_v3-trumpet.md T8: 450 px tall; ``PROFILE_HEIGHT`` is its
+``core.tabpage.plots.style.PROFILE_STYLE`` (PLAN_v3-trumpet.md T8: 450 px tall; ``PROFILE_HEIGHT`` is its
 height), not v2's ``figures.PROFILE_HEIGHT`` (460) and ``figures.PROFILE_MARGIN``; the style
 derives from ``style.SQUARE_BASE``, as the trumpet's, so the profile is aligned with the
-trumpet beside it (T6, see ``v3.plots``: same height and margins), and the depth axis runs
+trumpet beside it (T6, see ``core.tabpage.plots``: same height and margins), and the depth axis runs
 from ``DEPTH_PAD * depth`` down to 0, ``depth`` the deeper of the store's ``depth_max`` and
 the ``depth_max`` given (the installation's, from the station model), not v2's
 ``-1.08 * depth_max``. Its fonts are the v2 profile's (tick labels 13 px, axis titles 16,

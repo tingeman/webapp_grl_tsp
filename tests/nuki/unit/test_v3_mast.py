@@ -15,9 +15,9 @@ from support import config  # noqa: F401  (sets up sys.path and the settings)
 
 from core.mdb import api_client  # noqa: E402
 from v2 import texts as v2_texts  # noqa: E402
-from v3 import tabs, texts  # noqa: E402
-from v3.cards import data, generic_lines  # noqa: E402
-from v3.plots import lines  # noqa: E402
+from core.tabpage import tabs, texts  # noqa: E402
+from core.tabpage.cards import data, generic_lines  # noqa: E402
+from core.tabpage.plots import lines  # noqa: E402
 
 from test_v3_borehole import PERIOD, TEKBOX_DAYS, BoreholeCase, sid  # noqa: E402
 from test_v3_page import ALL_M9, CAMPBELL_M9, MAST_M9, TEKBOX_M9, text_of  # noqa: E402

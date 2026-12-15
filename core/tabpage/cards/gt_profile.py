@@ -1,9 +1,9 @@
 """The ground temperature profile card of a borehole tab (PLAN_v3-layout_COMPLETE.md T5): v2's profile
 card (day slider, envelope choice, drawn in the browser), from the tab's daily data
-(``v3.plots.profile``).
+(``core.tabpage.plots.profile``).
 
 Data: ``store_part(loaded)`` makes the profile store (core.mdb.profile.store_data plus the drawing
-template, ``v3.plots.profile.store``) and the slider setup (v2's ``profile_setup`` as plain
+template, ``core.tabpage.plots.profile.store``) and the slider setup (v2's ``profile_setup`` as plain
 data) from ``loaded.daily``: the load's /daily in Daily mode; in Full mode the extra /daily of
 the loaded range, which the loader fetches because this card says ``NEEDS_DAILY`` (as v2
 does for its profile: one /daily request set for the days of the raw range, after the raw
@@ -11,8 +11,8 @@ one; its failure is shown in this card only).
 
 Drawing (no request, not even to this server): a clientside callback copies the part from
 the tab store into the slider, the note and the card's profile store; v2's clientside
-function ``dash_clientside.nuki.profile`` (app/v2/assets/profile.js, linked by
-``v3.create_app``; it also defines the slider tooltip's ``dccFunctions.nukiDay``) draws the
+function ``dash_clientside.nuki.profile`` (core/assets/profile.js, linked by
+``core.tabpage.create_app``; it also defines the slider tooltip's ``dccFunctions.nukiDay``) draws the
 day's profile and its label. Its third result, v2's patch of the time series' shapes (the
 day marker plus the logger change lines), is not used here (PLAN_v3-trumpet.md T3): the time
 series card draws the day marker itself, with the trumpet's year band, in one callback
@@ -23,24 +23,24 @@ overwrite each other. ``MARKER_FN`` is the marker as profile.js places it (the s
 
 Positive depths (PLAN_v3-trumpet.md T7), as the trumpet shows them: the drawing template has
 a reversed depth axis from ``DEPTH_PAD * depth`` down to 0, the titles "Temperature [°C]",
-"Depth [m]" and ``depth_sign`` +1 (``v3.plots.profile.spec``), so v2's profile.js draws the
+"Depth [m]" and ``depth_sign`` +1 (``core.tabpage.plots.profile.spec``), so v2's profile.js draws the
 positive depths (T8: its y is ``draw.depth_sign * depth``, -1 without the field, v2's axis),
 the hover text shows the store's ``labels``, the positive depths ("0.10 m",
-``v3.plots.profile.depth_label``), and "Show values" the store's positive ``depths``.
+``core.tabpage.plots.profile.depth_label``), and "Show values" the store's positive ``depths``.
 
 The copy runs once per load (``data.copy_js(..., once=...)``: the tab store's "rev" drawn is
 kept in the card's "drawn" store), so a comparison pick, which patches the tab store, does
 not move the slider back to the last day.
 
-Size (PLAN_v3-trumpet.md T2, T8): ``v3.plots.style.PROFILE_STYLE``: the plot is 450 px tall
+Size (PLAN_v3-trumpet.md T2, T8): ``core.tabpage.plots.style.PROFILE_STYLE``: the plot is 450 px tall
 and at most 562 px wide (``PlotStyle.graph_style``), left-aligned; the tab places this card
-next to the trumpet on wide windows (``v3.tabs.ROWS``).
+next to the trumpet on wide windows (``core.tabpage.tabs.ROWS``).
 
 Order and alignment (T6): title, the slider row (the day slider between the day steps, below),
 the plot, the info line ("label", v2's text: the day, the source, the annual window), the
 button row (the envelope choice), "Show values". The slider row has the trumpet's slider row's
 height (``.nuki-v3-slider-row``, v3.css) and the figure the trumpet's height, margins and depth
-extent (``v3.plots``: both styles derive from ``style.SQUARE_BASE``; the depth axis reaches
+extent (``core.tabpage.plots``: both styles derive from ``style.SQUARE_BASE``; the depth axis reaches
 the request's ``depth_max``, the installation's depth from the station model,
 ``data.installation_depth``), so the plots' axes boxes and the depths line up side by side.
 
@@ -72,8 +72,8 @@ from dash import MATCH, Input, Output, State, dcc, html
 
 from core.mdb import api_client, figures
 from core.mdb import profile as mdb_profile
-from v2 import layout as v2_layout
-from v2 import texts as v2_texts
+from core.mdb import layout as mdb_layout
+from core.mdb import texts as mdb_texts
 
 from .. import texts
 from ..plots import profile
@@ -88,9 +88,9 @@ MARKER_NAME = "profile-day"         # the day marker's shape in the time series 
 def layout(scope: str, tab: TabContext | None = None):
     envelope = dbc.RadioItems(
         id=card_id(NAME, scope, "envelope"), value="day", persistence=True, persistence_type="session",
-        options=[{"label": v2_texts.ENV_DAY, "value": "day"},
-                 {"label": v2_texts.ENV_ANNUAL, "value": "annual"},
-                 {"label": v2_texts.ENV_BOTH, "value": "both"}],
+        options=[{"label": mdb_texts.ENV_DAY, "value": "day"},
+                 {"label": mdb_texts.ENV_ANNUAL, "value": "annual"},
+                 {"label": mdb_texts.ENV_BOTH, "value": "both"}],
         className="btn-group", inputClassName="btn-check",
         labelClassName="btn btn-outline-primary btn-sm", labelCheckedClassName="active")
     slider = dcc.Slider(
@@ -107,18 +107,18 @@ def layout(scope: str, tab: TabContext | None = None):
         html.Div(texts.CARD_LOADING, id=card_id(NAME, scope, "note"), className="nuki-profile-note"),
         html.Div([
             html.Div([      # the same height as the trumpet's (v3.css): the plots line up
-                dbc.Label(v2_texts.PROFILE_DAY, className="nuki-label"),
+                dbc.Label(mdb_texts.PROFILE_DAY, className="nuki-label"),
                 html.Div([steps["back30"], steps["back1"],
                           html.Div(slider, className="nuki-profile-slider nuki-v3-day-slider"),
                           steps["fwd1"], steps["fwd30"]], className="nuki-v3-day-steps"),
             ], className="nuki-v3-slider-row"),
             # explicit height: created inside the hidden body (see v2.layout.profile_section)
-            dcc.Graph(id=card_id(NAME, scope, "graph"), config=v2_layout.CONFIG,
+            dcc.Graph(id=card_id(NAME, scope, "graph"), config=mdb_layout.CONFIG,
                       style=PROFILE_STYLE.graph_style(),
                       figure=figures.empty_figure("", PROFILE_STYLE.height)),
             html.Div(id=card_id(NAME, scope, "label"), className="nuki-info nuki-v3-plot-info"),
-            html.Div([dbc.Label(v2_texts.PROFILE_ENVELOPE, className="nuki-label"),
-                      html.Div(envelope, title=v2_texts.ENVELOPE_HELP)], className="nuki-v3-button-row"),
+            html.Div([dbc.Label(mdb_texts.PROFILE_ENVELOPE, className="nuki-label"),
+                      html.Div(envelope, title=mdb_texts.ENVELOPE_HELP)], className="nuki-v3-button-row"),
             values.fold(card_id(NAME, scope, "table")),
         ], id=card_id(NAME, scope, "body"), style={"display": "none"}),
     ]), id=card_id(NAME, scope), className="nuki-card nuki-v3-card mb-3")
@@ -129,9 +129,9 @@ def setup(store) -> dict:
     "note"} (the note a text: v2 shows the error as an alert, here as the note)."""
     hidden = {"min": 0, "max": 1, "marks": {}, "value": None, "hidden": True}
     if not store:
-        return dict(hidden, note=v2_texts.PROFILE_EMPTY)
+        return dict(hidden, note=mdb_texts.PROFILE_EMPTY)
     if store.get("error"):
-        return dict(hidden, note=v2_texts.PROFILE_ERROR.format(reason=store["error"]))
+        return dict(hidden, note=mdb_texts.PROFILE_ERROR.format(reason=store["error"]))
     if not profile.has_profile(store):
         return dict(hidden, note=texts.PROFILE_NO_GROUND)
     first, last = store["first"], profile.last_day(store)
@@ -146,7 +146,7 @@ def store_part(loaded: data.Loaded) -> dict:
     if loaded.daily is None:
         store = mdb_profile.empty(scope, loaded.daily_error)
     else:
-        source = v2_texts.HEADING_SEP.join([req.label, data.who(req, loaded.loggers if req.logger is None else None)])
+        source = mdb_texts.HEADING_SEP.join([req.label, data.who(req, loaded.loggers if req.logger is None else None)])
         store = profile.store(api_client.ground_temperature(loaded.daily), scope, revision=loaded.revision,
                               changes=loaded.changes, source=source, depth_max=req.data.get("depth_max"))
     return {"store": store, "setup": setup(store)}

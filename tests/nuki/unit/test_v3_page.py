@@ -14,16 +14,17 @@ from unittest import mock
 from dash import _callback
 from flask import Flask
 
-from support import APP_DIR, ApiTestCase, ManualThreads, config
+from support import APP_DIR, CORE_MDB_DIR, ApiTestCase, ManualThreads, config
 
 import app  # noqa: E402  (the production server)
 import v2  # noqa: E402
 import v3  # noqa: E402
 from core.mdb import api_client  # noqa: E402
 from core.mdb.api_client import Client  # noqa: E402
-from v3 import callbacks, tabs, texts  # noqa: E402
-from v3.cards import data, trumpet  # noqa: E402
+from core.tabpage import callbacks, tabs, texts  # noqa: E402
+from core.tabpage.cards import data, trumpet  # noqa: E402
 
+TABPAGE_DIR = CORE_MDB_DIR.parent / "tabpage"     # core/tabpage/ (PLAN_tsp-tabs T2)
 M9 = "NUKI-SIS-M9"
 MAST_M9 = "NUKI-SIS-M9-MAST"
 TEKBOX_M9 = "deveui:feedbeefcafe0001"          # device 20, borehole SIS2024-03 and the mast
@@ -81,7 +82,7 @@ class RoutingTest(unittest.TestCase):
         status, body = self.get("/app/nuki/v3/")
         self.assertEqual(status, 200, body[:300])
         self.assertEqual(dash_config(body).get("requests_pathname_prefix"), "/app/nuki/v3/")
-        self.assertIn(f"<title>{texts.PAGE_TITLE}</title>", body)
+        self.assertIn(f"<title>{v3.PAGE_TITLE}</title>", body)
         self.assertEqual(v3.URL_PREFIX, "/app/nuki/v3/")
         self.assertIs(app.v3_app.server, app.server)
 
@@ -188,14 +189,23 @@ class RoutingTest(unittest.TestCase):
         self.assertEqual((r.status_code, r.headers.get("Location")), (301, "/app/nuki/v3/"))
 
     def test_assets(self):
-        """the v3 page links v2's Bootstrap and style.css (same origin) and its own v3.css, all served; no CDN"""
+        """the v3 page links the shared Bootstrap, style.css and profile.js (core/assets/, the files v2 serves) under its own prefix, then its v3.css, all served; no CDN"""
         status, body = self.get("/app/nuki/v3/")
-        for href in ("/app/nuki/assets/bootstrap.min.css", "/app/nuki/assets/style.css",
+        for href in ("/app/nuki/v3/base/bootstrap.min.css", "/app/nuki/v3/base/style.css",
                      "/app/nuki/v3/assets/v3.css"):
             m = re.search(rf'href="({re.escape(href)}(\?m=[0-9.]+)?)"', body)
             self.assertIsNotNone(m, href)
             self.assertEqual(self.http.get(m.group(1)).status_code, 200, href)
-        self.assertLess(body.index("/app/nuki/assets/bootstrap.min.css"), body.index("/app/nuki/v3/assets/v3.css"))
+        self.assertLess(body.index("/app/nuki/v3/base/bootstrap.min.css"), body.index("/app/nuki/v3/assets/v3.css"))
+        m = re.search(r'src="(/app/nuki/v3/base/profile\.js\?m=[0-9]+)"', body)
+        self.assertIsNotNone(m)
+        # the same bytes as v2's (one copy in the repository, core/assets/)
+        for name in ("bootstrap.min.css", "style.css", "profile.js"):
+            self.assertEqual(self.http.get("/app/nuki/v3/base/" + name).get_data(),
+                             self.http.get("/app/nuki/assets/" + name).get_data(), name)
+        # only those files: anything else under base/ is 404
+        for name in ("v3.css", "../tabpage/assets/v3.css", "nope.js"):
+            self.assertEqual(self.http.get("/app/nuki/v3/base/" + name).status_code, 404, name)
         external = re.findall(r'(?:src|href)\s*=\s*"((?:https?:)?//[^"]*)"', body, re.I)
         self.assertEqual(external, [])
         # as the v2 test: the raw config (Dash's dash_version_url, used only by the dev tools UI,
@@ -218,15 +228,17 @@ class RoutingTest(unittest.TestCase):
             used.update(d["id"] for d in cb.get("inputs", []) + cb.get("state", []) if isinstance(d["id"], str) and not d["id"].startswith("{"))
         self.assertLessEqual(used, layout_ids)
         v3_modules = {cb["callback"].__module__ for cb in app.v3_app.callback_map.values() if "callback" in cb}
-        self.assertIn("v3.callbacks", v3_modules)
-        self.assertTrue(all(m.startswith("v3.") for m in v3_modules), v3_modules)
+        self.assertIn("core.tabpage.callbacks", v3_modules)
+        self.assertTrue(all(m.startswith("core.tabpage.") for m in v3_modules), v3_modules)
         self.assertEqual({cb["callback"].__module__ for cb in app.v2_app.callback_map.values() if "callback" in cb},
                          {"v2.callbacks"})
 
     def test_no_global_callback_decorator(self):
-        """apps/nuki/v3/ registers callbacks with app.callback, never the global dash.callback"""
+        """apps/nuki/v3/ and core/tabpage/ register callbacks with app.callback, never the global dash.callback"""
         pattern = re.compile(r"^\s*@(dash\.)?callback\b|^\s*from dash import .*\bcallback\b", re.M)
-        for path in sorted((APP_DIR / "v3").rglob("*.py")):
+        paths = sorted((APP_DIR / "v3").rglob("*.py")) + sorted(TABPAGE_DIR.rglob("*.py"))
+        self.assertIn(TABPAGE_DIR / "cards" / "data.py", paths)
+        for path in paths:
             self.assertIsNone(pattern.search(path.read_text(encoding="utf-8")), path)
 
     def test_shared_client(self):

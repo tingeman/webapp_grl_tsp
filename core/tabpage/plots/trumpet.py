@@ -14,30 +14,30 @@ copies in step. The computation is ``core.trumpet``, the module tsp's figures.py
 
 Size, margins and font sizes (PLAN_v3-trumpet.md T8): ``trumpet_figure``'s height, ``margin``,
 tick label, axis title, legend and legend title font sizes come from its ``style`` argument,
-``v3.plots.style.TRUMPET_STYLE`` by default (``TR_HEIGHT`` is its height), not from the
+``core.tabpage.plots.style.TRUMPET_STYLE`` by default (``TR_HEIGHT`` is its height), not from the
 constants of the webapp_grl_tsp copy (600 px, ``margin=dict(l=70, r=20, t=70, b=20)``, layout
 font 13, legend and legend title 13: ``TRUMPET_STYLE``'s fonts and margin, at 450 px since
 T8); the rest of the figure is the port's.
 
 The v3 profile is aligned with ``trumpet_figure`` (PLAN_v3-trumpet.md T6): its style
 (``style.PROFILE_STYLE``) has the same height and margins (both derive from
-``style.SQUARE_BASE``), and its depth padding (``v3.plots.DEPTH_PAD``) equals this figure's
+``style.SQUARE_BASE``), and its depth padding (``core.tabpage.plots.DEPTH_PAD``) equals this figure's
 ``* 1.05``; change them together (the tests check). The v3 trumpet card passes the common
-depth (``v3.plots.common_depth``) as ``depth_max``.
+depth (``core.tabpage.plots.common_depth``) as ``depth_max``.
 
 v3 only (PLAN_v3-trumpet.md T3): ``time_band(year, lo, hi, y0)``, the band of ``year_band``
-as the borehole time series card draws it (v3/cards/gt_timeseries.py, ``marks``): named
+as the borehole time series card draws it (core/tabpage/cards/gt_timeseries.py, ``marks``): named
 (``BAND_NAME``, ``BAND_LABEL_NAME``: the card finds them by name, never by index), clipped to
 the x extent of the figure's data (``lo``, ``hi``), so that an autoranged x axis does not
 widen to the band (Plotly counts shapes and annotations in the autorange; webapp_grl_tsp's
 figure has a fixed range), from ``y0`` (paper: the bottom of the ground temperature rows) to
 the top, its label inside the band just below the top edge (``BAND_LABEL_INSIDE``). Data reaching the year's last day (31 July, 00:00 or later: a daily value sits at
 00:00 of its day) reach the year's end: the band then ends on 1 August, as a whole year's
-(the axis widens by less than a day). Its browser twin is ``v3.cards.trumpet.BAND_FN``.
+(the axis widens by less than a day). Its browser twin is ``core.tabpage.cards.trumpet.BAND_FN``.
 
 ``daily_data`` builds the trumpet input from daily ground temperatures already fetched
 (``api_client.ground_temperature`` of a DailyResult or of ``join.join``: the trumpet card's own
-/daily of the installation's record, v3/cards/trumpet.py); days recorded by two loggers of a
+/daily of the installation's record, core/tabpage/cards/trumpet.py); days recorded by two loggers of a
 joined series are merged (counts summed, mean weighted by count, min of the mins, max of the
 maxes), as ``trumpet.parse_daily`` merges chunks.
 """
@@ -50,7 +50,7 @@ from core import trumpet as core_trumpet
 
 from .style import TRUMPET_STYLE, PlotStyle
 
-# ---- user-visible texts (as webapp_grl_tsp/app/texts.py; move to v3.texts when it exists) ------
+# ---- user-visible texts (as webapp_grl_tsp/app/texts.py; move to core.tabpage.texts when it exists) ------
 TR_XAXIS = "Temperature [°C]"
 TR_YAXIS = "Depth [m]"
 TR_MAX = "Maximum"

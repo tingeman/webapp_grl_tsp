@@ -17,7 +17,8 @@ The callback bodies are the shared helpers of v2's download (``core.mdb.controls
 Requests: none until the button is clicked; then exactly v2's download (the ticked loggers
 one after the other, /raw then /daily, at most max_parallel chunks in flight, no chunk started
 after the time budget). The budget is ``PageContext.download_budget_s``, else
-DOWNLOAD_TIME_BUDGET_S of config.settings, read at each download (as v2).
+a function the page gives (nuki: DOWNLOAD_TIME_BUDGET_S of its settings), read at each
+download (as v2), else DEFAULT_BUDGET_S.
 
 Parts: from, to, all, loggers, button, message, file.
 """
@@ -29,13 +30,15 @@ import dash_bootstrap_components as dbc
 from dash import MATCH, Input, Output, State, ctx, dcc, html, no_update
 
 from core.mdb import controls
-from v2 import texts as v2_texts
+from core.mdb import texts as mdb_texts
 
 from .. import texts
 from . import PageContext, TabContext, card_id
 
 NAME = "download"
-logger = logging.getLogger("nuki.v3")
+logger = logging.getLogger("core.tabpage")
+# the time budget when the page gives none (nuki's DOWNLOAD_TIME_BUDGET_S default)
+DEFAULT_BUDGET_S = 75.0
 
 # the trigger names v2's download_ticks expects, by part
 _TRIGGERS = {"all": "download-all", "loggers": "download-loggers"}
@@ -83,10 +86,12 @@ def trigger_name(triggered_id):
 
 
 def budget(page: PageContext) -> float:
-    if page.download_budget_s is not None:
-        return page.download_budget_s
-    import config       # app/config.py (top-level module)
-    return config.settings.download_time_budget_s
+    """The download's time budget: PageContext.download_budget_s (a number, or a function
+    called at each download), DEFAULT_BUDGET_S without one."""
+    value = page.download_budget_s
+    if callable(value):
+        value = value()
+    return DEFAULT_BUDGET_S if value is None else value
 
 
 def register(app, page: PageContext) -> None:
@@ -136,5 +141,5 @@ def register(app, page: PageContext) -> None:
             return controls.download_file(client, masts, mast_name, values, from_year, to_year, budget(page))
         except Exception:   # a bug or an unexpected payload: message, log, page stays usable
             logger.exception("v3 download %s %s-%s %s failed", mast_name, from_year, to_year, values)
-            return no_update, dbc.Alert(v2_texts.UNEXPECTED, color="danger", className="nuki-alert mb-3",
+            return no_update, dbc.Alert(mdb_texts.UNEXPECTED, color="danger", className="nuki-alert mb-3",
                                         dismissable=False)

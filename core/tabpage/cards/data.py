@@ -7,7 +7,7 @@ the tab's store in the browser (clientside callbacks: no request, not even to th
 The components (dict ids; "scope" is the tab's scope, so ``MATCH`` serves every tab)
 -----------------------------------------------------------------------------------
 
-Outside the tab content (``v3.layout.tab_stores``, made anew for each station model; they
+Outside the tab content (``core.tabpage.layout.tab_stores``, made anew for each station model; they
 outlive a switch of tabs):
 
     store_id(scope)  {"card": "tab-store", ...}  the tab's data: None, or {"key", "rev" (a new
@@ -27,7 +27,7 @@ outlive a switch of tabs):
                      answer
 
 Inside the tab content (``status(scope, request)``, placed at the top of the content by
-``v3.callbacks`` for a tab that has a fetcher, ``v3.tabs.fetcher_of``):
+``core.tabpage.callbacks`` for a tab that has a fetcher, ``core.tabpage.tabs.fetcher_of``):
 
     request_id(scope)        {"card": "tab-request", ...}  dcc.Store: the request (below)
     gate_id(scope)           {"card": "tab-gate", ...}  dcc.Store: what the gate did (below);
@@ -52,7 +52,7 @@ An ``extra`` dict with a "key" adds that key as a sixth element of the cache key
 device: another device is another load). ``PREPARE[fetch](model, logger)`` gives the
 initial (extra, label) of a fetcher that needs one (``"devices"``: the default device).
 ``with_extra(req, extra)`` is the request with another extra (and key).
-``v3.callbacks.show_tab`` builds the tab content, with the request, whenever the tab, the
+``core.tabpage.callbacks.show_tab`` builds the tab content, with the request, whenever the tab, the
 station model, the logger, the period or Daily/Full changes. Anything else that changes the
 request store's data (the device picker of T7, ``with_extra``) triggers a load too.
 
@@ -140,7 +140,7 @@ time axis).
 
 The cache key needs no part for the Full window: the window follows from the key's scope,
 logger, period and mode and the station model, and a new station model makes new stores
-(``v3.layout.tab_stores``), so the same key never stands for another window.
+(``core.tabpage.layout.tab_stores``), so the same key never stands for another window.
 
 ``"devices"`` (``fetch_devices``, Recording devices tab, T7): the device sensors of the picked
 device (request["extra"]: ``device_extra``), one filtered request per chunk
@@ -166,7 +166,7 @@ Requests per action (borehole tab, installation fetcher):
   whose period overlaps that year), then /daily (``installation=``) for the same days
   (the profile)
 - then, once the tab's load has landed, the trumpet card's own /daily of the installation's
-  whole record (v3/cards/trumpet.py: once per logger choice; none for a period, Daily/Full,
+  whole record (core/tabpage/cards/trumpet.py: once per logger choice; none for a period, Daily/Full,
   zoom or pick change, nor on a revisit)
 - back to a tab with the same controls: none
 - Full zoom or pan: /raw for the visible window within the tab's data (as Full: one request
@@ -182,7 +182,7 @@ patched into the traces by key, plus the row titles; autorange goes back to the 
 (and, for less than a year of data, to the load's one-year x axis: the view's "home_axis").
 The card keeps the view (``zoom_view``) in its own store ``card_id(card, scope, "view")``.
 
-Comparison picks (T8, ``v3.cards.compare``; read its docstring for the whole design)
+Comparison picks (T8, ``core.tabpage.cards.compare``; read its docstring for the whole design)
 -----------------------------------------------------------------------------------
 The picks of a tab ("Compare with…", at most 2 series values of the station model) are kept
 in its key store (``"picks"``: {``picks_key(key)``: picks}, the picks drawn for the key store's
@@ -205,7 +205,7 @@ selected logger, the card's own series left out; ``request(..., compare=...)``).
   request cannot carry, ValueError).
 
 A pick change does not go through the loader (no request for the tab's own data): see
-``v3.cards.compare``. The Full zoom refetches the picks too: ``fetch_window`` adds one filtered
+``core.tabpage.cards.compare``. The Full zoom refetches the picks too: ``fetch_window`` adds one filtered
 /raw request per pick (the composed view's ``"compare"``) and ``zoom`` patches their traces.
 """
 from __future__ import annotations
@@ -222,13 +222,13 @@ from dash import MATCH, Input, Output, Patch, State, dcc, html, no_update
 
 from core.mdb import api_client, figures, join
 from core.mdb import controls
-from v2 import texts as v2_texts
+from core.mdb import texts as mdb_texts
 
 from .. import texts
 from ..plots import lines, timeseries
 from . import card_id
 
-logger = logging.getLogger("nuki.v3")
+logger = logging.getLogger("core.tabpage")
 
 STORE = "tab-store"
 KEY = "tab-key"
@@ -273,7 +273,7 @@ def same_but_mode(a, b) -> bool:
     return bool(a) and bool(b) and list(a[:4]) == list(b[:4]) and list(a[5:]) == list(b[5:])
 
 
-# ---- the request (built by v3.callbacks.show_tab) -------------------------------------------------
+# ---- the request (built by core.tabpage.callbacks.show_tab) -------------------------------------------------
 
 def _device_entry(d: dict) -> dict:
     return {k: d.get(k) for k in ("id", "value", "label", "display_name", "station", "first", "last",
@@ -282,8 +282,8 @@ def _device_entry(d: dict) -> dict:
 
 def installation_label(model, scope) -> str:
     """The label of installation ``scope`` in the station model, as the tab's request has it
-    (``v3.callbacks.show_tab``: its "prefix", e.g. "Borehole SIS2024-03", else its "label",
-    else ``scope``). ``LABEL_FN`` (v3/cards/trumpet.py) is its browser twin."""
+    (``core.tabpage.callbacks.show_tab``: its "prefix", e.g. "Borehole SIS2024-03", else its "label",
+    else ``scope``). ``LABEL_FN`` (core/tabpage/cards/trumpet.py) is its browser twin."""
     inst = next((i for i in (model or {}).get("installations") or [] if i.get("identifier") == scope), None)
     return (inst or {}).get("prefix") or (inst or {}).get("label") or scope
 
@@ -297,9 +297,9 @@ def installation_depth(model, scope) -> float | None:
     ``scope`` in the station model (``api_client.station_model``: its "sensors" with a
     "GroundTemperature" series with data and ``relative_z`` <= 0, the series
     ``api_client.ground_temperature`` draws), whatever logger recorded it; None without one.
-    The profile and the trumpet draw their depth axes at least this deep (``v3.plots``), so a
+    The profile and the trumpet draw their depth axes at least this deep (``core.tabpage.plots``), so a
     depth sits at the same height in both, for every logger choice and period.
-    ``DEPTH_FN`` (v3/cards/trumpet.py) is its browser twin."""
+    ``DEPTH_FN`` (core/tabpage/cards/trumpet.py) is its browser twin."""
     inst = next((i for i in (model or {}).get("installations") or [] if i.get("identifier") == scope), None)
     depths = []
     for s in (inst or {}).get("sensors") or []:
@@ -318,7 +318,7 @@ def installation_depth(model, scope) -> float | None:
 def request(model: dict, scope: str, logger_value, start, end, mode, cards, fetch: str,
             label: str | None = None, extra=None, compare=None) -> dict:
     """The request of a tab (see the module docstring); ``compare``: the comparison items of
-    the tab's comparison card (``v3.cards.compare.request_items``), None without one."""
+    the tab's comparison card (``core.tabpage.cards.compare.request_items``), None without one."""
     mode = "full" if mode == "full" else "daily"
     if extra is None and fetch in PREPARE:
         extra, own_label = PREPARE[fetch](model, logger_value)
@@ -499,12 +499,12 @@ class RequestProblem(Exception):
 def parse_request(req: dict, key_state: dict | None) -> Request:
     """The Request of a request store's data; RequestProblem if it cannot be loaded."""
     if not req or not req.get("logger"):
-        raise RequestProblem(v2_texts.CHOOSE_FIRST)
+        raise RequestProblem(mdb_texts.CHOOSE_FIRST)
     start, end = controls._date(req.get("start")), controls._date(req.get("end"))
     if start is None or end is None:
-        raise RequestProblem(v2_texts.CHOOSE_PERIOD)
+        raise RequestProblem(mdb_texts.CHOOSE_PERIOD)
     if start > end:
-        raise RequestProblem(v2_texts.PERIOD_REVERSED)
+        raise RequestProblem(mdb_texts.PERIOD_REVERSED)
     logger_value = req["logger"]
     single = None if controls.is_all(logger_value) else logger_value
     window = None
@@ -669,7 +669,7 @@ def full_note(req: Request, window: FullWindow) -> str | None:
         text = texts.FULL_LAST_YEAR if window.adjusted == "last_year" else texts.FULL_SHORT
         return text.format(place=texts.FULL_PLACES.get(kind, texts.FULL_PLACE_OTHER),
                            start=window.first.isoformat(), end=window.last.isoformat())
-    return v2_texts.INFO_FULL_LIMIT if window.limited else None
+    return mdb_texts.INFO_FULL_LIMIT if window.limited else None
 
 
 RANGES = {"installation": installation_range, "devices": device_range}
@@ -724,7 +724,7 @@ def _load(client, req: Request, need_daily: bool, fetch: str) -> Loaded:
             back = full_window(start, zoomed[0][1].date(), data_range) or win   # as v2: up to the zoom's end
             shown, axis = fetched, zoomed[0]
             home, home_axis = controls.day_bounds(back.first, back.last), controls.day_bounds(*back.axis)
-            note = v2_texts.INFO_ZOOM_LIMIT if zoomed[2] else None
+            note = mdb_texts.INFO_ZOOM_LIMIT if zoomed[2] else None
         else:                       # no zoom, or one outside the tab's data: the tab's Full window
             zoomed = None
             shown = home = controls.day_bounds(win.first, win.last)
@@ -734,7 +734,7 @@ def _load(client, req: Request, need_daily: bool, fetch: str) -> Loaded:
         joined = _joined(raw, req)
         loaded = Loaded(req=req, mode="full", series=joined.series, changes=joined.changes, loggers=joined.loggers,
                         shown=shown, home=home, period=period, window=axis if zoomed else None, note=note,
-                        parts=[(v2_texts.INFO_KIND_RAW, raw)], revision=revision,
+                        parts=[(mdb_texts.INFO_KIND_RAW, raw)], revision=revision,
                         axis=axis, home_axis=home_axis, bounds=bounds)
         if need_daily:
             days = (home[0].date(), home[1].date())
@@ -865,14 +865,14 @@ def who(req: Request, loggers=None) -> str:
     if picked or req.logger:
         return device_name(req, picked or req.logger)
     names = [join.short_label(d) for d in (loggers if loggers is not None else req.devices)]
-    return v2_texts.HEADING_ALL.format(loggers="; ".join(names) or v2_texts.INFO_NO_LOGGER)
+    return mdb_texts.HEADING_ALL.format(loggers="; ".join(names) or mdb_texts.INFO_NO_LOGGER)
 
 
 def what(req: Request, loggers=None, mode=None) -> str:
     """The heading without the period: installation · logger(s) · Daily means / Full resolution."""
     mode = mode or req.mode
-    return v2_texts.HEADING_SEP.join([req.label, who(req, loggers),
-                                      v2_texts.HEADING_FULL if mode == "full" else v2_texts.HEADING_DAILY])
+    return mdb_texts.HEADING_SEP.join([req.label, who(req, loggers),
+                                      mdb_texts.HEADING_FULL if mode == "full" else mdb_texts.HEADING_DAILY])
 
 
 def info_what(loaded: Loaded, bin_seconds=None) -> str:
@@ -894,7 +894,7 @@ def card_parts(loaded: Loaded, modules) -> dict:
 
 def load_outputs(client, req: dict | None, key_state: dict | None, card_of):
     """(message, heading, info, store data, key store data) of the loader (see the module
-    docstring); ``card_of(name)`` gives the card module of a card name (v3.tabs.card)."""
+    docstring); ``card_of(name)`` gives the card module of a card name (core.tabpage.tabs.card)."""
     if req and key_state and key_state.get("key") is not None and key_state["key"] == req.get("key"):
         restore = Patch()           # a revisit: the zoom is the loaded one again
         restore["window"] = key_state.get("loaded_window")
@@ -922,7 +922,7 @@ def load_outputs(client, req: dict | None, key_state: dict | None, card_of):
         return _loaded_outputs(r, req, key, loaded, parts, t0)
     except RequestProblem as e:             # nothing to load (no request made): a note
         message = _alert(str(e), e.color)
-        heading = controls.heading(what(r), r.start, r.end, v2_texts.HEADING_NO_DATA)
+        heading = controls.heading(what(r), r.start, r.end, mdb_texts.HEADING_NO_DATA)
         return (message, heading, None, {"key": key, "rev": _rev(), "fetch": req.get("fetch"), "parts": {}},
                 {"key": key, "window": None, "loaded_window": None, "message": message, "heading": heading,
                  "info": None, "picks": {picks_key(key): picks}})
@@ -930,7 +930,7 @@ def load_outputs(client, req: dict | None, key_state: dict | None, card_of):
         return failed(r, str(e), str(e), key, picks)
     except Exception:       # a bug or an unexpected payload: message, log, page stays usable
         logger.exception("v3 load %s %s %s..%s (%s) failed", r.scope, r.logger_value, r.start, r.end, r.mode)
-        return failed(r, v2_texts.UNEXPECTED, v2_texts.UNEXPECTED, key, picks)
+        return failed(r, mdb_texts.UNEXPECTED, mdb_texts.UNEXPECTED, key, picks)
 
 
 def _rev() -> str:
@@ -949,7 +949,7 @@ def _loaded_outputs(r: Request, req: dict, key, loaded: Loaded, parts: dict, t0:
     if not loaded.series:
         no_data = texts.DEVICE_NO_DATA if req.get("fetch") == "devices" else texts.TAB_NO_DATA
         message = _alert(no_data.format(start=r.start.isoformat(), end=r.end.isoformat(), device=who(r)), "info")
-        heading = controls.heading(title, lo, hi, v2_texts.HEADING_NO_DATA, times=times)
+        heading = controls.heading(title, lo, hi, mdb_texts.HEADING_NO_DATA, times=times)
     else:
         heading = controls.heading(title, lo, hi, times=times)
     if loaded.compare_error:
@@ -969,7 +969,7 @@ def _loaded_outputs(r: Request, req: dict, key, loaded: Loaded, parts: dict, t0:
 
 def failed(r: Request, message: str, reason: str, key, picks=()):
     """The loader's outputs when nothing could be loaded (the picks are kept)."""
-    heading = controls.heading(what(r), r.start, r.end, v2_texts.HEADING_FAILED.format(reason=reason))
+    heading = controls.heading(what(r), r.start, r.end, mdb_texts.HEADING_FAILED.format(reason=reason))
     return (_alert(message, "danger"), heading, None, {"key": key, "rev": _rev(), "parts": {}, "error": message},
             {"key": None, "picks": {picks_key(None): list(picks)}})
 
@@ -1012,7 +1012,7 @@ GATE_JS = """function (req, ks) {
 
 def register(app, page, card_of):
     """Register the gate and the loader on the v3 Dash instance (once; ``card_of``:
-    v3.tabs.card)."""
+    core.tabpage.tabs.card)."""
     app.clientside_callback(
         GATE_JS,
         # first: inside the tab content, so each new content makes its initial call (Dash
@@ -1100,7 +1100,7 @@ def fetch_window(client, view: dict, window):
     result = GETTERS[view.get("fetch") or "installation"](client, "raw", view, *window)
     joined = join.join(api_client.split_by_logger(result.series, model))
     names = None if view.get("logger") else [join.short_label(lg) for lg in joined.loggers]
-    parts = [(v2_texts.INFO_KIND_RAW, result)]
+    parts = [(mdb_texts.INFO_KIND_RAW, result)]
     compared = []
     if view.get("compare"):
         compared, more = fetch_comparison(client, view["compare"], "raw", *window, view.get("logger"), model)
@@ -1145,7 +1145,7 @@ def zoom(client, relayout, view):
         if clipped is None:
             return None
         (window, limited), zoomed = clipped, True
-        note = v2_texts.INFO_ZOOM_LIMIT if limited else None
+        note = mdb_texts.INFO_ZOOM_LIMIT if limited else None
     out = {"window": _iso(window) if zoomed else None}
     if view["mode"] != "full":
         return out
@@ -1201,7 +1201,7 @@ def zoom_outputs(client, relayout, view):
         return (no_update, no_update, _alert(str(e), "danger"), no_update, no_update, no_update)
     except Exception:
         logger.exception("v3 zoom failed (%s)", relayout)
-        return (no_update, no_update, _alert(v2_texts.UNEXPECTED, "danger"), no_update, no_update, no_update)
+        return (no_update, no_update, _alert(mdb_texts.UNEXPECTED, "danger"), no_update, no_update, no_update)
     if r is None:
         return keep
     view_patch, key_patch = Patch(), Patch()

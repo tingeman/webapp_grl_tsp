@@ -13,9 +13,10 @@ sys.path in the unit tests). Its modules import each other relatively, so their 
 figures, join, profile, download and the plain callback helpers are in the shared package
 core/mdb/ (PLAN_tsp-tabs T1).
 
-Static files: app/v2/assets/ (Bootstrap 5.3.8 CSS, vendored, style.css, and profile.js,
-the date tooltip of the profile's day slider), served by this
-Dash app only, under /app/nuki/assets/. plotly.js and the Dash renderer
+Static files: core/assets/ (Bootstrap 5.3.8 CSS, vendored, style.css, and profile.js,
+the date tooltip of the profile's day slider; shared with the tab page, which serves them under
+its own prefix, PLAN_tsp-tabs T2) is this Dash app's assets folder, served under
+/app/nuki/assets/. plotly.js and the Dash renderer
 come from the installed packages (serve_locally): the page loads nothing from a third-party
 server.
 
@@ -27,15 +28,16 @@ from pathlib import Path
 from dash import Dash
 from flask import abort, redirect, send_from_directory
 
+import core
 from core.mdb import api_client
 
 from . import callbacks, layout, texts
 
 URL_PREFIX = "/app/nuki/"
 OLD_PREFIX = "/app/nuki/v2/"      # served the page before the switch-over; redirects only
-ASSETS = Path(__file__).resolve().parent / "assets"
+ASSETS = Path(core.__file__).resolve().parent / "assets"      # core/assets/ (shared)
 REVIEW_URL = URL_PREFIX + "v0p1-review/"
-V3_URL = URL_PREFIX + "v3/"         # the v3 page (app/v3/), linked from the banner
+V3_URL = URL_PREFIX + "v3/"         # the v3 page (apps/nuki/v3/, core/tabpage/), linked from the banner
 REVIEW_DIR = Path(__file__).resolve().parent / "v0p1_review"
 REVIEW_FILES = ("index.html", "data.json", "plotly.min.js")   # exactly what is served
 

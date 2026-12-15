@@ -1,17 +1,18 @@
-"""Unit tests of the plot style settings of the v3 page (apps/nuki/v3/plots/style.py,
-docs/plan/PLAN_v3-trumpet.md T8): the PlotStyle class, its instances for the profile and the
-trumpet (one shared base, so the two plots stay aligned side by side), the scale, and that the
-figures and graph containers use them; v2's profile is unchanged. No Dash callbacks, no HTTP.
-Each test's docstring is its name in the test output ("unit: v3_style: <docstring>")."""
+"""Unit tests of the plot style settings of the tab page (core/tabpage/plots/style.py; nuki's v3
+page, docs/plan/PLAN_v3-trumpet.md T8; moved from tests/nuki/unit/test_v3_style.py in
+PLAN_tsp-tabs T2): the PlotStyle class, its instances for the profile and the trumpet (one
+shared base, so the two plots stay aligned side by side), the scale, and that the figures and
+graph containers use them; v2's profile is unchanged. No Dash callbacks, no HTTP, no app.
+Each test's docstring is its name in the test output ("unit: tabpage_style: <docstring>")."""
 import dataclasses
 import unittest
 
 import support  # noqa: F401  (sets up sys.path)
 
 from core.mdb import figures as mdb_figures  # noqa: E402
-from v3 import texts  # noqa: E402
-from v3.plots import profile, style, trumpet  # noqa: E402
-from v3.plots.style import PROFILE_STYLE, SQUARE_BASE, TRUMPET_STYLE, Margin, PlotStyle  # noqa: E402
+from core.tabpage import texts  # noqa: E402
+from core.tabpage.plots import profile, style, trumpet  # noqa: E402
+from core.tabpage.plots.style import PROFILE_STYLE, SQUARE_BASE, TRUMPET_STYLE, Margin, PlotStyle  # noqa: E402
 
 FONT_FIELDS = ("tick_font", "title_font", "legend_font", "legend_title_font")
 

@@ -1,5 +1,5 @@
-/* v3 page style (app/v3/), on top of the v2 page's Bootstrap and style.css (linked from
-   /app/nuki/assets/, see v3/__init__.py), which load first. Only what v3 adds: the
+/* tab page style (core/tabpage/; nuki's v3 page), on top of the shared Bootstrap and style.css
+   (core/assets/, linked from <prefix>base/, see core/tabpage/__init__.py), which load first. Only what v3 adds: the
    installation tabs, the placeholder cards, the time series cards' header, the profile and
    trumpet row and their "Show values" folds. Prefix nuki-v3-. */
 

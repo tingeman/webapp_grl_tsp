@@ -1,10 +1,10 @@
 """The ground temperature time series card of a borehole tab (PLAN_v3-layout_COMPLETE.md T5): v2's
-ground temperature row for this installation (``v3.plots.timeseries``, rows filtered to
+ground temperature row for this installation (``core.tabpage.plots.timeseries``, rows filtered to
 "ground"), Daily means or Full resolution, the logger (and borehole) change markers of All
 loggers, and in Full mode the refetch of the visible window on zoom or pan
 (``data.register_zoom``, as v2).
 
-Data: the tab's loader (``v3.cards.data``) calls ``store_part(loaded)`` once per load; the
+Data: the tab's loader (``core.tabpage.cards.data``) calls ``store_part(loaded)`` once per load; the
 part (figure, graph style, zoom view) goes into the tab's store and a clientside callback
 copies it into the graph (also on a revisit of the tab: no request). The zoom patches the
 graph and the card's view store.
@@ -34,10 +34,10 @@ Order: the band first (drawn below the marker), then the marker, then the figure
 shapes. The band spans the ground temperature rows only (``rows_bottom``: from the bottom of
 the base figure's last row, so not the comparison row, to the top) and is clipped to the x
 extent of the figure's data (``x_extent``), so an autoranged x axis does not widen to it
-(``v3.plots.trumpet.time_band``); the x range itself is never changed. The day marker spans
+(``core.tabpage.plots.trumpet.time_band``); the x range itself is never changed. The day marker spans
 the whole figure, as in v2.
 
-Comparison (T8, ``v3.cards.compare``): the "Compare with…" picker in the card header offers
+Comparison (T8, ``core.tabpage.cards.compare``): the "Compare with…" picker in the card header offers
 the station's series without this borehole's ground temperatures (``own_series``); picks add
 a row at the bottom of the figure, drawn in the browser as an overlay of the stored figure,
 so a pick change fetches only the picked series. Ids: also "compare" (the picker).
@@ -50,7 +50,7 @@ import dash_bootstrap_components as dbc
 from dash import MATCH, Input, Output, State, dcc
 
 from core.mdb import figures
-from v2 import layout as v2_layout
+from core.mdb import layout as mdb_layout
 
 from .. import texts
 from ..plots import timeseries
@@ -71,7 +71,7 @@ def layout(scope: str, tab: TabContext | None = None):
     return dbc.Card(dbc.CardBody([
         compare.header(NAME, tab, scope, own_series),
         dcc.Store(id=card_id(NAME, scope, "view")),
-        dcc.Loading(dcc.Graph(id=card_id(NAME, scope, "graph"), config=v2_layout.CONFIG,
+        dcc.Loading(dcc.Graph(id=card_id(NAME, scope, "graph"), config=mdb_layout.CONFIG,
                               figure=empty, style=figures.graph_style(empty)),
                     type="circle", delay_show=300),
     ]), id=card_id(NAME, scope), className="nuki-card nuki-v3-card mb-3")

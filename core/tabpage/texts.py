@@ -1,20 +1,19 @@
-"""Texts of the v3 page (docs/archive/PLAN_v3-layout_COMPLETE.md): one place for its wording, as
-app/v2/texts.py for the v2 page. The controls (mast, logger, period, Daily/Full) are v2's
-(``v2.layout.controls``) and keep v2's texts; the API problems are v2's too (``str(ApiError)``).
+"""Texts of the tab page (core/tabpage/; nuki's v3 page, docs/archive/PLAN_v3-layout_COMPLETE.md):
+one place for its wording. Moved word for word from core/tabpage/texts.py in PLAN_tsp-tabs T2.
+The controls (station, logger, period, Daily/Full) are the shared ones (``core.mdb.layout.controls``)
+and keep their texts (core/mdb/texts.py); the API problems too (``str(ApiError)``).
+
+The page's own wording (title, subtitle, badge, footer, the banner's link, the station label,
+TABS_EMPTY) comes from the app's ``PageConfig`` (core/tabpage/__init__.py); the defaults of the
+config fields are here or in core/mdb/texts.py.
 
 Templates use str.format fields; the field names are part of the interface.
 """
-from v2 import texts as _v2
+from core.mdb import texts as _mdb
 
 # ---- page -----------------------------------------------------------------------------------
-TITLE = _v2.TITLE
-PAGE_TITLE = "Nukissiorfiit masts (new layout, under construction)"
-SUBTITLE = _v2.SUBTITLE
-BADGE = "Under construction"
-# the banner at the top: v2's BANNER (shared), then a link (BANNER_LINK) to the v2 page
-BANNER = _v2.BANNER
-BANNER_LINK = "Try the V2 layout."
-FOOTER = _v2.FOOTER
+# the banner at the top (PageConfig.banner): BANNER (shared), then a link to the other layout
+BANNER = _mdb.BANNER
 
 # ---- messages -------------------------------------------------------------------------------
 MODEL_UNAVAILABLE = "The installations of this station could not be loaded. {reason}"
@@ -39,7 +38,7 @@ TAB_DEVICES_INTRO = ("The loggers of this station: their health (battery, ...) a
                      "that belong to no installation.")
 
 # ---- cards ----------------------------------------------------------------------------------
-# the title of each card (by card name, see v3/cards/__init__.py)
+# the title of each card (by card name, see core/tabpage/cards/__init__.py)
 CARD_TITLES = {
     "gt_timeseries": "Ground temperature",
     "gt_profile": "Ground temperature profile",
@@ -50,10 +49,10 @@ CARD_TITLES = {
 }
 CARD_PLACEHOLDER = "This card is under construction."
 CARD_LOADING = "Loading the data…"      # a card while its tab's data is being loaded
-# the fold under the profile and the trumpet plots (v3/cards/values.py), closed by default
+# the fold under the profile and the trumpet plots (core/tabpage/cards/values.py), closed by default
 VALUES_SHOW = "Show values"
 
-# ---- tab data (v3/cards/data.py) -----------------------------------------------------------------
+# ---- tab data (core/tabpage/cards/data.py) -----------------------------------------------------------------
 TAB_NO_DATA = "No data at this installation between {start} and {end}."
 # Full: the kind of the extra /daily request in the info line (v2: INFO_KIND_PROFILE)
 INFO_KIND_DAILY = "daily, for the profile"
@@ -98,7 +97,7 @@ TRUMPET_YEAR = "Hydrological year (1 August to 31 July)"
 # ({start}, {end}: the record's first and last day with data), TRUMPET_INFO ({period}
 # "2023–2024", {mode} TRUMPET_INFO_MODES of the mode shown) and, when the year is incomplete in
 # that mode, TRUMPET_INCOMPLETE ({coverage}: "86" or a range over the depths, "5–37",
-# v3.plots.trumpet.coverage_text)
+# core.tabpage.plots.trumpet.coverage_text)
 TRUMPET_JOINED = "{who} (joined by depth)"
 TRUMPET_RECORD = "daily data {start} to {end}"
 TRUMPET_INFO = "hydrological year {period} (1 August to 31 July), {mode}"
@@ -127,14 +126,14 @@ TRUMPET_ERROR = "The daily data for the trumpet plot could not be loaded. {reaso
 GENERIC_NO_DATA = "No data at this installation in the chosen period."
 
 # ---- download card (station level, below the tabs) -------------------------------------------
-# v2's wording: the same form, and core.mdb.download / core.mdb.controls.download_file write the messages
-DOWNLOAD_INTRO = _v2.DOWNLOAD_INTRO
-DOWNLOAD_FROM = _v2.DOWNLOAD_FROM
-DOWNLOAD_TO = _v2.DOWNLOAD_TO
-DOWNLOAD_LOGGERS = _v2.DOWNLOAD_LOGGERS
-DOWNLOAD_ALL = _v2.DOWNLOAD_ALL
-DOWNLOAD_BUTTON = _v2.DOWNLOAD_BUTTON
-DOWNLOAD_RUNNING = _v2.DOWNLOAD_RUNNING
+# the v2 page's wording (core/mdb/texts.py): the same form, and core.mdb.download / core.mdb.controls.download_file write the messages
+DOWNLOAD_INTRO = _mdb.DOWNLOAD_INTRO
+DOWNLOAD_FROM = _mdb.DOWNLOAD_FROM
+DOWNLOAD_TO = _mdb.DOWNLOAD_TO
+DOWNLOAD_LOGGERS = _mdb.DOWNLOAD_LOGGERS
+DOWNLOAD_ALL = _mdb.DOWNLOAD_ALL
+DOWNLOAD_BUTTON = _mdb.DOWNLOAD_BUTTON
+DOWNLOAD_RUNNING = _mdb.DOWNLOAD_RUNNING
 
 # ---- Recording devices card (T7) --------------------------------------------------------------
 DEVICES_PICK = "Recording device"

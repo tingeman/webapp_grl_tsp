@@ -14,9 +14,9 @@ import unittest
 from support import config  # noqa: F401  (sets up sys.path and the settings)
 
 from v2 import texts as v2_texts  # noqa: E402
-from v3 import tabs, texts  # noqa: E402
-from v3.cards import card_id, data, devices, gt_profile, gt_timeseries  # noqa: E402
-from v3.plots import timeseries  # noqa: E402
+from core.tabpage import tabs, texts  # noqa: E402
+from core.tabpage.cards import card_id, data, devices, gt_profile, gt_timeseries  # noqa: E402
+from core.tabpage.plots import timeseries  # noqa: E402
 
 from test_v3_borehole import PERIOD, TEKBOX_DAYS, BoreholeCase, sid  # noqa: E402
 from test_v3_compare import AIR, CompareCase  # noqa: E402
