@@ -13,8 +13,9 @@ What is tsp's own (``make_config``):
 - the station list (``catalogue``): tsp's boreholes, by the rules of the v1 page
   (``api_client.stations``: stations with GroundTemperature sensors at or below the surface,
   from the v1 metadata), one entry per station: name = the station identifier, its label as
-  on v1 ("<identifier> · <name>" when the name differs); from ``client.metadata_v1()``
-  (cached), the metadata the page's links are resolved with, so a link costs no request;
+  on v1 ("<identifier> · <name>" when the name differs) and the station's location; from
+  ``client.metadata_v1()`` (cached), the metadata the page's links are resolved with, so a
+  link costs no request;
 - a station's loggers (``entry``): every logger of the station with measurements, from its
   v2 metadata (``Client.station_entry``, cached; the request the tabs need anyway);
 - the period: the last TSP_DEFAULT_YEARS hydrological years (1 August .. today), as v1;
@@ -61,15 +62,20 @@ def catalogue(client: mdb_api.Client) -> list:
     v1 metadata), sorted by identifier:
 
         [{"name": "<identifier>", "label": "<identifier>[ · <name>]",
-          "station_identifiers": ["<identifier>"]}, ...]
+          "station_identifiers": ["<identifier>"],
+          "location": {"lat", "lon", "elevation", "position_quality"} | None}, ...]
 
-    Raises core.mdb.api_client.ApiError (the API, or metadata of an unexpected shape)."""
+    "location": the station's, from the same metadata (``core.mdb.api_client.location``; None
+    if unknown or malformed). Raises core.mdb.api_client.ApiError (the API, or metadata of an
+    unexpected shape)."""
     meta = client.metadata_v1()
     try:
         boreholes = api_client.stations(meta)
     except api_client.ApiError as e:        # logged by api_client.stations
         raise mdb_api.ApiError(mdb_texts.API_INVALID, e.reason) from None
-    return [{"name": b["identifier"], "label": b["label"], "station_identifiers": [b["identifier"]]}
+    locations = mdb_api.station_locations(meta)
+    return [{"name": b["identifier"], "label": b["label"], "station_identifiers": [b["identifier"]],
+             "location": locations.get(b["identifier"])}
             for b in boreholes]
 
 

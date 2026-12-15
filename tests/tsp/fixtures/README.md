@@ -45,6 +45,13 @@ serial, sensor and series name: every column has its sensor; `relative_z` the sa
 columns carry the dev database's ids and no `installation`/`role`, so the fake API gives
 them the metadata's.
 
+Locations: the stations and installations carry a `location` (`{"lat", "lon", "elevation",
+"position_quality"}` or `null`, the shape monitoring_db's metadata has since PLAN_station-map
+T1) with **made-up** coordinates near the sites, not the real positions (`trim_metadata.py`,
+`LOCATIONS`, puts them in on every trim). ILU16013T has none; the boreholes SIS2024-03 and
+SIS2026-02 have their own, different from their station's; every other installation has its
+station's (its effective location, as the API serves it).
+
 Notes on the data:
 
 - QAA2017-03 2021-22 is the year of the owner's pypf poster figure (`plot_trumpets_v3p5.py`,

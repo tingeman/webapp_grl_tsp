@@ -388,7 +388,8 @@ class SelectorTest(PageTestCase):
         """first load: 1 /v1/metadata, then v2 only for NUKI-SIS-M6's station; the warm-up after, one at a time"""
         r = self.masts()
         self.assertEqual([p for p, _ in self.server.requests], ["/mdb/api/v1/metadata"])
-        self.assertEqual(r["masts"]["data"], [{"name": "NUKI-SIS-M6", "station_identifiers": ["NUKI-SIS-M6"]},
+        no_location = [{k: v for k, v in m.items() if k != "location"} for m in r["masts"]["data"]]
+        self.assertEqual(no_location, [{"name": "NUKI-SIS-M6", "station_identifiers": ["NUKI-SIS-M6"]},
                                               {"name": "NUKI-SIS-M7", "station_identifiers": ["NUKI-SIS-M7"]},
                                               {"name": "NUKI-SIS-M9", "station_identifiers": ["NUKI-SIS-M9"]},
                                               {"name": "NUKI-SIS-M12", "station_identifiers": ["NUKI-SIS-M12"]},

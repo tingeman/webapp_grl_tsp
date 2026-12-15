@@ -11,6 +11,8 @@ the column selection), which this module does not import.
     client.masts()                          -> the Nukissiorfiit masts (v1 metadata only)
     client.mast(name)                       -> one mast with its loggers (v2 metadata of its stations)
     client.station_entry(station, name)     -> any station in that shape (tsp's page, PLAN_tsp-tabs T5)
+    location(station or installation item)  -> {"lat", "lon", "elevation", "position_quality"} or None
+    station_locations(meta)                 -> {station identifier: location or None}
     default_logger(mast)                    -> the logger with the latest data
     client.daily(logger, start, end)        -> DailyResult (series: key -> DailySeries)
     client.raw(logger, start, end)          -> RawResult (series: key -> RawSeries)
@@ -87,6 +89,7 @@ from __future__ import annotations
 import dataclasses
 import datetime as dt
 import logging
+import math
 import re
 import threading
 import time
@@ -587,20 +590,23 @@ class Client:
     def masts(self) -> list:
         """The Nukissiorfiit masts, from /api/v1/metadata alone, sorted by mast number:
 
-            [{"name": "NUKI-SIS-M6", "station_identifiers": ["NUKI-SIS-M6"]}, ...]
+            [{"name": "NUKI-SIS-M6", "station_identifiers": ["NUKI-SIS-M6"],
+              "location": {"lat", "lon", "elevation", "position_quality"} | None}, ...]
 
-        Stations: identifier fully matches NUKI_STATION_PATTERN; each is one mast. A mast
+        Stations: identifier fully matches NUKI_STATION_PATTERN; each is one mast; "location"
+        is the station's (``location``; None if unknown or malformed). A mast
         is left out only when the cached v2 metadata of its station is known to have no
         logger with data (this never asks for v2 metadata). Queues the background
         warm-up of the stations' v2 metadata (warm_up). Raises ApiError."""
         meta = self.metadata_v1()
         try:
             groups = self._stations(meta)
+            locations = station_locations(meta)
         except (KeyError, TypeError, ValueError, AttributeError) as e:
             logger.warning("API metadata has an unexpected shape: %s: %s", type(e).__name__, e)
             raise ApiError(texts.API_INVALID, f"metadata shape: {e}") from None
-        masts = [{"name": label, "station_identifiers": [ident]} for label, ident in groups.items()
-                 if not self._known_empty(ident)]
+        masts = [{"name": label, "station_identifiers": [ident], "location": locations.get(ident)}
+                 for label, ident in groups.items() if not self._known_empty(ident)]
         masts.sort(key=lambda m: _mast_sort_key(m["name"]))
         self.warm_up()
         return masts
@@ -608,7 +614,7 @@ class Client:
     def mast(self, name: str):
         """One mast of masts() with its loggers, or None for an unknown name:
 
-            {"name": "NUKI-SIS-M6", "station_identifiers": ["NUKI-SIS-M6"],
+            {"name": "NUKI-SIS-M6", "station_identifiers": ["NUKI-SIS-M6"], "location": ...,
              "loggers": [{"value": "deveui:..." | "serial:<station>:<serial>",
                           "label": "<display name> (<serial or deveui>), <first> to <last>",
                           "station": "<identifier>",
@@ -632,18 +638,25 @@ class Client:
     def station_entry(self, station: str, name: str | None = None) -> dict:
         """One station as a station dropdown entry with its loggers (the shape of ``mast``):
 
-            {"name": name or station, "station_identifiers": [station], "loggers": [...]}
+            {"name": name or station, "station_identifiers": [station],
+             "location": {"lat", "lon", "elevation", "position_quality"} | None,
+             "loggers": [...]}
 
         Loggers (by first measurement) from the station's v2 metadata (cached), those with
-        measurements only (``_station_loggers``). No warm-up of other stations (``mast``
-        adds nuki's). Raises ApiError (also for an unknown station: the API's 404)."""
+        measurements only (``_station_loggers``); "location" the station's from the same
+        metadata (``location``; the installations' are in ``station_model``). No warm-up of
+        other stations (``mast`` adds nuki's). Raises ApiError (also for an unknown station:
+        the API's 404)."""
         try:
-            loggers = _station_loggers(station, self.metadata_v2(station))
+            meta = self.metadata_v2(station)
+            loggers = _station_loggers(station, meta)
+            where = station_locations(meta).get(station)
         except (KeyError, TypeError, ValueError, AttributeError) as e:
             logger.warning("API metadata has an unexpected shape: %s: %s", type(e).__name__, e)
             raise ApiError(texts.API_INVALID, f"metadata shape: {e}") from None
         loggers.sort(key=lambda lg: (lg["first"] or "", lg["value"]))
-        return {"name": name or station, "station_identifiers": [station], "loggers": loggers}
+        return {"name": name or station, "station_identifiers": [station], "location": where,
+                "loggers": loggers}
 
     # ---- measurements ----
 
@@ -859,6 +872,50 @@ def _mast_sort_key(label: str):
     return (0, int(m.group()), label) if m else (1, 0, label)
 
 
+POSITION_QUALITIES = ("Unknown", "Approximate", "Digitized", "GNSS Code", "GNSS Fixed", "GNSS Differential")
+
+
+def _finite(value):
+    """``value`` as a finite float, else None (bools, strings, NaN, inf are not numbers here)."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    value = float(value)
+    return value if math.isfinite(value) else None
+
+
+def location(item) -> dict | None:
+    """The location of a station or installation entry of the metadata (v1 or v2, PLAN_station-map
+    T2), or None:
+
+        {"lat": 66.93947, "lon": -53.67321,          WGS84 degrees, floats
+         "elevation": 25.0 | None,                   metres, a float or None
+         "position_quality": "GNSS Fixed" | None}    the API's text (POSITION_QUALITIES), or None
+
+    None when the entry has no "location" (an API without locations), it is null, or its lat/lon
+    are missing, not numbers or out of range (|lat| <= 90, |lon| <= 180): a bad location is
+    left out, never an error. An elevation that is not a number becomes None, as a
+    position_quality that is not a non-empty string."""
+    raw = item.get("location") if isinstance(item, dict) else None
+    if not isinstance(raw, dict):
+        return None
+    lat, lon = _finite(raw.get("lat")), _finite(raw.get("lon"))
+    if lat is None or lon is None or not -90.0 <= lat <= 90.0 or not -180.0 <= lon <= 180.0:
+        return None
+    quality = raw.get("position_quality")
+    return {"lat": lat, "lon": lon, "elevation": _finite(raw.get("elevation")),
+            "position_quality": quality if isinstance(quality, str) and quality.strip() else None}
+
+
+def station_locations(meta: dict) -> dict:
+    """{station identifier: ``location`` of the station or None} of a metadata payload (v1 or v2;
+    no HTTP). Stations without an identifier are left out."""
+    out = {}
+    for station in (meta.get("stations") if isinstance(meta, dict) else None) or []:
+        if isinstance(station, dict) and station.get("identifier"):
+            out[station["identifier"]] = location(station)
+    return out
+
+
 def _logger_entry(station: str, device: dict):
     serial = (device.get("serial") or "").strip()
     deveui = (device.get("deveui") or "").strip()
@@ -997,9 +1054,14 @@ def station_model(meta: dict, station: str) -> dict:
     (for a dcc.Store; no HTTP):
 
         {"station": "<identifier>",
+         "location": the station's location (``location``: {"lat", "lon", "elevation",
+                     "position_quality"}) or None,
          "installations": [{"identifier", "kind", "name", "label" (name or identifier),
                             "prefix" (picker group: "Borehole SIS2024-03", "Mast", ...),
                             "commissioned_at", "decommissioned_at",
+                            "location" (the installation's effective location as the API
+                            serves it: its own, else the station's; an installation entry
+                            without a valid one gets the station's; None if neither),
                             "loggers": [logger values of the devices with sensors there],
                             "sensors": [sensor, ...]}, ...],
          "devices": [{"id", "value", "label", "display_name", "station", "first", "last",
@@ -1032,6 +1094,7 @@ def station_model(meta: dict, station: str) -> dict:
     (None for a device), sensor_names, timeseries_name, logger (the device's for a device
     item, else None: the caller sets the selected logger))."""
     stations = [s for s in meta.get("stations") or [] if s.get("identifier") == station]
+    station_location = location(stations[0]) if stations else None
     installs = list((stations[0].get("installations") if stations else None) or [])
     installs.sort(key=_installation_sort_key)
 
@@ -1096,6 +1159,7 @@ def station_model(meta: dict, station: str) -> dict:
         installations.append({
             "identifier": ident, "kind": kind, "name": i.get("name"), "label": label, "prefix": prefix,
             "commissioned_at": i.get("commissioned_at"), "decommissioned_at": i.get("decommissioned_at"),
+            "location": location(i) or station_location,
             "loggers": [d["value"] for d in devices if ident in d["installations"]],
             "sensors": sensors,
         })
@@ -1110,7 +1174,8 @@ def station_model(meta: dict, station: str) -> dict:
     rank = {d["value"]: n for n, d in enumerate(devices)}
     for it in series:
         it["loggers"].sort(key=rank.__getitem__)
-    return {"station": station, "installations": installations, "devices": devices, "series": series}
+    return {"station": station, "location": station_location, "installations": installations,
+            "devices": devices, "series": series}
 
 
 def _scope_items(scope, prefix, sensors, station, installation, logger_value) -> list:

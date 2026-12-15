@@ -33,6 +33,11 @@ V1 = "/app/tsp/v1/"
 QAA = "QAA2017-03"
 QAA_LOGGER = "serial:QAA2017-03:A522C4"
 M9 = "NUKI-SIS-M9"
+# made-up locations of the fixtures (tests/tsp/fixtures/trim_metadata.py, LOCATIONS)
+QAA_LOC = {"lat": 70.6012, "lon": -52.1187, "elevation": 41.0, "position_quality": "GNSS Code"}
+M9_LOC = {"lat": 66.9402, "lon": -53.6655, "elevation": 18.0, "position_quality": "GNSS Fixed"}
+SIS2024_03_LOC = {"lat": 66.94071, "lon": -53.66412, "elevation": 17.2, "position_quality": "GNSS Differential"}
+SIS2026_02_LOC = {"lat": 66.94055, "lon": -53.66498, "elevation": 17.6, "position_quality": "GNSS Fixed"}
 BOREHOLES = ["GIOS-ITI", "GIOS-SIS", "ILU16013T", "KAN-OBO-B", "KAN2005-01", "NUKI-SIS-M9", "QAA2017-03"]
 
 
@@ -186,7 +191,7 @@ class ConfigTest(unittest.TestCase):
         c = mdb_api.Client(**config.client_args(support.settings(support.api_url(api))))
         entries = tabs_page.catalogue(c)
         self.assertEqual([e["name"] for e in entries], BOREHOLES)
-        self.assertEqual(entries[-1], {"name": QAA, "label": QAA, "station_identifiers": [QAA]})
+        self.assertEqual(entries[-1], {"name": QAA, "label": QAA, "station_identifiers": [QAA], "location": QAA_LOC})
         self.assertIs(c.metadata_v1(), c.metadata_v1())
         self.assertEqual(len(support.requests_to(api, "metadata")), 1)
         entry = tabs_page.entry(c, M9)
@@ -194,6 +199,25 @@ class ConfigTest(unittest.TestCase):
         self.assertEqual([lg["value"] for lg in entry["loggers"]],
                          ["deveui:feedbeefcafe0001", "serial:NUKI-SIS-M9:12215"])     # by first measurement
         self.assertEqual([p["station"] for p in support.requests_to(api, "v2metadata")], [M9])
+
+    def test_locations(self):
+        """the catalogue carries each station's location (None for ILU16013T), the entry and the model M9's and its installations' (own or the station's); no extra request"""
+        api = support.api()
+        c = mdb_api.Client(**config.client_args(support.settings(support.api_url(api))))
+        locs = {e["name"]: e["location"] for e in tabs_page.catalogue(c)}
+        self.assertEqual(locs[QAA], QAA_LOC)
+        self.assertEqual(locs[M9], M9_LOC)
+        self.assertIsNone(locs["ILU16013T"])
+        self.assertEqual(sum(loc is not None for loc in locs.values()), len(BOREHOLES) - 1)
+        self.assertEqual(tabs_page.entry(c, M9)["location"], M9_LOC)
+        model = c.station_model(M9)
+        self.assertEqual(model["location"], M9_LOC)
+        self.assertEqual({i["identifier"]: i["location"] for i in model["installations"]},
+                         {"SIS2024-03": SIS2024_03_LOC, "SIS2026-02": SIS2026_02_LOC, "NUKI-SIS-M9-MAST": M9_LOC})
+        self.assertEqual(c.station_model("GIOS-ITI")["installations"][0]["location"],
+                         locs["GIOS-ITI"])     # GIOS2023-07: the station's
+        self.assertEqual(len(support.requests_to(api, "metadata")), 1)
+        self.assertEqual([p["station"] for p in support.requests_to(api, "v2metadata")], [M9, "GIOS-ITI"])
 
 
 # ---- the page in a browser -----------------------------------------------------------------

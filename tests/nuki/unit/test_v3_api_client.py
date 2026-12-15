@@ -183,6 +183,66 @@ class StationModelTest(V3ClientCase):
         self.assertEqual((str(cm.exception), len(logs.records)), (texts.API_INVALID, 1))
 
 
+# ---- locations (PLAN_station-map T2) --------------------------------------------------------------
+
+def fixture_loc(lat, lon, elevation, quality):
+    return {"lat": lat, "lon": lon, "elevation": elevation, "position_quality": quality}
+
+
+M9_LOC = fixture_loc(66.9405, -53.6601, 18.0, "GNSS Fixed")       # make_fixtures.LOCATIONS (made up)
+SIS2024_03_LOC = fixture_loc(66.94083, -53.65977, 17.1, "GNSS Differential")
+SIS2026_02_LOC = fixture_loc(66.94031, -53.66052, 17.9, "GNSS Fixed")
+
+
+class LocationTest(V3ClientCase):
+    def paths(self):
+        return [path[path.index("/api/"):] for path, _ in self.server.requests]
+
+    def test_model_locations(self):
+        """M9's model: the station's location; the boreholes their own, the mast the station's; one request"""
+        m = self.model()
+        self.assertEqual(m["location"], M9_LOC)
+        self.assertEqual({i["identifier"]: i["location"] for i in m["installations"]},
+                         {"SIS2024-03": SIS2024_03_LOC, "SIS2026-02": SIS2026_02_LOC, MAST_M9: M9_LOC})
+        self.assertEqual(self.paths(), ["/api/v2/metadata"])
+
+    def test_model_without_location(self):
+        """NUKI-SIS-M12 has no location: None for the station and its installations"""
+        m = self.model("NUKI-SIS-M12")
+        self.assertIsNone(m["location"])
+        self.assertEqual([i["location"] for i in m["installations"]], [None, None])
+
+    def test_masts_locations(self):
+        """masts(): each mast carries its station's location (None for M12), from the v1 metadata alone"""
+        masts = self.client.masts()
+        locs = {m["name"]: m["location"] for m in masts}
+        self.assertEqual(locs["NUKI-SIS-M9"], M9_LOC)
+        self.assertIsNone(locs["NUKI-SIS-M12"])
+        self.assertEqual(locs["NUKI-SIS-M13"], fixture_loc(66.9198, -53.6247, None, "Approximate"))
+        self.assertEqual(self.paths(), ["/api/v1/metadata"])
+
+    def test_mast_entry_location(self):
+        """mast() / station_entry(): the station's location from its v2 metadata; no extra request"""
+        entry = self.client.mast("NUKI-SIS-M9")
+        self.assertEqual(entry["location"], M9_LOC)
+        self.assertEqual(self.paths(), ["/api/v1/metadata", "/api/v2/metadata"])
+        self.assertEqual(self.client.station_entry("NUKI-SIS-M12")["location"], None)
+        self.model()        # the cached v2 metadata of M9: no request
+        self.assertEqual(self.paths(), ["/api/v1/metadata", "/api/v2/metadata", "/api/v2/metadata"])
+
+    def test_malformed_fixture_location(self):
+        """a malformed location in the served metadata is left out (None), the station still listed"""
+        for st in self.server.fixtures["metadata"]["stations"]:
+            if st["identifier"] == M9:
+                st["location"] = {"lat": "north", "lon": -53.6}
+                next(i for i in st["installations"] if i["identifier"] == "SIS2024-03")["location"] = {"lat": 66.9}
+        masts = {m["name"]: m for m in self.client.masts()}
+        self.assertIsNone(masts["NUKI-SIS-M9"]["location"])
+        m = self.model()
+        self.assertIsNone(m["location"])
+        self.assertIsNone(next(i for i in m["installations"] if i["identifier"] == "SIS2024-03")["location"])
+
+
 # ---- installation fetches ------------------------------------------------------------------------
 
 def ground_devices(series):

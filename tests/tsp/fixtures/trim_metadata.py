@@ -10,7 +10,8 @@ token needed), then run it on the workstation:
 
 Kept: the stations of STATIONS (by identifier), their recording devices, the sensors of those
 devices and the time series of those sensors, entries exactly as served (v2: with
-first/last_measurement_time); ``sensor_types`` is the sorted set of the kept sensors' types.
+first/last_measurement_time), except the stations' and installations' "location": replaced by
+the made-up ones of LOCATIONS (so a new trim keeps them, and no real position gets in); ``sensor_types`` is the sorted set of the kept sensors' types.
 Both files are written compact (no indentation). Update tests/tsp/fixtures/README.md (source,
 date) after a new trim.
 
@@ -33,13 +34,44 @@ STATIONS = ["QAA2017-03", "GIOS-ITI", "KAN-OBO-B", "ILU16013T", "KAN2005-01", "N
 OUT = {"v1": "metadata.json", "v2": "metadata_v2.json"}
 
 
+def loc(lat, lon, elevation=None, quality=None):
+    return {"lat": lat, "lon": lon, "elevation": elevation, "position_quality": quality}
+
+
+# Locations (PLAN_station-map T2): MADE-UP coordinates near the real sites, never the served
+# ones (no real positions in the fixtures, roadmap R24). ILU16013T has none; the boreholes of
+# NUKI-SIS-M9 have their own (INSTALLATION_LOCATIONS), every other installation the station's
+# (its effective location, as the API serves it).
+LOCATIONS = {
+    "QAA2017-03": loc(70.6012, -52.1187, 41.0, "GNSS Code"),
+    "GIOS-ITI": loc(69.2471, -51.0623, 32.5, "GNSS Fixed"),
+    "KAN-OBO-B": loc(67.0153, -50.6894, None, "Approximate"),
+    "ILU16013T": None,
+    "KAN2005-01": loc(66.9921, -50.9318, 210.0, "Digitized"),
+    "NUKI-SIS-M9": loc(66.9402, -53.6655, 18.0, "GNSS Fixed"),
+    "GIOS-SIS": loc(66.9618, -53.7012, 35.0, "Unknown"),
+}
+INSTALLATION_LOCATIONS = {
+    "SIS2024-03": loc(66.94071, -53.66412, 17.2, "GNSS Differential"),
+    "SIS2026-02": loc(66.94055, -53.66498, 17.6, "GNSS Fixed"),
+}
+
+
+def with_locations(station: dict) -> dict:
+    """The station entry with the made-up "location" of LOCATIONS, its installations with theirs."""
+    where = LOCATIONS.get(station["identifier"])
+    return dict(station, location=where,
+                installations=[dict(i, location=INSTALLATION_LOCATIONS.get(i["identifier"], where))
+                               for i in station.get("installations") or []])
+
+
 def trim(meta: dict, stations=STATIONS) -> dict:
     """The metadata of ``stations`` only (see the module docstring)."""
     by_ident = {s["identifier"]: s for s in meta["stations"]}
     missing = [s for s in stations if s not in by_ident]
     if missing:
         raise SystemExit(f"not in the metadata: {', '.join(missing)}")
-    kept = [by_ident[s] for s in stations]
+    kept = [with_locations(by_ident[s]) for s in stations]
     station_ids = {s["id"] for s in kept}
     devices = [d for d in meta["recording_devices"] if d["station_id"] in station_ids]
     device_ids = {d["id"] for d in devices}

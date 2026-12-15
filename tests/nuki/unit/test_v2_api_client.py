@@ -380,7 +380,9 @@ class CatalogueTest(ClientTestCase):
             with self.assertLogs("nuki.v2.api", "WARNING") as logs:
                 masts = client.masts()
             nine = [m for m in masts if m["name"] == "NUKI-SIS-M9"]
-            self.assertEqual(nine, [{"name": "NUKI-SIS-M9", "station_identifiers": ["NUKI-SIS-M9"]}])
+            self.assertEqual(nine, [{"name": "NUKI-SIS-M9", "station_identifiers": ["NUKI-SIS-M9"],
+                                     "location": nine[0]["location"]}])
+            self.assertIsNotNone(nine[0]["location"])           # NUKI-SIS-M9's, not M90's (none)
             self.assertEqual(client.mast("NUKI-SIS-M9")["station_identifiers"], ["NUKI-SIS-M9"])
             self.assertTrue(any("NUKI-SIS-M9" in m and "NUKI-SIS-M90" in m for m in logs.output), logs.output)
         self.assertNotIn({"station": "NUKI-SIS-M90"}, self.api_requests("v2/metadata"))
@@ -400,7 +402,9 @@ class CatalogueTest(ClientTestCase):
     def test_custom_pattern(self):
         """a custom station pattern applies (fullmatch); a mast name without the prefix is kept"""
         c = Client(self.root_url, station_pattern=r"QAA\d{4}-01", start_thread=ManualThreads())
-        self.assertEqual(c.masts(), [{"name": "QAA2017-01", "station_identifiers": ["QAA2017-01"]}])
+        self.assertEqual(c.masts(), [{"name": "QAA2017-01", "station_identifiers": ["QAA2017-01"],
+                                      "location": {"lat": 70.5866, "lon": -52.0911, "elevation": 55.0,
+                                                   "position_quality": "GNSS Code"}}])
         self.assertEqual([lg["value"] for lg in c.mast("QAA2017-01")["loggers"]], ["serial:QAA2017-01:A522C6"])
         self.assertEqual(Client(self.root_url, station_pattern="NOPE", start_thread=ManualThreads()).masts(), [])
 

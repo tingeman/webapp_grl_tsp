@@ -65,10 +65,11 @@ class MetadataTest(StubTestCase):
         body = self.ok("/mdb/api/v1/metadata")
         self.assertEqual(set(body), {"stations", "recording_devices", "sensors", "timeseries", "sensor_types"})
         self.assertEqual(set(body["stations"][0]),
-                         {"id", "identifier", "name", "previous_identifiers", "projects", "installations"})
+                         {"id", "identifier", "name", "previous_identifiers", "projects", "installations", "location"})
         self.assertEqual(set(body["stations"][0]["installations"][0]),
                          {"identifier", "kind", "name", "commissioned_at", "decommissioned_at",
-                          "previous_identifiers", "details"})
+                          "previous_identifiers", "details", "location"})
+        self.assertEqual(set(body["stations"][0]["location"]), {"lat", "lon", "elevation", "position_quality"})
         self.assertEqual(set(body["recording_devices"][0]),
                          {"id", "deveui", "display_name", "serial", "station_id", "station_identifier"})
         self.assertEqual(set(body["sensors"][0]),

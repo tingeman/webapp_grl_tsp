@@ -33,6 +33,9 @@ page comes from the name):
 
 The stations 6 and 7 are not Nukissiorfiit masts: the station pattern filters them out.
 
+Locations (LOCATIONS, INSTALLATION_LOCATIONS): made-up coordinates near the real sites; NUKI-SIS-M12
+has none, the boreholes of NUKI-SIS-M9 have their own, every other installation the station's.
+
 Installations (see INSTALLATIONS; listed by identifier, as the API does): each station has a
 borehole, named after the old station identifier (also in the station's previous_identifiers),
 and each Nukissiorfiit station a mast "<station>-MAST". NUKI-SIS-M9 has two boreholes:
@@ -90,6 +93,27 @@ INSTALLATIONS = {
     5: [installation("SIS2024-05", "borehole"), installation("NUKI-SIS-M13-MAST", "mast")],
     6: [installation("QAA2017-01", "borehole")],
     7: [installation("GIOS-SIS", "borehole")],
+}
+# Locations (PLAN_station-map T2): MADE-UP coordinates near the real sites (not the real
+# positions), in the API's shape {"lat", "lon", "elevation", "position_quality"} or None.
+# NUKI-SIS-M12 has none. An installation carries its effective location, as the API serves
+# it: its own (INSTALLATION_LOCATIONS: the two boreholes of NUKI-SIS-M9), else the station's.
+def loc(lat, lon, elevation=None, quality=None):
+    return {"lat": lat, "lon": lon, "elevation": elevation, "position_quality": quality}
+
+
+LOCATIONS = {
+    1: loc(66.9311, -53.6402, 12.0, "GNSS Fixed"),
+    2: loc(66.9287, -53.6519, 24.5, "GNSS Fixed"),
+    3: loc(66.9405, -53.6601, 18.0, "GNSS Fixed"),
+    4: None,
+    5: loc(66.9198, -53.6247, None, "Approximate"),
+    6: loc(70.5866, -52.0911, 55.0, "GNSS Code"),
+    7: loc(66.9622, -53.7033, 30.0, "Digitized"),
+}
+INSTALLATION_LOCATIONS = {
+    "SIS2024-03": loc(66.94083, -53.65977, 17.1, "GNSS Differential"),
+    "SIS2026-02": loc(66.94031, -53.66052, 17.9, "GNSS Fixed"),
 }
 # The borehole of each device's ground temperature sensors where the station has several
 BOREHOLES = {20: "SIS2024-03", 30: "SIS2026-02"}
@@ -204,7 +228,9 @@ def build():
     nulls_last = lambda v: (v is None, v or "")  # noqa: E731
     metadata = {
         "stations": [{"id": sid, "identifier": ident, "name": name, "previous_identifiers": previous,
-                      "projects": projects, "installations": sorted(INSTALLATIONS[sid], key=lambda i: i["identifier"])}
+                      "projects": projects, "location": LOCATIONS[sid],
+                      "installations": [dict(i, location=INSTALLATION_LOCATIONS.get(i["identifier"], LOCATIONS[sid]))
+                                        for i in sorted(INSTALLATIONS[sid], key=lambda i: i["identifier"])]}
                      for sid, ident, name, previous, projects in sorted(STATIONS, key=lambda s: (s[1], s[0]))],
         "recording_devices": sorted(devices, key=lambda d: (nulls_last(d["deveui"]), d["id"])),
         "sensors": sorted(sensors, key=lambda s: (nulls_last(s["recording_device_deveui"]), s["name"], s["id"])),
