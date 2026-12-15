@@ -60,6 +60,12 @@ Status: **approved (2026-12-15)**. Roadmap: R6 (map insert), R30 (station header
 - Agent: implementer.
 - Deployment impact: new env variable `DATAFORSYNINGEN_TOKEN` for both apps: dtu_sus_web_server's secret env files (vault) and templates.
 
+### T4b. Dev: the token for the tsp dev container (added 2026-12-15; compose change, flagged here)
+- Why: the tsp dev container gets its settings only from `compose.develop.yml`'s `environment`; the token must not go into a committed file.
+- Change: `compose.develop.yml` service `webapp_grl_tsp`: `env_file: [{path: ./secrets/webapp_grl_tsp.dev.env, required: false}]` (gitignored like nuki's; the file is optional, so nothing changes without it). The compose file's header comment and CROSS_REPO_DEV_README.md say so. nuki needs no change: its dev env files take `DATAFORSYNINGEN_TOKEN=`.
+- Deployment impact: none (dev only; the production compose is in dtu_sus_web_server).
+- Agent: you (main session).
+
 ### T5. Review and docs
 - Files: CLAUDE.md, README, roadmap.
 - Agent: you (main session).
