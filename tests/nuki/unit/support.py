@@ -23,6 +23,8 @@ from unittest import mock
 
 TESTS_DIR = Path(__file__).resolve().parent.parent
 APP_DIR = Path(os.environ.get("NUKI_APP_DIR", "/app/apps/nuki"))
+# the shared modules nuki's pages use (core/mdb/, PLAN_tsp-tabs T1): /app/core/mdb in the image
+CORE_MDB_DIR = APP_DIR.parent.parent / "core" / "mdb"
 for p in (str(TESTS_DIR), str(APP_DIR)):
     if p not in sys.path:
         sys.path.insert(0, p)

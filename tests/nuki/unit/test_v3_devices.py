@@ -14,7 +14,8 @@ import unittest
 from test_v3_borehole import PERIOD, TEKBOX_DAYS, BoreholeCase, sid  # noqa: E402
 from test_v3_page import ALL_M9, CAMPBELL_M9, M9, TEKBOX_M9, components, text_of  # noqa: E402
 
-from v2 import api_client, texts as v2_texts  # noqa: E402
+from core.mdb import api_client  # noqa: E402
+from v2 import texts as v2_texts  # noqa: E402
 from v3 import tabs, texts  # noqa: E402
 from v3.cards import card_id, data, devices  # noqa: E402
 

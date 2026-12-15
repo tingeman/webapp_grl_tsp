@@ -7,7 +7,7 @@ import os
 
 from flask import Flask
 
-from config import settings
+from config import client_args, settings
 
 DEBUG = settings.DEBUG
 
@@ -25,9 +25,9 @@ server = Flask(__name__)
 
 import v2  # noqa: E402
 import v3  # noqa: E402
-from v2 import api_client  # noqa: E402
+from core.mdb import api_client  # noqa: E402
 
-client = api_client.Client.from_settings(settings)
+client = api_client.Client(**client_args(settings))
 v2_app = v2.create_app(server, client=client)
 v3_app = v3.create_app(server, client=client)     # after v2 (see v3/__init__.py, "Routing")
 

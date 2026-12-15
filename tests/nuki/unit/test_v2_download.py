@@ -1,11 +1,11 @@
-"""Unit tests of the Excel download of the phase 2 page (apps/nuki/v2/download.py and its callbacks,
+"""Unit tests of the Excel download of the phase 2 page (core/mdb/download.py and its callbacks,
 docs/archive/PLAN_api-v2_COMPLETE.md, T12): the workbook opened with openpyxl (sheet names, headers, row
 counts and values against the stub monitoring_db API's own /raw and /daily answers for the
 fixtures), the request pattern (one logger after the other, at most max_parallel in flight, no
 request for a logger outside the years), the time budget (a slow stub and a small budget: no
-chunk is started after it, and the "too large" text), sheet names (at most 31 characters,
-unique), the filename, the checklists and year selectors, and the download callback over HTTP
-(dcc.send_bytes data). Fixtures: tests/nuki/fixtures/make_fixtures.py. Each test's docstring is its
+chunk is started after it, and the "too large" text), the checklists and year selectors,
+and the download callback over HTTP (dcc.send_bytes data). Sheet names, the filename and the
+year span (no API) are tested in tests/core/unit/test_mdb_download.py. Fixtures: tests/nuki/fixtures/make_fixtures.py. Each test's docstring is its
 name in the test output ("unit: v2_download: <docstring>")."""
 import base64
 import datetime as dt
@@ -19,8 +19,9 @@ from test_v2_page import CAMPBELL_M6, TEKBOX_M6, PageTestCase, text_of
 
 import app  # noqa: E402
 import v2  # noqa: E402
-from v2 import api_client, callbacks, download, texts  # noqa: E402
-from v2.api_client import Client  # noqa: E402
+from core.mdb import api_client, controls, download  # noqa: E402
+from core.mdb.api_client import Client  # noqa: E402
+from v2 import texts  # noqa: E402
 
 TEKBOX_M9 = "deveui:feedbeefcafe0001"          # device 20, NUKI-SIS-M9, 2024-10-14..18
 CAMPBELL_M9 = "serial:NUKI-SIS-M9:12215"       # device 30, NUKI-SIS-M9, 2026-09-19..23
@@ -60,7 +61,7 @@ class DownloadCase(ApiTestCase):
     def setUp(self):
         super().setUp()
         self.set_settings(backend_api_daily_chunk_years=3)
-        self.client = Client.from_settings(config.settings, start_thread=ManualThreads())
+        self.client = Client(**config.client_args(config.settings), start_thread=ManualThreads())
         self.catalogue = [self.client.mast(m["name"]) for m in self.client.masts()]
         self.server.requests.clear()
         self.server.max_in_flight = 0
@@ -281,63 +282,6 @@ class RequestTest(DownloadCase):
         self.assertEqual(len(self.measurements()), 3)
 
 
-# ---- names and selection (no API) ------------------------------------------------------------
-
-def _lg(display, ident, value=None, first="2026-01-01T00:00:00Z", last="2026-02-01T00:00:00Z"):
-    return {"value": value or f"deveui:{ident}", "label": f"{display} ({ident}), {first[:10]} to {last[:10]}",
-            "station": "S", "first": first, "last": last}
-
-
-class NamesTest(unittest.TestCase):
-    def test_sheet_names_catalogue(self):
-        """sheet names of the fixture loggers: the short label, or display name + last 8 of a long deveui"""
-        names = download.sheet_names([_lg("Tekbox_TBSL1_3", "feedbeefcafe0002"), _lg("CR300_M6", "12096")])
-        self.assertEqual(list(names.values()), [("Tekbox_TBSL1_3 cafe0002 full", "Tekbox_TBSL1_3 cafe0002 daily"),
-                                                ("CR300_M6 (12096) full", "CR300_M6 (12096) daily")])
-
-    def test_sheet_names_limit_unique(self):
-        """sheet names are at most 31 characters, unique without case, not "Info", without the characters Excel forbids, for long, equal and odd labels"""
-        loggers = [_lg("A very long display name of a logger [x]", "0123456789abcdef", "v1"),
-                   _lg("A very long display name of a logger [x]", "0123456789abcdef", "v2"),
-                   _lg("A very long display name of a logger [y]", "fedcba9876543210", "v3"),
-                   _lg("same", "1", "v4"), _lg("SAME", "1", "v5"), _lg("Info", "", "v6"),
-                   {"value": "v7", "label": "x:y/z*?", "station": "S"},
-                   {"value": "v8", "label": "", "station": "S"}]
-        loggers[5]["label"] = "Info"
-        names = download.sheet_names(loggers)
-        flat = [n for pair in names.values() for n in pair]
-        self.assertEqual(len(flat), 2 * len(loggers))
-        for n in flat:
-            self.assertLessEqual(len(n), 31, n)
-            self.assertNotRegex(n, r"[\[\]:*?/\\]")
-            self.assertTrue(n.endswith((" full", " daily")))
-        lowered = [n.lower() for n in flat] + ["info"]
-        self.assertEqual(len(set(lowered)), len(lowered))
-        # and openpyxl accepts them in one workbook
-        wb = openpyxl.Workbook(write_only=True)
-        for n in ["Info"] + flat:
-            wb.create_sheet(n)
-        wb.save(io.BytesIO())
-
-    def test_filename(self):
-        """filename nuki_<mast>_<from>-<to>.xlsx with safe characters only"""
-        self.assertEqual(download.filename("NUKI-SIS-M6", 2025, 2026), "nuki_NUKI-SIS-M6_2025-2026.xlsx")
-        self.assertEqual(download.filename("Mast 9 / Ø ../x", 2024, 2024), "nuki_Mast_9_x_2024-2024.xlsx")
-        self.assertEqual(download.filename("", 2024, 2025), "nuki_mast_2024-2025.xlsx")
-
-    def test_years(self):
-        """year span and loggers in the years: calendar years clipped to each logger's period"""
-        a = _lg("A", "1", first="2024-10-14T00:00:00Z", last="2024-10-18T21:00:00Z")
-        b = _lg("B", "2", first="2025-12-30T00:00:00Z", last="2026-10-05T21:00:00Z")
-        self.assertEqual(download.year_span([a, b]), (2024, 2026))
-        self.assertIsNone(download.year_span([]))
-        self.assertEqual(download.in_years([a, b], 2026, 2026), [(b, dt.date(2026, 1, 1), dt.date(2026, 10, 5))])
-        self.assertEqual(download.in_years([a, b], 2024, 2025),
-                         [(a, dt.date(2024, 10, 14), dt.date(2024, 10, 18)),
-                          (b, dt.date(2025, 12, 30), dt.date(2025, 12, 31))])
-        self.assertEqual(download.in_years([a, b], 2023, 2023), [])
-
-
 # ---- page ---------------------------------------------------------------------------------------
 
 class PageDownloadTest(PageTestCase):
@@ -403,7 +347,7 @@ class PageDownloadTest(PageTestCase):
         data = r["download-file"]["data"]
         self.assertEqual(data["filename"], "nuki_NUKI-SIS-M6_2026-2026.xlsx")
         self.assertTrue(data["base64"])
-        self.assertEqual(data["type"], callbacks.XLSX_TYPE)
+        self.assertEqual(data["type"], controls.XLSX_TYPE)
         wb = open_xlsx(base64.b64decode(data["content"]))
         self.assertEqual(wb.sheetnames, M6_SHEETS)
         self.assertIn("nuki_NUKI-SIS-M6_2026-2026.xlsx", text_of(r["download-message"]["children"]))

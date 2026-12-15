@@ -13,7 +13,8 @@ import unittest
 
 from support import config  # noqa: F401  (sets up sys.path and the settings)
 
-from v2 import api_client, texts as v2_texts  # noqa: E402
+from core.mdb import api_client  # noqa: E402
+from v2 import texts as v2_texts  # noqa: E402
 from v3 import tabs, texts  # noqa: E402
 from v3.cards import data, generic_lines  # noqa: E402
 from v3.plots import lines  # noqa: E402

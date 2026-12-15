@@ -18,8 +18,9 @@ from support import APP_DIR, ApiTestCase, ManualThreads, config, fake_api
 
 import app  # noqa: E402  (the production server)
 import v2  # noqa: E402
-from v2 import api_client, callbacks, figures, texts  # noqa: E402
-from v2.api_client import Client  # noqa: E402
+from core.mdb import api_client, controls, figures  # noqa: E402
+from core.mdb.api_client import Client  # noqa: E402
+from v2 import callbacks, texts  # noqa: E402
 
 TEKBOX_M6 = "deveui:feedbeefcafe0002"          # device 10, 2026-09-01..05
 CAMPBELL_M6 = "serial:NUKI-SIS-M6:12096"        # device 11, 2026-10-01..05
@@ -82,7 +83,7 @@ class PageTestCase(ApiTestCase):
         super().setUp()
         self.set_settings(backend_api_daily_chunk_years=3)
         self.background = ManualThreads()       # the client's background worker runs only when a test says so
-        self.client = Client.from_settings(config.settings, start_thread=self.background)
+        self.client = Client(**config.client_args(config.settings), start_thread=self.background)
         self.dash = v2.create_app(Flask("v2test"), client=self.client)
         self.http = self.dash.server.test_client()
 
@@ -563,11 +564,11 @@ class DataTest(PageTestCase):
                          [("2025-10-06T00:00:00Z", "2026-10-05T23:59:59Z")])
         self.assertEqual(view["range"], ["2025-10-06T00:00:00+00:00", "2026-10-05T23:59:59+00:00"])
         self.assertIn(texts.INFO_FULL_LIMIT, text_of(info))
-        lo, hi, limited = callbacks.full_period(dt.date(2025, 10, 6), dt.date(2026, 10, 5))
+        lo, hi, limited = controls.full_period(dt.date(2025, 10, 6), dt.date(2026, 10, 5))
         self.assertEqual((lo, limited), (dt.date(2025, 10, 6), False))       # exactly one year
-        lo, hi, limited = callbacks.full_period(dt.date(2027, 1, 1), dt.date(2028, 2, 28))
+        lo, hi, limited = controls.full_period(dt.date(2027, 1, 1), dt.date(2028, 2, 28))
         self.assertEqual((lo, limited), (dt.date(2027, 3, 1), True))         # 29 Feb 2027 does not exist
-        lo, hi, limited = callbacks.full_period(dt.date(2023, 1, 1), dt.date(2024, 6, 30))
+        lo, hi, limited = controls.full_period(dt.date(2023, 1, 1), dt.date(2024, 6, 30))
         self.assertEqual((lo, limited), (dt.date(2023, 7, 1), True))         # 366 days (leap year)
 
     def test_full_thinned(self):
@@ -660,13 +661,13 @@ class ZoomTest(PageTestCase):
     def test_zoom_target(self):
         """zoom_target reads the x range of any matched row, autorange, and ignores y-only changes"""
         utc = dt.timezone.utc
-        self.assertEqual(callbacks.zoom_target({"xaxis5.range[0]": "2026-10-02 06:00", "xaxis5.range[1]": "2026-10-02T03:00Z"}),
+        self.assertEqual(controls.zoom_target({"xaxis5.range[0]": "2026-10-02 06:00", "xaxis5.range[1]": "2026-10-02T03:00Z"}),
                          (dt.datetime(2026, 10, 2, 3, tzinfo=utc), dt.datetime(2026, 10, 2, 6, tzinfo=utc)))
-        self.assertEqual(callbacks.zoom_target({"xaxis2.range": ["2026-10-02", "2026-10-03"]})[1],
+        self.assertEqual(controls.zoom_target({"xaxis2.range": ["2026-10-02", "2026-10-03"]})[1],
                          dt.datetime(2026, 10, 3, tzinfo=utc))
-        self.assertEqual(callbacks.zoom_target({"xaxis3.autorange": True}), "overview")
-        self.assertIsNone(callbacks.zoom_target({"yaxis.range[0]": 0, "yaxis.range[1]": 1}))
-        self.assertIsNone(callbacks.zoom_target(None))
+        self.assertEqual(controls.zoom_target({"xaxis3.autorange": True}), "overview")
+        self.assertIsNone(controls.zoom_target({"yaxis.range[0]": 0, "yaxis.range[1]": 1}))
+        self.assertIsNone(controls.zoom_target(None))
 
 
 class PanTest(PageTestCase):

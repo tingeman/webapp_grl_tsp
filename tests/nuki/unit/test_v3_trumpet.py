@@ -21,8 +21,9 @@ from dash import no_update
 
 from support import config  # noqa: F401  (sets up sys.path and the settings)
 
-from v2 import api_client, figures, join, texts as v2_texts  # noqa: E402
-from v2 import profile as v2_profile  # noqa: E402
+from core.mdb import api_client, figures, join  # noqa: E402
+from v2 import texts as v2_texts  # noqa: E402
+from core.mdb import profile as mdb_profile  # noqa: E402
 from v3 import texts  # noqa: E402
 from v3.cards import data, gt_profile, gt_timeseries, trumpet  # noqa: E402
 from v3.plots import trumpet as tr  # noqa: E402
@@ -713,8 +714,8 @@ class BandTest(TrumpetCase):
         year = self.trumpet_part(BH)["default"]
         first, last = store["first"], store["first"] + store["n"] - 1
         self.assertEqual(gt_profile.day_marker(None, store),
-                         dict(figures.day_marker(v2_profile.day_text(last)), name=gt_profile.MARKER_NAME))
-        self.assertEqual(gt_profile.day_marker(first - 10, store)["x0"], f"{v2_profile.day_text(first)} 00:00:00")
+                         dict(figures.day_marker(mdb_profile.day_text(last)), name=gt_profile.MARKER_NAME))
+        self.assertEqual(gt_profile.day_marker(first - 10, store)["x0"], f"{mdb_profile.day_text(first)} 00:00:00")
         self.assertIsNone(gt_profile.day_marker(None, None))
         drawn = with_marks(fig, view, None, store, year)
         shapes = drawn["layout"]["shapes"]

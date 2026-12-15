@@ -9,7 +9,9 @@ to the new ones (add_legacy_redirects).
 
 The package is imported as ``v2`` (app/ is the module root: WORKDIR /app in the image, /app on
 sys.path in the unit tests). Its modules import each other relatively, so their names
-(layout, callbacks, texts) cannot collide with top-level modules of app/.
+(layout, callbacks, texts) cannot collide with top-level modules of app/. The API client,
+figures, join, profile, download and the plain callback helpers are in the shared package
+core/mdb/ (PLAN_tsp-tabs T1).
 
 Static files: app/v2/assets/ (Bootstrap 5.3.8 CSS, vendored, style.css, and profile.js,
 the date tooltip of the profile's day slider), served by this
@@ -25,7 +27,9 @@ from pathlib import Path
 from dash import Dash
 from flask import abort, redirect, send_from_directory
 
-from . import api_client, callbacks, layout, texts
+from core.mdb import api_client
+
+from . import callbacks, layout, texts
 
 URL_PREFIX = "/app/nuki/"
 OLD_PREFIX = "/app/nuki/v2/"      # served the page before the switch-over; redirects only
@@ -89,7 +93,7 @@ def create_app(server, client: api_client.Client | None = None) -> Dash:
     client (default: one from config.settings)."""
     if client is None:
         import config       # app/config.py (top-level module); reads the env file at import
-        client = api_client.Client.from_settings(config.settings)
+        client = api_client.Client(**config.client_args(config.settings))
     dash_app = Dash(
         __name__,
         server=server,

@@ -2,7 +2,7 @@
 card (day slider, envelope choice, drawn in the browser), from the tab's daily data
 (``v3.plots.profile``).
 
-Data: ``store_part(loaded)`` makes the profile store (v2.profile.store_data plus the drawing
+Data: ``store_part(loaded)`` makes the profile store (core.mdb.profile.store_data plus the drawing
 template, ``v3.plots.profile.store``) and the slider setup (v2's ``profile_setup`` as plain
 data) from ``loaded.daily``: the load's /daily in Daily mode; in Full mode the extra /daily of
 the loaded range, which the loader fetches because this card says ``NEEDS_DAILY`` (as v2
@@ -70,9 +70,9 @@ import math
 import dash_bootstrap_components as dbc
 from dash import MATCH, Input, Output, State, dcc, html
 
-from v2 import api_client, figures
+from core.mdb import api_client, figures
+from core.mdb import profile as mdb_profile
 from v2 import layout as v2_layout
-from v2 import profile as v2_profile
 from v2 import texts as v2_texts
 
 from .. import texts
@@ -144,7 +144,7 @@ def store_part(loaded: data.Loaded) -> dict:
     req = loaded.req
     scope = [req.scope, req.logger_value]
     if loaded.daily is None:
-        store = v2_profile.empty(scope, loaded.daily_error)
+        store = mdb_profile.empty(scope, loaded.daily_error)
     else:
         source = v2_texts.HEADING_SEP.join([req.label, data.who(req, loaded.loggers if req.logger is None else None)])
         store = profile.store(api_client.ground_temperature(loaded.daily), scope, revision=loaded.revision,
@@ -190,7 +190,7 @@ def value_table(day, envelope, store) -> tuple | None:
         if all(v is None for v in vals):
             continue
         rows.append([f"{abs(depth):g}"] + [_value(v) for v in vals])     # abs: "0", not "-0" (as JS)
-    title = texts.PROFILE_TABLE_TITLE.format(day=v2_profile.day_text(d))
+    title = texts.PROFILE_TABLE_TITLE.format(day=mdb_profile.day_text(d))
     return title, list(TABLE_HEAD_ANNUAL if annual else TABLE_HEAD), rows
 
 
@@ -237,8 +237,8 @@ def day_marker(day, store) -> dict | None:
         return None
     first, last = store["first"], store["first"] + store["n"] - 1
     d = last if day is None else min(max(round(float(day)), first), last)
-    return dict(store["draw"]["marker"], x0=f"{v2_profile.day_text(d)} 00:00:00",
-                x1=f"{v2_profile.day_text(d + 1)} 00:00:00", name=MARKER_NAME)
+    return dict(store["draw"]["marker"], x0=f"{mdb_profile.day_text(d)} 00:00:00",
+                x1=f"{mdb_profile.day_text(d + 1)} 00:00:00", name=MARKER_NAME)
 
 
 MARKER_FN = """function profileMarker(dayValue, store) {

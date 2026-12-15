@@ -68,8 +68,8 @@ import uuid
 
 from dash import MATCH, Input, Output, Patch, State, dcc, html, no_update
 
-from v2 import api_client, figures
-from v2 import callbacks as v2_callbacks
+from core.mdb import api_client, figures
+from core.mdb import controls
 
 from .. import texts
 from ..plots import timeseries
@@ -140,7 +140,7 @@ def _iso_pair(pair):
 def _parse_pair(pair):
     if not pair:
         return None
-    lo, hi = (v2_callbacks.parse_time(t) for t in pair)
+    lo, hi = (controls.parse_time(t) for t in pair)
     return (lo, hi) if lo is not None and hi is not None else None
 
 
@@ -294,7 +294,7 @@ def pick_outputs(client, card: str, value, req: dict | None, key_state: dict | N
             kind, (lo, hi) = "raw", _parse_pair(view["base"].get("loaded_range"))
         else:
             kind = "daily"
-            lo, hi = v2_callbacks._date(req.get("start")), v2_callbacks._date(req.get("end"))
+            lo, hi = controls._date(req.get("start")), controls._date(req.get("end"))
         model = {"station": req.get("station"), "devices": req.get("devices") or []}
         try:
             selected, parts = data.fetch_comparison(client, chosen, kind, lo, hi, view.get("logger"), model)

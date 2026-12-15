@@ -19,8 +19,9 @@ from flask import Flask
 from support import ApiTestCase, ManualThreads, config
 
 import v3  # noqa: E402
-from v2 import api_client, texts as v2_texts  # noqa: E402
-from v2.api_client import Client  # noqa: E402
+from core.mdb import api_client  # noqa: E402
+from core.mdb.api_client import Client  # noqa: E402
+from v2 import texts as v2_texts  # noqa: E402
 from v3 import tabs, texts  # noqa: E402
 from v3.cards import data, gt_profile, gt_timeseries, trumpet  # noqa: E402
 
@@ -39,7 +40,7 @@ class BoreholeCase(ApiTestCase):
     def setUp(self):
         super().setUp()
         self.set_settings(backend_api_daily_chunk_years=3)
-        self.client = Client.from_settings(config.settings, start_thread=ManualThreads())
+        self.client = Client(**config.client_args(config.settings), start_thread=ManualThreads())
         self.dash = v3.create_app(Flask("v3test"), client=self.client)
         self.http = self.dash.server.test_client()
         self.key_state = {}         # scope -> the key store's data (as the browser keeps it)
@@ -332,7 +333,7 @@ class LoadTest(BoreholeCase):
         model = self.model()
         bh = "SIS2024-03"
         req = self.request_of(self.show(model, bh), bh)
-        with mock.patch.object(data.v2_callbacks, "info_parts", side_effect=RuntimeError("boom")),                 self.assertLogs("nuki.v3", "ERROR"):
+        with mock.patch.object(data.controls, "info_parts", side_effect=RuntimeError("boom")),                 self.assertLogs("nuki.v3", "ERROR"):
             r = self.load(req, bh)
         self.assertIn(v2_texts.UNEXPECTED, text_of(r[sid(data.status_id(bh, "message"))]["children"]))
         self.assertEqual(self.stores[bh]["parts"], {})
@@ -507,7 +508,7 @@ class CardsTest(BoreholeCase):
 
     def test_profile_card(self):
         """the profile card: the plot PROFILE_STYLE's size (T8: 450 px tall, v3 only: v2 keeps 460, and at most 562 px wide), the drawing template 450 px tall too; the "Show values" fold (closed) under it, filled by the drawing callback with the table of VALUES_FN after v2's drawing"""
-        from v2 import figures as v2_figures
+        from core.mdb import figures as mdb_figures
         from v3.plots import profile as v3_profile
         from v3.plots.style import PROFILE_STYLE
         card = json.loads(json.dumps(gt_profile.layout("SIS2024-03").to_plotly_json(), default=lambda o: o.to_plotly_json()))
@@ -521,12 +522,12 @@ class CardsTest(BoreholeCase):
         self.assertNotIn("open", folds[0]["props"])
         self.assertEqual(folds[0]["props"]["children"][1]["props"]["id"],
                          {"card": "gt_profile", "scope": "SIS2024-03", "part": "table"})
-        self.assertEqual((v3_profile.PROFILE_HEIGHT, v2_figures.PROFILE_HEIGHT), (450, 460))
+        self.assertEqual((v3_profile.PROFILE_HEIGHT, mdb_figures.PROFILE_HEIGHT), (450, 460))
         model = self.model()
         self.open(model, "SIS2024-03", period=TEKBOX_DAYS)
         store = self.part("SIS2024-03", gt_profile.NAME)["store"]
         self.assertEqual(store["draw"]["layout"]["height"], 450)
-        self.assertEqual(v2_figures.profile_spec(store, "r")["layout"]["height"], 460)
+        self.assertEqual(mdb_figures.profile_spec(store, "r")["layout"]["height"], 460)
         js = gt_profile.DRAW_JS
         self.assertIn("dc.nuki.profile(day, envelope, store)", js)
         self.assertIn("function profileValues(dayValue, envelope, store)", js)
@@ -605,7 +606,7 @@ class CardsTest(BoreholeCase):
 
     def test_profile_aligned(self):
         """T6: the profile's figure has the trumpet's height and margins (T8: PROFILE_STYLE's, = TRUMPET_STYLE's; v2 keeps PROFILE_MARGIN) and its depth axis reaches DEPTH_PAD times the deeper of its data's depth and the request's depth_max (data.installation_depth: the installation's deepest ground temperature sensor with data in the station model), reversed (T7: positive depths, down), as the trumpet's; v2's profile keeps -1.08 times its own depth"""
-        from v2 import figures as v2_figures
+        from core.mdb import figures as mdb_figures
         from v3.plots import DEPTH_PAD
         from v3.plots import profile as v3_profile
         from v3.plots.style import PROFILE_STYLE, TRUMPET_STYLE
@@ -622,8 +623,8 @@ class CardsTest(BoreholeCase):
         self.assertEqual(layout["margin"], PROFILE_STYLE.margin.as_dict())
         self.assertEqual(layout["height"], TRUMPET_STYLE.height)
         self.assertEqual(layout["yaxis"]["range"], [DEPTH_PAD * 0.5, 0])
-        self.assertEqual(v2_figures.profile_spec(store, "r")["layout"]["margin"], v2_figures.PROFILE_MARGIN)
-        self.assertEqual(v2_figures.profile_spec(store, "r")["layout"]["yaxis"]["range"], [-1.08 * 0.5, 0])
+        self.assertEqual(mdb_figures.profile_spec(store, "r")["layout"]["margin"], mdb_figures.PROFILE_MARGIN)
+        self.assertEqual(mdb_figures.profile_spec(store, "r")["layout"]["yaxis"]["range"], [-1.08 * 0.5, 0])
         deeper = v3_profile.spec(store, "r", depth_max=12.0)["layout"]
         self.assertEqual(deeper["yaxis"]["range"], [DEPTH_PAD * 12.0, 0])
         self.assertEqual(deeper["yaxis"]["title"]["text"], "Depth [m]")
@@ -640,7 +641,7 @@ class CardsTest(BoreholeCase):
 
     def test_profile_positive_depths(self):
         """T7: the v3 profile shows depths positive, as the trumpet: axis titles "Temperature [°C]" and "Depth [m]", a reversed depth axis (0 on top), positive y values from profile.js (T8: the template's depth_sign +1; no flip in DRAW_JS), the hover text from the positive depth labels ("0.10 m"), "Show values" with positive depths; v2's profile unchanged (round brackets, negative-down axis, labels "-0.10 m")"""
-        from v2 import figures as v2_figures
+        from core.mdb import figures as mdb_figures
         from v2 import texts as v2_texts_
         from v3.plots import profile as v3_profile
         model = self.model()
@@ -678,8 +679,8 @@ class CardsTest(BoreholeCase):
                       js_v2)
         self.assertIn("return sign * store.depths[r];", js_v2)
         self.assertNotIn("return -store.depths[r];", js_v2)
-        self.assertNotIn("depth_sign", v2_figures.profile_spec(store, "r"))
-        v2_layout = v2_figures.profile_spec(store, "r")["layout"]
+        self.assertNotIn("depth_sign", mdb_figures.profile_spec(store, "r"))
+        v2_layout = mdb_figures.profile_spec(store, "r")["layout"]
         self.assertEqual(v2_layout["xaxis"]["title"]["text"], v2_texts_.PROFILE_XAXIS)
         self.assertEqual(v2_layout["yaxis"]["title"]["text"], v2_texts_.PROFILE_YAXIS)
         self.assertEqual((v2_texts_.PROFILE_XAXIS, v2_texts_.PROFILE_YAXIS), ("Temperature (°C)", "Depth (m)"))

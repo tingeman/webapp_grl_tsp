@@ -2,7 +2,7 @@
 
 A card is one titled box of the page (a time series, a profile, a download form, ...) that can
 be placed in any tab, or later on another page. Each card type is one module here; the figures
-it draws come from the pure builders in ``v3.plots``, its data from ``v2.api_client`` (never
+it draws come from the pure builders in ``v3.plots``, its data from ``core.mdb.api_client`` (never
 HTTP in the card itself).
 
 The interface of a card module

@@ -15,7 +15,7 @@ logger = logging.getLogger(__name__)
 class ConfigSettings(BaseSettings):
     DEBUG: bool = Field(..., env="DEBUG")
 
-    # Root of the monitoring_db API (a trailing /api/v1 or /api/v2 is stripped by app/v2/api_client.py)
+    # Root of the monitoring_db API (a trailing /api/v1 or /api/v2 is stripped by core/mdb/api_client.py)
     backend_api_base_url: str = Field("http://host.docker.internal:8099", env="BACKEND_API_BASE_URL")
     backend_api_timeout_seconds: float = Field(30.0, env="BACKEND_API_TIMEOUT_SECONDS")
     # Retries of connection errors only (a 504 or a read timeout is never retried)
@@ -73,6 +73,17 @@ def load_environment():
             raise FileNotFoundError(f"No {env_file} or .env.example file found. Please create one.")
 
     load_dotenv(module_path / 'secrets' / env_file, override=True)
+
+
+def client_args(s: ConfigSettings) -> dict:
+    """The arguments of core.mdb.api_client.Client from nuki's settings (the client takes plain
+    arguments; this maps nuki's setting names to them): ``Client(**client_args(settings))``."""
+    return dict(base_url=s.backend_api_base_url, timeout_s=s.backend_api_timeout_seconds,
+                max_retries=s.backend_api_max_retries, backoff_factor=s.backend_api_backoff_factor,
+                max_parallel=s.backend_api_max_parallel, daily_chunk_years=s.backend_api_daily_chunk_years,
+                raw_chunk_years=s.backend_api_raw_chunk_years, station_pattern=s.nuki_station_pattern,
+                base_url_name="BACKEND_API_BASE_URL")
+
 
 load_environment()
 settings = ConfigSettings()

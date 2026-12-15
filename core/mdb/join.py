@@ -1,7 +1,8 @@
 """Joining the series of several loggers of one mast ("All loggers", docs/archive/PLAN_api-v2_COMPLETE.md,
-T11). Pure computation (numpy, no Dash, no HTTP): callbacks.py fetches the loggers one after
-the other and hands their series here; figures.py and profile.py draw the joined series like
-the series of one logger.
+T11) (core/mdb/join.py, shared by the apps; moved out of apps/nuki/v2/ in PLAN_tsp-tabs T1).
+Pure computation (numpy, no Dash, no HTTP): apps/nuki/v2/callbacks.py fetches the loggers
+one after the other and hands their series here; figures.py and profile.py draw the joined
+series like the series of one logger.
 
     join(parts)           -> Joined: one series per join key, the logger changes
     join_key(station, details)  -> the key that joins a column across loggers

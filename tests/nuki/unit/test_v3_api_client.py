@@ -1,4 +1,4 @@
-"""Unit tests of the v3 data access in apps/nuki/v2/api_client.py (docs/archive/PLAN_v3-layout_COMPLETE.md T2),
+"""Unit tests of the v3 data access in core/mdb/api_client.py (docs/archive/PLAN_v3-layout_COMPLETE.md T2),
 against the stub monitoring_db API (tests/nuki/fake_api.py): the station model (installations,
 devices and their device sensors, the "Compare with..." series), the installation-scoped
 daily fetches (chunks, parallel cap, logger narrowing, splitting by logger for join.py), the
@@ -16,8 +16,9 @@ from unittest import mock
 import numpy as np
 
 from support import ApiTestCase, ManualThreads, config, fake_api
-from v2 import api_client, join, texts
-from v2.api_client import ApiError, Client
+from core.mdb import api_client, join
+from core.mdb.api_client import ApiError, Client
+from v2 import texts
 
 UTC = dt.timezone.utc
 NOW = dt.datetime(2026, 11, 15, 12, 0, tzinfo=UTC)
@@ -34,7 +35,7 @@ class V3ClientCase(ApiTestCase):
     def setUp(self):
         super().setUp()
         self.set_settings(backend_api_daily_chunk_years=3)
-        self.client = Client.from_settings(config.settings, start_thread=ManualThreads())
+        self.client = Client(**config.client_args(config.settings), start_thread=ManualThreads())
 
     def model(self, station=M9):
         return self.client.station_model(station)

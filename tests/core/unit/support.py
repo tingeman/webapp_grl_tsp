@@ -3,9 +3,9 @@
 The unit tests run inside the built image, as the app user webapp (uid 30000), in one
 container with --network none and no app settings (see run_unit.py and tests/run.sh). core
 is imported as a package from /app (on PYTHONPATH in the image; CORE_PARENT_DIR overrides
-the directory): ``from core import trumpet``. With APP_SRC set, tests/run.sh copies the
-checkout's apps/ and core/ over /app first, so the checkout's code is tested without a
-rebuild.
+the directory): ``from core import trumpet``, ``from core.mdb import join``. With APP_SRC
+set, tests/run.sh copies the checkout's apps/ and core/ over /app first, so the checkout's
+code is tested without a rebuild.
 
 FIXTURES is tests/tsp/fixtures: the recorded /api/v2/measurements/daily payloads that tsp's
 fake API serves are also the golden input of core/trumpet.py (see that directory's README).

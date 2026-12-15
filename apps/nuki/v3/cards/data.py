@@ -220,8 +220,8 @@ import uuid
 import dash_bootstrap_components as dbc
 from dash import MATCH, Input, Output, Patch, State, dcc, html, no_update
 
-from v2 import api_client, figures, join
-from v2 import callbacks as v2_callbacks
+from core.mdb import api_client, figures, join
+from core.mdb import controls
 from v2 import texts as v2_texts
 
 from .. import texts
@@ -483,7 +483,7 @@ class Loaded:
 
     @property
     def figure_mode(self) -> str:
-        """The v2.figures mode: "raw" (Full) or "daily"."""
+        """The core.mdb.figures mode: "raw" (Full) or "daily"."""
         return "raw" if self.mode == "full" else "daily"
 
 
@@ -500,16 +500,16 @@ def parse_request(req: dict, key_state: dict | None) -> Request:
     """The Request of a request store's data; RequestProblem if it cannot be loaded."""
     if not req or not req.get("logger"):
         raise RequestProblem(v2_texts.CHOOSE_FIRST)
-    start, end = v2_callbacks._date(req.get("start")), v2_callbacks._date(req.get("end"))
+    start, end = controls._date(req.get("start")), controls._date(req.get("end"))
     if start is None or end is None:
         raise RequestProblem(v2_texts.CHOOSE_PERIOD)
     if start > end:
         raise RequestProblem(v2_texts.PERIOD_REVERSED)
     logger_value = req["logger"]
-    single = None if v2_callbacks.is_all(logger_value) else logger_value
+    single = None if controls.is_all(logger_value) else logger_value
     window = None
     if key_state and key_state.get("window") and same_but_mode(key_state.get("key"), req.get("key")):
-        lo, hi = (v2_callbacks.parse_time(t) for t in key_state["window"])
+        lo, hi = (controls.parse_time(t) for t in key_state["window"])
         if lo is not None and hi is not None and lo < hi:
             window = (lo, hi)
     return Request(data=req, scope=req["scope"], station=req.get("station"), label=req.get("label") or req["scope"],
@@ -646,16 +646,16 @@ def full_window(start: dt.date, end: dt.date, data_range) -> FullWindow | None:
     lo, hi = _later(start, data_range[0]), _earlier(end, data_range[1])
     if lo > hi:
         return None
-    v2_first, v2_last, _ = v2_callbacks.full_period(start, end)
+    v2_first, v2_last, _ = controls.full_period(start, end)
     year_end = _year_after(lo) - dt.timedelta(days=1)
     if hi >= year_end:
-        first, last, limited = v2_callbacks.full_period(lo, hi)
+        first, last, limited = controls.full_period(lo, hi)
         axis, kind = (first, last), "last_year"
     else:
         first, last, limited = lo, hi, False
         axis_end = min(year_end, end)
         # min: from 29 February the year back from axis_end starts on 1 March
-        axis, kind = (min(lo, v2_callbacks.full_period(start, axis_end)[0]), axis_end), "short"
+        axis, kind = (min(lo, controls.full_period(start, axis_end)[0]), axis_end), "short"
     if (first, last) == (v2_first, v2_last) and tuple(axis) == (v2_first, v2_last):
         kind = None
     return FullWindow(first, last, tuple(axis), limited, kind)
@@ -709,7 +709,7 @@ def _load(client, req: Request, need_daily: bool, fetch: str) -> Loaded:
     get = GETTERS[fetch]
     source = _source(req)
     start, end = req.start, req.end
-    period = v2_callbacks.day_bounds(start, end)
+    period = controls.day_bounds(start, end)
     revision = uuid.uuid4().hex[:8]
     if req.mode == "full":
         data_range = RANGES[fetch](req)
@@ -717,18 +717,18 @@ def _load(client, req: Request, need_daily: bool, fetch: str) -> Loaded:
         if win is None:             # no data of the tab in the period: no request
             return Loaded(req=req, mode="full", series={}, changes=[], loggers=[], shown=period, home=period,
                           period=period, revision=revision)
-        bounds = v2_callbacks.day_bounds(_later(start, data_range[0]), _earlier(end, data_range[1]))
-        zoomed = v2_callbacks.zoomed_full(req.window, start, end) if req.window else None
-        fetched = v2_callbacks.clip_window(zoomed[0], bounds) if zoomed else None
+        bounds = controls.day_bounds(_later(start, data_range[0]), _earlier(end, data_range[1]))
+        zoomed = controls.zoomed_full(req.window, start, end) if req.window else None
+        fetched = controls.clip_window(zoomed[0], bounds) if zoomed else None
         if fetched:                 # the switch keeps the zoom: raw for the window (with data) only
             back = full_window(start, zoomed[0][1].date(), data_range) or win   # as v2: up to the zoom's end
             shown, axis = fetched, zoomed[0]
-            home, home_axis = v2_callbacks.day_bounds(back.first, back.last), v2_callbacks.day_bounds(*back.axis)
+            home, home_axis = controls.day_bounds(back.first, back.last), controls.day_bounds(*back.axis)
             note = v2_texts.INFO_ZOOM_LIMIT if zoomed[2] else None
         else:                       # no zoom, or one outside the tab's data: the tab's Full window
             zoomed = None
-            shown = home = v2_callbacks.day_bounds(win.first, win.last)
-            axis = home_axis = v2_callbacks.day_bounds(*win.axis)
+            shown = home = controls.day_bounds(win.first, win.last)
+            axis = home_axis = controls.day_bounds(*win.axis)
             note = full_note(req, win)
         raw = get(client, "raw", source, *shown)
         joined = _joined(raw, req)
@@ -746,7 +746,7 @@ def _load(client, req: Request, need_daily: bool, fetch: str) -> Loaded:
             except api_client.ApiError as e:        # the client logged it
                 loaded.daily_error = str(e)
         return loaded
-    window = v2_callbacks.clip_window(req.window, period) if req.window else None
+    window = controls.clip_window(req.window, period) if req.window else None
     daily = get(client, "daily", source, start, end)
     joined = _joined(daily, req)
     return Loaded(req=req, mode="daily", series=joined.series, changes=joined.changes, loggers=joined.loggers,
@@ -877,8 +877,8 @@ def what(req: Request, loggers=None, mode=None) -> str:
 
 def info_what(loaded: Loaded, bin_seconds=None) -> str:
     if loaded.mode == "full":
-        return v2_callbacks._full_what(*loaded.shown, bin_seconds, zoomed=loaded.window is not None)
-    return v2_callbacks._daily_what(loaded.req.start, loaded.req.end, loaded.window)
+        return controls._full_what(*loaded.shown, bin_seconds, zoomed=loaded.window is not None)
+    return controls._daily_what(loaded.req.start, loaded.req.end, loaded.window)
 
 
 def _iso(pair):
@@ -922,7 +922,7 @@ def load_outputs(client, req: dict | None, key_state: dict | None, card_of):
         return _loaded_outputs(r, req, key, loaded, parts, t0)
     except RequestProblem as e:             # nothing to load (no request made): a note
         message = _alert(str(e), e.color)
-        heading = v2_callbacks.heading(what(r), r.start, r.end, v2_texts.HEADING_NO_DATA)
+        heading = controls.heading(what(r), r.start, r.end, v2_texts.HEADING_NO_DATA)
         return (message, heading, None, {"key": key, "rev": _rev(), "fetch": req.get("fetch"), "parts": {}},
                 {"key": key, "window": None, "loaded_window": None, "message": message, "heading": heading,
                  "info": None, "picks": {picks_key(key): picks}})
@@ -944,14 +944,14 @@ def _loaded_outputs(r: Request, req: dict, key, loaded: Loaded, parts: dict, t0:
     times = loaded.mode == "full" and loaded.window is not None
     lo, hi = (loaded.shown if loaded.mode == "full" else (r.start, r.end))
     names = None if r.logger else [join.short_label(lg) for lg in loaded.loggers]
-    info = v2_callbacks.info_parts(info_what(loaded, max(bins) if bins else None), loaded.parts, loaded.note, names)
+    info = controls.info_parts(info_what(loaded, max(bins) if bins else None), loaded.parts, loaded.note, names)
     message = None
     if not loaded.series:
         no_data = texts.DEVICE_NO_DATA if req.get("fetch") == "devices" else texts.TAB_NO_DATA
         message = _alert(no_data.format(start=r.start.isoformat(), end=r.end.isoformat(), device=who(r)), "info")
-        heading = v2_callbacks.heading(title, lo, hi, v2_texts.HEADING_NO_DATA, times=times)
+        heading = controls.heading(title, lo, hi, v2_texts.HEADING_NO_DATA, times=times)
     else:
-        heading = v2_callbacks.heading(title, lo, hi, times=times)
+        heading = controls.heading(title, lo, hi, times=times)
     if loaded.compare_error:
         message = [message, _alert(texts.COMPARE_ERROR.format(reason=loaded.compare_error), "danger")]
     n_requests = sum(len(res.requests) for _, res in loaded.parts)
@@ -969,7 +969,7 @@ def _loaded_outputs(r: Request, req: dict, key, loaded: Loaded, parts: dict, t0:
 
 def failed(r: Request, message: str, reason: str, key, picks=()):
     """The loader's outputs when nothing could be loaded (the picks are kept)."""
-    heading = v2_callbacks.heading(what(r), r.start, r.end, v2_texts.HEADING_FAILED.format(reason=reason))
+    heading = controls.heading(what(r), r.start, r.end, v2_texts.HEADING_FAILED.format(reason=reason))
     return (_alert(message, "danger"), heading, None, {"key": key, "rev": _rev(), "parts": {}, "error": message},
             {"key": None, "picks": {picks_key(None): list(picks)}})
 
@@ -1119,7 +1119,7 @@ def _by_key(series: dict) -> dict:
 def _pair(pair):
     if not pair:
         return None
-    lo, hi = (v2_callbacks.parse_time(t) for t in pair)
+    lo, hi = (controls.parse_time(t) for t in pair)
     return (lo, hi) if lo is not None and hi is not None else None
 
 
@@ -1132,16 +1132,16 @@ def zoom(client, relayout, view):
     ``uirevision`` so Plotly does not keep its autorange). Raises ApiError."""
     if not view or view.get("mode") not in ("daily", "full"):
         return None
-    target = v2_callbacks.zoom_target(relayout)
+    target = controls.zoom_target(relayout)
     if target is None:
         return None
     axis = None
     if target == "overview":
-        window = tuple(v2_callbacks.parse_time(t) for t in (view.get("home") or view["range"]))
+        window = tuple(controls.parse_time(t) for t in (view.get("home") or view["range"]))
         zoomed, note = False, view.get("note")
         axis = _pair(view.get("home_axis"))
     else:
-        clipped = v2_callbacks.zoom_window(target, view)
+        clipped = controls.zoom_window(target, view)
         if clipped is None:
             return None
         (window, limited), zoomed = clipped, True
@@ -1150,7 +1150,7 @@ def zoom(client, relayout, view):
     if view["mode"] != "full":
         return out
     bounds = _pair(view.get("bounds"))
-    fetched = v2_callbacks.clip_window(window, bounds) if bounds else window
+    fetched = controls.clip_window(window, bounds) if bounds else window
     out["range"] = _iso(fetched or window)
     if fetched:
         series, parts, names, compared = fetch_window(client, view, fetched)
@@ -1183,12 +1183,12 @@ def zoom(client, relayout, view):
             patch["layout"][name]["range"] = [figures._plotly_time(t) for t in axis]
             patch["layout"][name]["autorange"] = False
             patch["layout"][name]["uirevision"] = revision
-    what_ = v2_callbacks._full_what(shown[0], shown[1], max(bins) if bins else None, zoomed)
+    what_ = controls._full_what(shown[0], shown[1], max(bins) if bins else None, zoomed)
     logger.info("v3 zoom %s %s %s..%s: %d request(s), API %.2f s, %d bytes", view["scope"], view.get("logger"),
                 shown[0].isoformat(), shown[1].isoformat(), sum(len(r.requests) for _, r in parts),
                 sum(r.wall_seconds for _, r in parts), sum(r.bytes for _, r in parts))
-    out.update(patch=patch, info=v2_callbacks.info_parts(what_, parts, note, names),
-               heading=v2_callbacks.heading(view.get("heading"), *shown, times=zoomed) if view.get("heading") else None)
+    out.update(patch=patch, info=controls.info_parts(what_, parts, note, names),
+               heading=controls.heading(view.get("heading"), *shown, times=zoomed) if view.get("heading") else None)
     return out
 
 

@@ -44,7 +44,7 @@ How to try other sizes and fonts
   R17 (a settings dialog per card, later) is meant to pass a card's own instance, e.g.
   ``replace(PROFILE_STYLE, tick_font=15)``, without changing these defaults.
 
-Not yet here (follow-up): the time series and line panels (``v2.figures``' row heights and
+Not yet here (follow-up): the time series and line panels (``core.mdb.figures``' row heights and
 fonts) have no instance; their sizes depend on the number of rows.
 """
 from __future__ import annotations

@@ -1,5 +1,5 @@
-"""Unit tests of the phase 2 API client (apps/nuki/v2/api_client.py) and the ported apps/nuki/v2/rawseries.py
-and core/trumpet.py, against the stub monitoring_db API (tests/nuki/fake_api.py): root URL, retries and
+"""Unit tests of the phase 2 API client (core/mdb/api_client.py, moved from apps/nuki/v2/ in
+PLAN_tsp-tabs T1) and the ported core/mdb/rawseries.py and core/trumpet.py, against the stub monitoring_db API (tests/nuki/fake_api.py): root URL, retries and
 errors, metadata caches, the mast catalogue, daily/raw chunks, parallelism and the deadline,
 the data shape, the column selection and the thinning. The fixture data is described in
 tests/nuki/fixtures/make_fixtures.py. Each test's docstring is its name in the test output
@@ -15,10 +15,11 @@ from unittest import mock
 import numpy as np
 import pydantic
 
-from support import APP_DIR, ApiTestCase, ManualThreads, closed_port, config, fake_api, silent_port
+from support import APP_DIR, CORE_MDB_DIR, ApiTestCase, ManualThreads, closed_port, config, fake_api, silent_port
 from core import trumpet
-from v2 import api_client, rawseries, texts
-from v2.api_client import ApiError, Client
+from core.mdb import api_client, rawseries
+from core.mdb.api_client import ApiError, Client
+from v2 import texts
 
 UTC = dt.timezone.utc
 NOW = dt.datetime(2026, 11, 15, 12, 0, tzinfo=UTC)
@@ -43,7 +44,7 @@ class ClientTestCase(ApiTestCase):
         super().setUp()
         self.set_settings(backend_api_daily_chunk_years=3)
         self.background = ManualThreads()       # the background worker runs only when a test says so
-        self.client = Client.from_settings(config.settings, start_thread=self.background)
+        self.client = Client(**config.client_args(config.settings), start_thread=self.background)
 
     def threaded(self, **kwargs):
         """A client on the stub with real background threads, waited for at the end of the test."""
@@ -94,8 +95,10 @@ class ConfigTest(unittest.TestCase):
                     config.ConfigSettings()
 
     def test_no_db_connector_import(self):
-        """no module of apps/nuki/v2/ imports db_connector (or the phase 1 app)"""
-        for path in sorted((APP_DIR / "v2").glob("*.py")):
+        """no module of apps/nuki/v2/ or core/mdb/ imports db_connector (or the phase 1 app)"""
+        paths = sorted((APP_DIR / "v2").glob("*.py")) + sorted(CORE_MDB_DIR.glob("*.py"))
+        self.assertTrue(any(p.parent == CORE_MDB_DIR for p in paths), CORE_MDB_DIR)
+        for path in paths:
             tree = ast.parse(path.read_text(encoding="utf-8"))
             names = set()
             for node in ast.walk(tree):
@@ -108,16 +111,23 @@ class ConfigTest(unittest.TestCase):
 
 
 class FromSettingsTest(ClientTestCase):
-    def test_from_settings(self):
-        """from_settings takes the root URL, timeout, retries, parallelism, chunk years and the station pattern"""
+    def test_client_args(self):
+        """config.client_args gives the client the root URL, timeout, retries, parallelism, chunk years and the station pattern"""
         self.set_settings(backend_api_max_parallel=3, backend_api_raw_chunk_years=2,
                           backend_api_daily_chunk_years=4, backend_api_max_retries=5,
                           nuki_station_pattern="QAA.*")
-        c = Client.from_settings(config.settings)
+        c = Client(**config.client_args(config.settings))
         self.assertEqual((c.base_url, c.timeout_s, c.max_retries, c.max_parallel, c.raw_chunk_years,
                           c.daily_chunk_years), (self.root_url, 5.0, 5, 3, 2, 4))
         self.assertTrue(c.station_regex.fullmatch("QAA2017-01"))
         self.assertEqual(self.server.requests, [])     # nothing is fetched at construction
+
+    def test_client_args_warning(self):
+        """with config.client_args the warning about a stripped /api/v1 names BACKEND_API_BASE_URL"""
+        self.set_settings(backend_api_base_url=self.v1_url)
+        with self.assertLogs("nuki.v2.api", level="WARNING") as logs:
+            Client(**config.client_args(config.settings))
+        self.assertIn(f"BACKEND_API_BASE_URL {self.v1_url} ends with an API version", logs.output[0])
 
 
 # ---- root URL and transport -------------------------------------------------------------------
@@ -855,46 +865,6 @@ class SelectionTest(ClientTestCase):
 
 
 # ---- thinning and the ported TSP modules ------------------------------------------------------
-
-class ThinTest(unittest.TestCase):
-    def test_bucket_min_max(self):
-        """thin_series keeps the min and the max of every bucket at their own times (a one-sample spike survives)"""
-        n = 10_000
-        t = np.datetime64("2026-01-01T00:00", "ms") + np.arange(n) * np.timedelta64(60_000, "ms")
-        v = np.sin(np.arange(n) / 50.0)
-        v[4321] = 9.0
-        start, end = t[0], t[-1]
-        kt, kv, thinned, bin_s = rawseries.thin_series(t, v, start, end, max_points=200)
-        self.assertTrue(thinned)
-        self.assertLessEqual(len(kt), 200)
-        self.assertIn(9.0, kv.tolist())
-        width = (end - start) / np.timedelta64(1, "ms") / 100
-        self.assertAlmostEqual(bin_s, width / 1000)
-        bins = np.minimum(((t - start) / np.timedelta64(1, "ms") / width).astype(int), 99)
-        kept = set(zip(kt.tolist(), kv.tolist()))
-        for b in range(100):
-            sel = bins == b
-            i_min, i_max = np.argmin(v[sel]), np.argmax(v[sel])
-            self.assertIn((t[sel][i_min].tolist(), v[sel][i_min]), kept)
-            self.assertIn((t[sel][i_max].tolist(), v[sel][i_max]), kept)
-        self.assertTrue((np.diff(kt) >= np.timedelta64(0, "ms")).all())
-
-    def test_sparse_unchanged(self):
-        """thin_series returns few points unchanged, with a NaN break at a long gap and NaN values dropped"""
-        t = np.array(["2026-01-01T00:00", "2026-01-01T01:00", "2026-01-01T02:00", "2026-01-02T02:00",
-                      "2026-01-02T03:00"], dtype="datetime64[ms]")
-        v = np.array([1.0, np.nan, 3.0, 4.0, 5.0])
-        kt, kv, thinned, bin_s = rawseries.thin_series(t, v, t[0], t[-1])
-        self.assertEqual((thinned, bin_s), (False, None))
-        self.assertEqual(len(kt), 5)            # 4 points and one break
-        self.assertTrue(np.isnan(kv[2]))
-        self.assertEqual(kv[[0, 1, 3, 4]].tolist(), [1.0, 3.0, 4.0, 5.0])
-
-    def test_thin_window(self):
-        """thin_series keeps only the window start..end (inclusive)"""
-        t = np.array(["2026-01-01T00:00", "2026-01-01T01:00", "2026-01-01T02:00"], dtype="datetime64[ms]")
-        kt, kv, _thinned, _b = rawseries.thin_series(t, [1.0, 2.0, 3.0], "2026-01-01T01:00Z", "2026-01-01T02:00:00")
-        self.assertEqual(kv.tolist(), [2.0, 3.0])
 
 
 class PortedTspTest(ClientTestCase):

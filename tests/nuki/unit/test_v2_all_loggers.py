@@ -13,7 +13,8 @@ from support import fake_api
 from test_v2_page import (CAMPBELL_M6, CAMPBELL_M13, TEKBOX_M6, PageTestCase, row_titles,
                           text_of)
 
-from v2 import profile, texts  # noqa: E402
+from core.mdb import profile  # noqa: E402
+from v2 import texts  # noqa: E402
 
 TEKBOX_M9 = "deveui:feedbeefcafe0001"          # device 20, NUKI-SIS-M9, 2024-10-14..18
 CAMPBELL_M9 = "serial:NUKI-SIS-M9:12215"       # device 30, NUKI-SIS-M9, 2026-09-19..23

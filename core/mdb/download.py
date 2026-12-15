@@ -1,5 +1,7 @@
 """Excel download of the phase 2 page (docs/archive/PLAN_api-v2_COMPLETE.md, "Phase 2 design", Download;
-T12). No Dash: callbacks.py calls ``export`` and sends the bytes with dcc.Download.
+T12) (core/mdb/download.py, shared by the apps; moved out of apps/nuki/v2/ in PLAN_tsp-tabs T1).
+No Dash: core/mdb/controls.py (download_file) calls ``export`` and sends the bytes with
+dcc.Download.
 
     year_span(loggers)                       -> (first year, last year) with data, or None
     in_years(loggers, from_year, to_year)    -> [(logger, first day, last day)] to export
@@ -14,7 +16,7 @@ requests in flight); per logger /raw for the selected calendar years (UTC) clipp
 logger's period (its catalogue first..last day), in raw_chunk_years chunks, at most
 max_parallel in flight (api_client.Client.raw), then /daily for the same days. A logger whose
 period does not overlap the years is not asked. One deadline (``client.deadline_in(budget_s)``,
-DOWNLOAD_TIME_BUDGET_S) is passed to every call: after it no chunk is started, and the
+nuki: DOWNLOAD_TIME_BUDGET_S) is passed to every call: after it no chunk is started, and the
 download fails with ApiError(texts.DOWNLOAD_TOO_LARGE). Nothing is cached.
 
 The workbook (openpyxl, write-only, built in memory):

@@ -1,5 +1,5 @@
-"""Unit tests of the ground temperature profile of the phase 2 page (apps/nuki/v2/profile.py, the
-profile part of layout.py, callbacks.py and figures.py, assets/profile.js; docs/archive/PLAN_api-v2_COMPLETE.md,
+"""Unit tests of the ground temperature profile of the phase 2 page (core/mdb/profile.py, the
+profile part of layout.py, callbacks.py and core/mdb/figures.py, assets/profile.js; docs/archive/PLAN_api-v2_COMPLETE.md,
 T10, T16): the profile store built by the load callback (per depth and day the mean, min, max
 and the annual envelope, checked against the stub and against trumpet.trumpet), the day
 slider set by the load, the figure template the browser draws with, the clientside callback
@@ -8,7 +8,7 @@ slider set by the load, the figure template the browser draws with, the clientsi
 The JS itself cannot run here (no JS runtime in the image): it only picks the day's values
 from the store, so the tests check the store. Callbacks are driven over HTTP as in
 test_v2_page.py, against the stub monitoring_db API (fixtures: tests/nuki/fixtures/make_fixtures.py).
-Each test's docstring is its name in the test output ("unit: v2_profile: <docstring>")."""
+Each test's docstring is its name in the test output ("unit: mdb_profile: <docstring>")."""
 import datetime as dt
 import json
 import re
@@ -22,7 +22,8 @@ from support import ApiTestCase, config  # noqa: F401  (support sets up sys.path
 from test_v2_page import CAMPBELL_M6, CAMPBELL_M13, PageTestCase, text_of
 
 import app  # noqa: E402
-from v2 import api_client, figures, profile, texts  # noqa: E402
+from core.mdb import api_client, figures, profile  # noqa: E402
+from v2 import texts  # noqa: E402
 
 M13_DEPTHS = [0.1, 0.25, 0.5, 0.75]
 

@@ -1,5 +1,5 @@
 """The ground temperature profile (v3, PLAN_v3-layout_COMPLETE.md T4): a stable v3 entry point over
-``v2.profile.store_data`` and ``v2.figures.profile_spec``. The browser draws the profile of
+``core.mdb.profile.store_data`` and ``core.mdb.figures.profile_spec``. The browser draws the profile of
 any day from the store (v2's assets/profile.js, then ``v3.cards.gt_profile.DRAW_JS``); nothing
 is computed here beyond v2.
 
@@ -30,8 +30,8 @@ customdata): here ``depth_label`` of each depth, "0.10 m", not v2's series label
 """
 from __future__ import annotations
 
-from v2 import figures
-from v2 import profile as v2_profile
+from core.mdb import figures
+from core.mdb import profile as mdb_profile
 
 from .. import texts
 from . import DEPTH_PAD, common_depth
@@ -40,10 +40,10 @@ from .style import PROFILE_STYLE, PlotStyle
 PROFILE_HEIGHT = PROFILE_STYLE.height
 DEPTH_SIGN = 1              # draw.depth_sign: profile.js draws y = DEPTH_SIGN * depth (v2: -1)
 
-has_profile = v2_profile.has_profile
-last_day = v2_profile.last_day
-slider_marks = v2_profile.slider_marks
-day_number = v2_profile.day_number
+has_profile = mdb_profile.has_profile
+last_day = mdb_profile.last_day
+slider_marks = mdb_profile.slider_marks
+day_number = mdb_profile.day_number
 
 
 def depth_range(store_: dict, depth_max: float | None = None) -> list:
@@ -84,9 +84,9 @@ def store(selected: list, scope, revision=None, changes=None, source=None, depth
     logger value; v3: e.g. the installation and logger), ``revision`` the uirevision
     (default: ``str(scope)``), ``depth_max`` the depth the axis reaches at least (``spec``).
     ``"labels"`` are the depths' ``depth_label`` (the hover text), not v2's series labels.
-    Without data: ``v2.profile.empty(scope)``."""
-    out = v2_profile.store_data(selected, scope)
-    if v2_profile.has_profile(out):
+    Without data: ``core.mdb.profile.empty(scope)``."""
+    out = mdb_profile.store_data(selected, scope)
+    if mdb_profile.has_profile(out):
         out["labels"] = [depth_label(d) for d in out["depths"]]
         out["draw"] = spec(out, revision if revision is not None else str(scope), depth_max)
         out["shapes"] = figures.change_shapes(changes)

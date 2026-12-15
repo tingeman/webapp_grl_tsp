@@ -127,7 +127,7 @@ TRUMPET_ERROR = "The daily data for the trumpet plot could not be loaded. {reaso
 GENERIC_NO_DATA = "No data at this installation in the chosen period."
 
 # ---- download card (station level, below the tabs) -------------------------------------------
-# v2's wording: the same form, and v2.download / v2.callbacks.download_file write the messages
+# v2's wording: the same form, and core.mdb.download / core.mdb.controls.download_file write the messages
 DOWNLOAD_INTRO = _v2.DOWNLOAD_INTRO
 DOWNLOAD_FROM = _v2.DOWNLOAD_FROM
 DOWNLOAD_TO = _v2.DOWNLOAD_TO

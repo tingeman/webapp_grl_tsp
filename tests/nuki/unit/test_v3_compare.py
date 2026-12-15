@@ -16,7 +16,7 @@ import plotly.graph_objects as go
 
 from support import config  # noqa: F401  (sets up sys.path and the settings)
 
-from v2 import api_client, figures  # noqa: E402
+from core.mdb import api_client, figures  # noqa: E402
 from v3 import texts  # noqa: E402
 from v3.cards import compare, data, generic_lines, gt_timeseries  # noqa: E402
 from v3.plots import timeseries  # noqa: E402

@@ -1,6 +1,7 @@
-"""Plotly figures of the phase 2 page (docs/archive/PLAN_api-v2_COMPLETE.md, T9). Drawing only: the data
-comes from api_client (DailyResult/RawResult series and the column selection), no request
-is made here.
+"""Plotly figures of the phase 2 page (docs/archive/PLAN_api-v2_COMPLETE.md, T9)
+(core/mdb/figures.py, shared by the apps; moved out of apps/nuki/v2/ in PLAN_tsp-tabs T1).
+Drawing only: the data comes from api_client (DailyResult/RawResult series and the column
+selection), no request is made here.
 
     rows(series)                       -> [Row]: the rows of the figure that have data
     data_figure(rows, mode, revision)  -> one make_subplots figure, shared x axes
@@ -22,7 +23,7 @@ measurements" or "..., thinned (min/max per ~6 h)"; annotations named ``row:<key
 Daily (``mode="daily"``): per series one line of the daily means (no min/max band; the
 hover shows the day's min and max). Full (``mode="raw"``): one line per series, thinned by
 rawseries.thin_series to about MAX_POINTS points. Every trace has ``meta`` = the API column
-key, so that a zoom can replace the data trace by trace (callbacks.py). Lines break at gaps
+key, so that a zoom can replace the data trace by trace (apps/nuki/v2/callbacks.py). Lines break at gaps
 (daily: a missing day; raw: as rawseries).
 
 All loggers (T11): the series come from join.join (one series per depth or series name and
@@ -469,7 +470,7 @@ def profile_layout(x_range, depth_max: float, revision: str) -> dict:
 
 def profile_spec(store: dict, revision: str) -> dict:
     """What the browser needs besides the store's numbers to draw the profile of any day
-    (assets/profile.js; kept in the store as ``"draw"``), so the drawing rules stay here:
+    (apps/nuki/v2/assets/profile.js; kept in the store as ``"draw"``), so the drawing rules stay here:
 
         {"layout": profile_layout(...), "traces": {meta: trace properties},
          "envelopes": ENVELOPE_TRACES, "no_day": the annotation of a day without data (its

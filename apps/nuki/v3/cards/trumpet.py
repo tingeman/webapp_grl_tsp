@@ -177,8 +177,8 @@ import dash_bootstrap_components as dbc
 from dash import MATCH, Input, Output, State, dcc, html, no_update
 
 from core import trumpet as core_trumpet
-from v2 import api_client, join
-from v2 import callbacks as v2_callbacks
+from core.mdb import api_client, join
+from core.mdb import controls
 from v2 import layout as v2_layout
 from v2 import texts as v2_texts
 
@@ -296,7 +296,7 @@ def source_text(req: dict, loggers: list) -> str:
     data the joined record holds (``join.Joined.loggers``, in order; "joined by depth" only for
     more than one)."""
     value = req.get("logger")
-    if value and not v2_callbacks.is_all(value):
+    if value and not controls.is_all(value):
         device = next((d for d in req.get("devices") or [] if isinstance(d, dict) and d.get("value") == value), None)
         who = join.short_label(device) if device else str(value)
     else:
@@ -487,7 +487,7 @@ def fetch_part(client, req: dict, today: dt.date | None = None):
     ``first_day`` to ``today`` (default: today, UTC), joined; no request (None) without a
     first day. Raises ApiError."""
     scope, value = req["scope"], req.get("logger")
-    single = None if v2_callbacks.is_all(value) else value
+    single = None if controls.is_all(value) else value
     devices = [d for d in req.get("devices") or [] if isinstance(d, dict)]
     first = first_day({"scope": scope, "devices": devices}, single)
     if first is None:

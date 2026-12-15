@@ -30,7 +30,7 @@ import json
 import dash_bootstrap_components as dbc
 from dash import MATCH, Input, Output, State, dcc, html, no_update
 
-from v2 import figures
+from core.mdb import figures
 from v2 import layout as v2_layout
 
 from .. import texts

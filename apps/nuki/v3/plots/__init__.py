@@ -13,7 +13,7 @@ Contract of every builder module here:
   column key, and the builders that wrap ``figures.data_figure`` return its
   ``(figure, trace keys, bin seconds)`` triple (a key of None marks a trace the zoom's Patch
   leaves alone).
-- **Reuse, don't copy**: drawing rules that exist in ``v2.figures``, ``v2.profile`` and
+- **Reuse, don't copy**: drawing rules that exist in ``core.mdb.figures``, ``core.mdb.profile`` and
   ``core.trumpet`` are imported, not duplicated; the modules here add only what v3 needs on top.
 
     timeseries   rows with linked x, plus an optional comparison row (0-2 series)

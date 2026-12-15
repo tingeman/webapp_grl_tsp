@@ -11,7 +11,8 @@ import unittest
 import support  # noqa: F401  (sets up sys.path)
 
 from core import trumpet as core_trumpet  # noqa: E402
-from v2 import api_client, figures, texts  # noqa: E402
+from core.mdb import api_client, figures  # noqa: E402
+from v2 import texts  # noqa: E402
 from v3.plots import lines, profile, timeseries, trumpet  # noqa: E402
 from v3.plots import DEPTH_PAD  # noqa: E402
 
@@ -269,24 +270,24 @@ class ProfileTest(unittest.TestCase):
 
     def test_store_positive_depths(self):
         """T7: profile.store's labels are the positive depths ("0.10 m", the hover text) and its template has the titles with square brackets and a reversed (positive) depth axis; v2's store and template of the same data are unchanged (labels "-0.10 m", round brackets, negative-down axis)"""
-        from v2 import figures as v2_figures
-        from v2 import profile as v2_profile
+        from core.mdb import figures as mdb_figures
+        from core.mdb import profile as mdb_profile
         sel = api_client.ground_temperature(daily_series(days=60))
         st = profile.store(sel, "s")
-        v2_st = v2_profile.store_data(sel, "s")
+        v2_st = mdb_profile.store_data(sel, "s")
         self.assertEqual(st["labels"], [f"{d:.2f} m" for d in DEPTHS])
         self.assertEqual(v2_st["labels"], [s.label for s in sel])
         self.assertTrue(all(label.startswith("-") for label in v2_st["labels"]))
         self.assertEqual({k: v for k, v in st.items() if k not in ("labels", "draw", "shapes", "source")},
                          {k: v for k, v in v2_st.items() if k != "labels"})
-        lay, v2_lay = st["draw"]["layout"], v2_figures.profile_spec(v2_st, "s")["layout"]
+        lay, v2_lay = st["draw"]["layout"], mdb_figures.profile_spec(v2_st, "s")["layout"]
         self.assertEqual((lay["xaxis"]["title"]["text"], lay["yaxis"]["title"]["text"]), ("Temperature [°C]", "Depth [m]"))
         self.assertEqual((v2_lay["xaxis"]["title"]["text"], v2_lay["yaxis"]["title"]["text"]),
                          ("Temperature (°C)", "Depth (m)"))
         self.assertEqual(lay["yaxis"]["range"], [DEPTH_PAD * max(DEPTHS), 0])
         self.assertEqual(v2_lay["yaxis"]["range"], [-1.08 * max(DEPTHS), 0])
         self.assertEqual(lay["xaxis"]["range"], v2_lay["xaxis"]["range"])
-        self.assertEqual(st["draw"]["traces"], v2_figures.profile_spec(v2_st, "s")["traces"])
+        self.assertEqual(st["draw"]["traces"], mdb_figures.profile_spec(v2_st, "s")["traces"])
 
     def test_store_empty(self):
         """profile.store without data: v2's empty store, no template"""

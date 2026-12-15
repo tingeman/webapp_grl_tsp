@@ -8,7 +8,7 @@ import unittest
 
 import support  # noqa: F401  (sets up sys.path)
 
-from v2 import figures as v2_figures  # noqa: E402
+from core.mdb import figures as mdb_figures  # noqa: E402
 from v3 import texts  # noqa: E402
 from v3.plots import profile, style, trumpet  # noqa: E402
 from v3.plots.style import PROFILE_STYLE, SQUARE_BASE, TRUMPET_STYLE, Margin, PlotStyle  # noqa: E402
@@ -101,10 +101,10 @@ class FiguresUseStyleTest(unittest.TestCase):
         other = dataclasses.replace(PROFILE_STYLE, height=300, tick_font=9, title_font=10, legend_font=8,
                                     margin=Margin(50, 10, 60, 10))
         self.assert_styled(profile.spec(a_store(), "r", style=other)["layout"], other, legend_title=False)
-        v2 = v2_figures.profile_spec(a_store(), "r")
+        v2 = mdb_figures.profile_spec(a_store(), "r")
         self.assertNotIn("depth_sign", v2)
         v2_lay = v2["layout"]
-        self.assertEqual((v2_lay["height"], v2_lay["margin"]), (460, v2_figures.PROFILE_MARGIN))
+        self.assertEqual((v2_lay["height"], v2_lay["margin"]), (460, mdb_figures.PROFILE_MARGIN))
         self.assertEqual(v2_lay["legend"]["font"], {"size": 12})
         for ax in ("xaxis", "yaxis"):
             self.assertNotIn("tickfont", v2_lay[ax])

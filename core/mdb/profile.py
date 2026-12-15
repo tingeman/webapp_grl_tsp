@@ -1,7 +1,8 @@
 """Data of the ground temperature profile of the phase 2 page (docs/archive/PLAN_api-v2_COMPLETE.md, T10,
-T16). Pure computation (numpy, no Dash, no HTTP): the load callback turns the daily ground
+T16) (core/mdb/profile.py, shared by the apps; moved out of apps/nuki/v2/ in PLAN_tsp-tabs T1).
+Pure computation (numpy, no Dash, no HTTP): the load callback turns the daily ground
 temperature series it already has into a compact, JSON-serialisable ``profile`` store that
-holds everything the browser needs to draw any day and envelope (assets/profile.js, a
+holds everything the browser needs to draw any day and envelope (apps/nuki/v2/assets/profile.js, a
 clientside callback): moving the day slider or changing the envelope makes no request, not
 even to the page's own server.
 
@@ -14,7 +15,7 @@ even to the page's own server.
     slider_marks(first, last)            -> marks at month (or quarter, year) starts
 
 Days are integers: days since 1970-01-01 (UTC), so the slider's value is the day itself and
-its tooltip can show the date without knowing the store (assets/profile.js).
+its tooltip can show the date without knowing the store (apps/nuki/v2/assets/profile.js).
 
 The store (row lists aligned with ``keys``, shallow to deep; per row one value per calendar
 day from ``first`` to ``first + n - 1``, None where there is no value; temperatures rounded
@@ -34,7 +35,7 @@ to DECIMALS):
      "depth_max": the deepest depth (m), "window": WINDOW_DAYS}
 
 A logger (or period) without ground temperatures gives ``{"logger", "keys": []}``; a failed
-profile request in Full mode adds ``"error": <page text>``. callbacks.py adds ``"draw"`` (the
+profile request in Full mode adds ``"error": <page text>``. apps/nuki/v2/callbacks.py adds ``"draw"`` (the
 figure template, figures.profile_spec) and ``"shapes"`` (the logger change lines of All
 loggers, kept when the day marker is set).
 

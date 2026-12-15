@@ -19,7 +19,8 @@ as on v2. Full mode (``mode="raw"``): one thinned line per series, as on v2.
 """
 from __future__ import annotations
 
-from v2 import api_client, figures, texts as v2_texts
+from core.mdb import api_client, figures
+from v2 import texts as v2_texts
 
 from . import timeseries
 

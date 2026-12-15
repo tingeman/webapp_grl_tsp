@@ -1,6 +1,6 @@
 """Time series rows with linked x, plus an optional comparison row (v3, PLAN_v3-layout_COMPLETE.md T4).
 
-A thin layer over ``v2.figures``: the rows and their drawing are v2's (``figures.rows``,
+A thin layer over ``core.mdb.figures``: the rows and their drawing are v2's (``figures.rows``,
 ``figures.data_figure``); this module adds
 
     rows(series, keys=None)                   -> [figures.Row], optionally only some row keys
@@ -46,7 +46,7 @@ import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 from plotly.colors import hex_to_rgb, unlabel_rgb
 
-from v2 import figures
+from core.mdb import figures
 
 # ---- user-visible texts (move to v3.texts when it exists) -------------------------------------
 COMPARE_TITLE = "Compared with {names}"     # the comparison row's title ({names}: legend labels)

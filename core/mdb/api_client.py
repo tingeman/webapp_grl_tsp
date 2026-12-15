@@ -1,10 +1,13 @@
-"""Client of the monitoring_db read API for the phase 2 page (docs/archive/PLAN_api-v2_COMPLETE.md, T8).
+"""Client of the monitoring_db read API (core/mdb/api_client.py, shared by the apps; written for
+nuki's phase 2 page, docs/archive/PLAN_api-v2_COMPLETE.md, T8; moved out of apps/nuki/v2/ in
+PLAN_tsp-tabs T1).
 
 The best of webapp_grl_tsp/app/api_client.py (Client, ApiError, chunked /daily and /raw with
 timing) and the phase 1 db_connector.py (root URL, connect-only retries, the mast catalogue,
 the column selection), which this module does not import.
 
-    client = Client.from_settings(config.settings)
+    client = Client(base_url, timeout_s, ...)   (plain arguments; each app maps its settings,
+                                             e.g. nuki: Client(**config.client_args(config.settings)))
     client.masts()                          -> the Nukissiorfiit masts (v1 metadata only)
     client.mast(name)                       -> one mast with its loggers (v2 metadata of its stations)
     default_logger(mast)                    -> the logger with the latest data
@@ -28,10 +31,10 @@ For the v3 page (PLAN_v3-layout_COMPLETE.md T2; one tab per installation of a st
 
 Errors: every problem with the API (not reachable, timeout, HTTP error with the API's JSON
 error shape, an answer that is not the expected JSON, the download time budget used up)
-raises ``ApiError``: ``str(error)`` is a text of texts.py for the page, ``error.reason`` the
+raises ``ApiError``: ``str(error)`` is a text of core/mdb/texts.py for the page, ``error.reason`` the
 technical cause. The client has then logged one WARNING with the reason. A 504 (the API's
 statement timeout) and a read timeout fail after one request; only connection errors are
-retried (``BACKEND_API_MAX_RETRIES``), since such a request never reached the API.
+retried (``max_retries``; nuki: ``BACKEND_API_MAX_RETRIES``), since such a request never reached the API.
 
 Requests: GET <root>/api/v1/metadata, GET <root>/api/v2/metadata?station= (per station), GET <root>/api/v2/measurements/daily
 and .../raw with the logger's selector, ``start`` and ``end`` (no ``calibrated`` or
@@ -41,7 +44,7 @@ logger's selector) and both with ``station``/``installation`` + ``sensor_name__i
 (``installation_raw``) does not send ``installation``: that filter makes the API's /raw slow
 (~9 s instead of ~0.3 s for a year of one logger), so it sends v2's per-logger request set
 (the selected logger, or each logger of the installation whose period overlaps the range)
-and keeps the installation's columns. <root> is BACKEND_API_BASE_URL without a
+and keeps the installation's columns. <root> is ``base_url`` (nuki: BACKEND_API_BASE_URL) without a
 trailing "/", "/api/v1" or "/api/v2" (one WARNING when a suffix is stripped).
 
 Chunks: /daily is split at 1 August into requests of ``daily_chunk_years`` hydrological years
@@ -161,7 +164,7 @@ class RawResult(DailyResult):
 # ---- root URL and logger values -------------------------------------------------------------
 
 def root_url(configured: str) -> tuple[str, bool]:
-    """(root, stripped): BACKEND_API_BASE_URL without a trailing "/" and "/api/v1" or "/api/v2"."""
+    """(root, stripped): the configured base URL without a trailing "/" and "/api/v1" or "/api/v2"."""
     root = configured.rstrip("/")
     stripped = _API_SUFFIX.sub("", root)
     return stripped.rstrip("/"), stripped != root
@@ -346,11 +349,13 @@ class Client:
     def __init__(self, base_url: str, timeout_s: float = 30.0, max_retries: int = 2,
                  backoff_factor: float = 0.5, max_parallel: int = 2, daily_chunk_years: int = 3,
                  raw_chunk_years: int = 1, station_pattern: str = r"^NUKI-SIS-M[0-9]+$",
-                 clock=time.monotonic, start_thread=None):
+                 clock=time.monotonic, start_thread=None, base_url_name: str = "base URL"):
+        # base_url_name: the app's name of the setting, for the warning below (nuki:
+        # BACKEND_API_BASE_URL, from config.client_args)
         self.base_url, stripped = root_url(base_url)
         if stripped:
-            logger.warning("BACKEND_API_BASE_URL %s ends with an API version; using the root %s "
-                           "(set the root form to silence this warning)", base_url, self.base_url)
+            logger.warning("%s %s ends with an API version; using the root %s "
+                           "(set the root form to silence this warning)", base_url_name, base_url, self.base_url)
         self.timeout_s = timeout_s
         self.max_retries = max_retries
         self.backoff_factor = backoff_factor
@@ -368,13 +373,6 @@ class Client:
         self._fetching = {}             # metadata key -> threading.Event, while a request for it runs
         self._queue = []                # metadata keys for the background worker, in order
         self._worker = False            # the background worker is started and not yet stopped
-
-    @classmethod
-    def from_settings(cls, settings, **kwargs) -> "Client":
-        return cls(settings.backend_api_base_url, settings.backend_api_timeout_seconds,
-                   settings.backend_api_max_retries, settings.backend_api_backoff_factor,
-                   settings.backend_api_max_parallel, settings.backend_api_daily_chunk_years,
-                   settings.backend_api_raw_chunk_years, settings.nuki_station_pattern, **kwargs)
 
     def clear_cache(self):
         with self._lock:

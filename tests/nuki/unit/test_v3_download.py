@@ -18,7 +18,7 @@ from test_v2_page import CAMPBELL_M6, TEKBOX_M6
 from test_v3_page import TEKBOX_M9, CAMPBELL_M9, V3PageCase, components, ids_of, text_of
 
 import v3  # noqa: E402
-from v2 import callbacks as v2_callbacks  # noqa: E402
+from core.mdb import controls  # noqa: E402
 from v2 import texts as v2_texts  # noqa: E402
 from v3 import layout, tabs, texts  # noqa: E402
 from v3.cards import PageContext, card_id  # noqa: E402
@@ -166,13 +166,13 @@ class TicksTest(DownloadCardCase):
 
     def test_ticks_same_as_v2(self):
         """the card's ticks equal v2's download_ticks for every trigger; no mast: nothing to tick"""
-        mast = v2_callbacks.find_mast(self.catalogue, M6)
+        mast = controls.find_mast(self.catalogue, M6)
         for all_value, values, trig, v2_trig in ((["all"], [TEKBOX_M6], "loggers", "download-loggers"),
                                                  ([], [TEKBOX_M6], "all", "download-all"),
                                                  (["all"], [], None, None)):
             changed = self.changed(trig, "value") if trig else "masts.data"
             self.assertEqual(list(self.ticks(all_value, values, changed)),
-                             list(v2_callbacks.download_ticks(v2_trig, mast, all_value, values)))
+                             list(controls.download_ticks(v2_trig, mast, all_value, values)))
         self.assertEqual(self.ticks(["all"], [], "masts.data", mast=None), ([], [], []))
         self.assertIsNone(download.trigger_name("masts"))
 
@@ -191,7 +191,7 @@ class ExportTest(DownloadCardCase):
         data = r[("file", "data")]
         self.assertEqual(data["filename"], "nuki_NUKI-SIS-M6_2026-2026.xlsx")
         self.assertTrue(data["base64"])
-        self.assertEqual(data["type"], v2_callbacks.XLSX_TYPE)
+        self.assertEqual(data["type"], controls.XLSX_TYPE)
         wb = open_xlsx(base64.b64decode(data["content"]))
         self.assertEqual(wb.sheetnames, M6_SHEETS)
         self.assertIn("nuki_NUKI-SIS-M6_2026-2026.xlsx", text_of(r[("message", "children")]))

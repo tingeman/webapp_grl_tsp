@@ -2,9 +2,9 @@
 tabs (scope ``tabs.STATION``). The same form and behaviour as the v2 page's download card
 (``v2.layout.download_section``): the year range, the "toggle all" box, one checkbox per
 recording device (logger) of the chosen mast, the button; the .xlsx comes from
-``v2.download.export`` unchanged.
+``core.mdb.download.export`` unchanged.
 
-The callback bodies are v2's module-level helpers (``v2.callbacks.download_ticks``,
+The callback bodies are the shared helpers of v2's download (``core.mdb.controls.download_ticks``,
 ``download_years``, ``download_file``); this module only wires them to the card's dict ids
 (``cards.card_id(NAME, scope, part)``, parts below) and the page's ``mast`` and ``masts``:
 
@@ -28,7 +28,7 @@ import logging
 import dash_bootstrap_components as dbc
 from dash import MATCH, Input, Output, State, ctx, dcc, html, no_update
 
-from v2 import callbacks as v2_callbacks
+from core.mdb import controls
 from v2 import texts as v2_texts
 
 from .. import texts
@@ -64,8 +64,8 @@ def layout(scope: str, tab: TabContext | None = None):      # noqa: ARG001  (sam
         html.Div([
             dbc.Label(texts.DOWNLOAD_LOGGERS, className="nuki-label"),
             dbc.Checklist(id=_id(scope, "all"), options=[{"label": texts.DOWNLOAD_ALL,
-                                                          "value": v2_callbacks.DOWNLOAD_ALL}],
-                          value=[v2_callbacks.DOWNLOAD_ALL], className="nuki-download-all"),
+                                                          "value": controls.DOWNLOAD_ALL}],
+                          value=[controls.DOWNLOAD_ALL], className="nuki-download-all"),
             dbc.Checklist(id=_id(scope, "loggers"), options=[], value=[], className="nuki-download-loggers"),
         ], className="mb-3"),
         dbc.Button(texts.DOWNLOAD_BUTTON, id=_id(scope, "button"), color="primary", n_clicks=0),
@@ -102,8 +102,8 @@ def register(app, page: PageContext) -> None:
         State("mast", "value"),
     )
     def tick_download_loggers(masts, all_value, values, mast_name):
-        return v2_callbacks.download_ticks(trigger_name(ctx.triggered_id),
-                                           v2_callbacks.find_mast(masts, mast_name), all_value, values)
+        return controls.download_ticks(trigger_name(ctx.triggered_id),
+                                       controls.find_mast(masts, mast_name), all_value, values)
 
     @app.callback(
         Output(_id(MATCH, "from"), "options"),
@@ -115,7 +115,7 @@ def register(app, page: PageContext) -> None:
         State("masts", "data"),
     )
     def set_download_years(values, mast_name, masts):
-        options, first, last = v2_callbacks.download_years(v2_callbacks.find_mast(masts, mast_name), values)
+        options, first, last = controls.download_years(controls.find_mast(masts, mast_name), values)
         return options, first, options, last
 
     @app.callback(
@@ -133,7 +133,7 @@ def register(app, page: PageContext) -> None:
     )
     def make_download(_clicks, mast_name, values, from_year, to_year, masts):
         try:
-            return v2_callbacks.download_file(client, masts, mast_name, values, from_year, to_year, budget(page))
+            return controls.download_file(client, masts, mast_name, values, from_year, to_year, budget(page))
         except Exception:   # a bug or an unexpected payload: message, log, page stays usable
             logger.exception("v3 download %s %s-%s %s failed", mast_name, from_year, to_year, values)
             return no_update, dbc.Alert(v2_texts.UNEXPECTED, color="danger", className="nuki-alert mb-3",

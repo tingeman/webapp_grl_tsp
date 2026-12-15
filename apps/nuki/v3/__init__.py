@@ -41,7 +41,7 @@ from dash import Dash
 from flask import redirect
 
 import v2
-from v2 import api_client
+from core.mdb import api_client
 
 from . import callbacks, layout, texts
 
@@ -75,7 +75,7 @@ def create_app(server, client: api_client.Client | None = None) -> Dash:
     (default: one from config.settings; app.py passes v2's)."""
     if client is None:
         import config       # app/config.py (top-level module); reads the env file at import
-        client = api_client.Client.from_settings(config.settings)
+        client = api_client.Client(**config.client_args(config.settings))
     dash_app = Dash(
         __name__,
         server=server,

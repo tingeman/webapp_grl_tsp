@@ -121,8 +121,10 @@ class PagesTest(unittest.TestCase):
                           if "callback" in cb}, {"v2.callbacks"})
 
     def test_no_global_callback_decorator(self):
-        """app.py and apps/nuki/v2/ register callbacks with app.callback, never the global dash.callback"""
-        files = [support.APP_DIR / "app.py"] + sorted((support.APP_DIR / "v2").glob("*.py"))
+        """app.py, apps/nuki/v2/ and core/mdb/ register callbacks with app.callback, never the global dash.callback"""
+        files = ([support.APP_DIR / "app.py"] + sorted((support.APP_DIR / "v2").glob("*.py"))
+                 + sorted(support.CORE_MDB_DIR.glob("*.py")))
+        self.assertTrue(any(p.parent == support.CORE_MDB_DIR for p in files), support.CORE_MDB_DIR)
         pattern = re.compile(r"^\s*@(dash\.)?callback\b|^\s*from dash import .*\bcallback\b", re.M)
         for path in files:
             self.assertIsNone(pattern.search(path.read_text(encoding="utf-8")), path)

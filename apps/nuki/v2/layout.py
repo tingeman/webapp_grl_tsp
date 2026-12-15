@@ -19,7 +19,7 @@ Component ids (used by callbacks.py and the tests):
     info             what the figure shows, and the requests it took
     data-graph       the figure (one make_subplots figure, shared x axes)
     view             dcc.Store: what the figure shows (callbacks.py), for the zoom
-    profile          dcc.Store: the daily ground temperatures of the load (profile.py), so
+    profile          dcc.Store: the daily ground temperatures of the load (core/mdb/profile.py), so
                      the profile is drawn for any day and envelope without an API request
     profile-note     why there is no profile (no data loaded, no ground temperatures, ...)
     profile-body     slider, envelope choice, label and profile figure; hidden without data
@@ -48,7 +48,9 @@ Component ids (used by callbacks.py and the tests):
 import dash_bootstrap_components as dbc
 from dash import dcc, html
 
-from . import figures, texts
+from core.mdb import figures
+
+from . import texts
 
 CONFIG = {"displaylogo": False, "responsive": True}
 

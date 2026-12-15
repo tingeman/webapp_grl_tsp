@@ -3,7 +3,7 @@
 ``register(app, client)`` attaches them with ``app.callback`` to the v3 Dash instance only
 (never the global ``dash.callback``: see v2/callbacks.py), then lets every card module
 (``tabs.all_card_modules()``) register its own. The control callbacks reuse v2's bodies
-(``v2.callbacks.mast_list``, ``mast_with_loggers``, ``period_values``, ``logger_options``).
+(``core.mdb.controls.mast_list``, ``mast_with_loggers``, ``period_values``, ``logger_options``).
 
 Data flow:
 
@@ -29,8 +29,8 @@ import logging
 import dash_bootstrap_components as dbc
 from dash import Input, Output, State, dcc
 
-from v2 import api_client
-from v2 import callbacks as v2_callbacks
+from core.mdb import api_client
+from core.mdb import controls
 
 from . import layout, tabs, texts
 from .cards import PageContext, compare, data
@@ -47,7 +47,7 @@ def default_logger_value(mast) -> str | None:
     loggers, else its one logger (None without loggers)."""
     loggers = (mast or {}).get("loggers") or []
     if len(loggers) >= 2:
-        return v2_callbacks.all_value(mast["name"])
+        return controls.all_value(mast["name"])
     return loggers[0]["value"] if loggers else None
 
 
@@ -94,7 +94,7 @@ def register(app, client: api_client.Client, url_prefix: str = ""):
         Input("url", "pathname"),
     )
     def load_masts(_pathname):
-        return v2_callbacks.mast_list(client)
+        return controls.mast_list(client)
 
     @app.callback(
         Output("masts", "data", allow_duplicate=True),
@@ -107,14 +107,14 @@ def register(app, client: api_client.Client, url_prefix: str = ""):
         prevent_initial_call=True,
     )
     def fill_mast(mast_name, masts):
-        mast, masts, message = v2_callbacks.mast_with_loggers(client, mast_name, masts)
+        mast, masts, message = controls.mast_with_loggers(client, mast_name, masts)
         if mast is None:
             return masts, None, [], None, message
         try:
             model = client.station_model(station_of(mast))
         except api_client.ApiError as e:        # the client logged it
             model, message = None, _alert(texts.MODEL_UNAVAILABLE.format(reason=str(e)), "danger")
-        return masts, model, v2_callbacks.logger_options(mast), default_logger_value(mast), message
+        return masts, model, controls.logger_options(mast), default_logger_value(mast), message
 
     @app.callback(
         Output("period", "min_date_allowed"),
@@ -126,7 +126,7 @@ def register(app, client: api_client.Client, url_prefix: str = ""):
         State("masts", "data"),
     )
     def set_period(logger_value, masts):
-        return v2_callbacks.period_values(masts, logger_value)
+        return controls.period_values(masts, logger_value)
 
     @app.callback(
         Output("tab-stores", "children"),

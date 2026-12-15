@@ -19,8 +19,8 @@ from support import APP_DIR, ApiTestCase, ManualThreads, config
 import app  # noqa: E402  (the production server)
 import v2  # noqa: E402
 import v3  # noqa: E402
-from v2 import api_client  # noqa: E402
-from v2.api_client import Client  # noqa: E402
+from core.mdb import api_client  # noqa: E402
+from core.mdb.api_client import Client  # noqa: E402
 from v3 import callbacks, tabs, texts  # noqa: E402
 from v3.cards import data, trumpet  # noqa: E402
 
@@ -252,7 +252,7 @@ class V3PageCase(ApiTestCase):
     def setUp(self):
         super().setUp()
         self.set_settings(backend_api_daily_chunk_years=3)
-        self.client = Client.from_settings(config.settings, start_thread=ManualThreads())
+        self.client = Client(**config.client_args(config.settings), start_thread=ManualThreads())
         self.dash = v3.create_app(Flask("v3test"), client=self.client)
         self.http = self.dash.server.test_client()
 

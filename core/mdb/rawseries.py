@@ -1,7 +1,8 @@
 """Full-resolution ground temperature series from monitoring_db raw measurements.
 
-Ported from webapp_grl_tsp/app/rawseries.py (f71f219, 2026-11-14) for the phase 2 page.
-Changes: trumpet is imported relatively (package v2), and the per-series core of ``thin``
+Ported from webapp_grl_tsp/app/rawseries.py (f71f219, 2026-11-14) for nuki's phase 2 page;
+core/mdb/rawseries.py since PLAN_tsp-tabs T1 (moved out of apps/nuki/v2/). Changes: trumpet is
+imported from the shared package (core.trumpet), and the per-series core of ``thin``
 is public as ``thin_series`` (numpy arrays in and out), so any column (battery, weather,
 inclination, ...) can be thinned, not only the ground temperatures. ``thin`` gives the
 same result as in TSP.

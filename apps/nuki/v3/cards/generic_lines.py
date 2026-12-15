@@ -22,7 +22,7 @@ from __future__ import annotations
 import dash_bootstrap_components as dbc
 from dash import MATCH, Input, State, dcc
 
-from v2 import figures
+from core.mdb import figures
 from v2 import layout as v2_layout
 
 from .. import texts
