@@ -4,7 +4,7 @@ Plan: [PLAN_tsp-tabs.md](PLAN_tsp-tabs.md). Branch: `agent-tsp-tabs` (from `agen
 
 ## Now
 
-Shared browser-emulation test module (implementer, running). Then T8: your browser check of tsp (and nuki v3) in dev against the production API (both dev apps running, `compose.develop.prodapi.yml`); then the release (your permission for the fast-forward of `develop/main`). Open questions below.
+Shared browser-emulation test module (implementer, running), then T9 (trumpet fetch ends at the last measurement). Then T8: your browser check of tsp (and nuki v3) in dev against the production API (both dev apps running, `compose.develop.prodapi.yml`); then the release (your permission for the fast-forward of `develop/main`). Open questions below.
 
 ## Done
 

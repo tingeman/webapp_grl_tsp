@@ -138,6 +138,17 @@ What differs between nuki v3 and the new tsp page is then only the `PageConfig`;
 - Release as usual: tag on `develop/main` after the fast-forward (your permission), `scripts/build_image.sh` in dtu_sus_web_server, deploy with its playbooks (both apps run the image).
 - Agent: you
 
+### T9. Trumpet fetch ends at the installation's last measurement (added 2026-12-15, your decision)
+- Why: the trumpet card fetches `/daily` from the installation's first measurement to **today** (`core/tabpage/cards/trumpet.py` `fetch_part`). KAN-OBO-B has data from 1967-09-06 to 1970-08-18 only: about 20 requests in 3-year chunks, 19 of them empty.
+- Change: a `last_day` next to `first_day`: the latest last day of the loggers that recorded the installation (their "lasts" entry for the installation from `api_client.station_model`, else their device-wide "last"; only the selected logger when one is selected). The fetch runs `first_day` .. `min(today, last_day)`. If any of those loggers has no last time, the end stays today (as now).
+- Effect on the API: fewer requests, never more. KAN-OBO-B: about 20 → 1-2. Stations still recording: unchanged. Same chunking, same parallelism, no new request type.
+- Caveat: the metadata's last times are cached for 10 minutes and may lag the data (R18 (a)). For a station still recording, the newest days may be missing from the trumpet until the cache refreshes; Full mode already caps at the same field.
+- Files: `core/tabpage/cards/trumpet.py` (and its docstring), tests in `tests/nuki/unit/test_v3_trumpet.py` (end = last day; end = today without a last time; single logger uses its own last day; KAN-OBO-B-like record makes one chunk of requests).
+- Acceptance: the tests above; the full suite passes; the trumpet still covers the whole record.
+- Validation: full `tests/run.sh` on a rebuilt image; you: KAN-OBO-B in dev against production (the trumpet shows 1967-1970).
+- Agent: implementer (after the shared test helper is in).
+- Deployment impact: none.
+
 ## Out of scope
 
 - The QR redirect at `permafrost.dtu.dk/sqr` (yours, in DTU's Sitecore or by DTU's web team: forward to the app with the query string kept) and its public target: the deployed codes are TSP boreholes, and tsp is behind basic auth, so the target waits for the public tsp app (R21); nuki v3 can serve the NUKI-SIS boreholes once R15 makes it the main nuki page.
