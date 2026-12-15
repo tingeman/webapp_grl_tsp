@@ -38,9 +38,9 @@ the local folder may still be called webapp_nukissiorfiit.
 
 | Path | What |
 |---|---|
-| `apps/nuki/` | The nuki app (import root of its process): `app.py` (Flask server, mounts the Dash pages; `gunicorn app:server`), `config.py` (settings from `secrets/.env.<APP_ENV>`), `v2/` (the page at `/app/nuki/`), `v3/` (the v3 page under construction). See "The nuki page". |
-| `apps/tsp/` | The tsp app (import root of its process), flat modules: `app.py`, `config.py`, `api_client.py`, `rawseries.py`, `figures.py`, `layout.py`, `callbacks.py`, `texts.py`, `assets/`. See "The tsp app". |
-| `core/` | Code shared by both apps, imported as `core.<module>` (`/app` is on `PYTHONPATH`): `trumpet.py`, the daily aggregates and the annual trumpet statistics (pypf method). |
+| `apps/nuki/` | The nuki app (import root of its process): `app.py` (Flask server, mounts the Dash pages; `gunicorn app:server`), `config.py` (settings from `secrets/.env.<APP_ENV>`), `v2/` (the page at `/app/nuki/`), `v3/` (nuki's configuration of the tab page at `/app/nuki/v3/`, under construction). See "The nuki page". |
+| `apps/tsp/` | The tsp app (import root of its process): `app.py` (one Flask server with two pages), `tabs_page.py` (the tab page at `/app/tsp/`), and the flat modules of the previous page at `/app/tsp/v1/` (`layout.py`, `callbacks.py`, `figures.py`, `api_client.py`, `rawseries.py`, `config.py`, `texts.py`, `assets/`). See "The tsp app". |
+| `core/` | Code shared by both apps, imported as `core.<module>` (`/app` is on `PYTHONPATH`): `trumpet.py` (the daily aggregates and the annual trumpet statistics, pypf method); `mdb/` (the monitoring_db API client and what it feeds: `api_client.py`, `rawseries.py`, `join.py`, `profile.py`, `download.py`, `figures.py`, `controls.py`, `layout.py`, `texts.py`); `tabpage/` (the tab page framework: tabs, cards, plots, layout, callbacks, the URL query and links; the app's settings are a `PageConfig`, `pageconfig.py`); `assets/` (Bootstrap, `style.css`, `profile.js`, served by both nuki's v2 page and the tab pages). |
 | `requirements/` | `requirements.in`, `requirements-dev.in` and their hash locks `requirements.txt`, `requirements-dev.txt` (one set for the image). |
 | `scripts/start.sh` | The image's command: reads `APP` and runs gunicorn in `/app/apps/$APP` with that app's settings (`--dev`: development settings with `--reload`; `--check-api`: one GET of the app's API metadata URL from its own settings, exit 0 only on 200, used by the deploy post-checks). |
 | `scripts/compile_lock.py` | Writes the lock files (see "Dependencies"). |
@@ -49,8 +49,8 @@ the local folder may still be called webapp_nukissiorfiit.
 | `compose.develop.yml` | Development stack for both apps (see "Development"). |
 | `webapp_nuki.env.example`, `webapp_grl_tsp.env.example` | The env variables of each app, with their defaults. |
 | `tests/run.sh` | The test suite of both apps and the image. Run by the release build. |
-| `tests/nuki/`, `tests/tsp/` | Per app: `unit/` (unittest), `fake_api.py` (stub of the monitoring_db API), `fixtures/`, `smoke_check.py`; tsp also `dash_page.py` (drives the page through its callbacks over HTTP). |
-| `tests/core/unit/` | Unit tests of `core/` (they read the recorded payloads in `tests/tsp/fixtures/`). |
+| `tests/nuki/`, `tests/tsp/` | Per app: `unit/` (unittest), `fake_api.py` (stub of the monitoring_db API), `fixtures/`, `smoke_check.py`; tsp also `dash_page.py` (drives the page through its callbacks over HTTP) and `unit/test_tabs_page.py` (the tab page). |
+| `tests/core/unit/` | Unit tests of `core/` (the API client and its helpers, the tab page framework and its links; they read the recorded payloads in `tests/tsp/fixtures/`). |
 
 The image: user `webapp` (uid/gid 30000), port 8050, HEALTHCHECK on `/app/$APP/`, command
 `/app/start.sh`. gunicorn settings per app (in `scripts/start.sh`): nuki 4 sync workers,
@@ -142,7 +142,12 @@ docker compose -f compose.develop.yml up -d --build nginx_nuki webapp_nuki   # w
 ```
 
 - nuki: `http://localhost:8050/app/nuki/` (container `webapp-nuki`); tsp:
-  `http://localhost:8052/app/tsp/` (container `webapp-grl-tsp-dev`).
+  `http://localhost:8052/app/tsp/` (the tab page; the previous page is `/app/tsp/v1/`;
+  container `webapp-grl-tsp-dev`).
+- `compose.develop.prodapi.yml` (override, PLAN_tsp-tabs T6b): both apps read the production
+  monitoring_db API over the VPN instead of the local stack, for checks with real data:
+  `docker compose -f compose.develop.yml -f compose.develop.prodapi.yml up -d --build`
+  (see `CROSS_REPO_DEV_README.md`).
 - Code reload: `./apps` and `./core` are mounted over `/app/apps` and `/app/core`, so saving a
   `.py` file restarts the worker (gunicorn polls the files; works on bind mounts from
   Windows). No rebuild needed.
@@ -204,19 +209,13 @@ What it shows:
 
 Module map of `apps/nuki/v2/`:
 
-- `__init__.py`: creates the second Dash app on the Flask server of `apps/nuki/app.py` (`create_app`), with its own layout and callbacks.
-- `api_client.py`: the client of the monitoring_db API for this page (catalogue, `/daily`, `/raw`, column selection, time budget).
-- `join.py`: joins the series of several loggers of one station for All loggers (pure computation).
-- `profile.py`: the compact daily ground temperature store and the profile of one day with its envelope (pure computation).
-- `download.py`: the Excel download: fetches the loggers in turn and builds the workbook (openpyxl, in memory).
-- `figures.py`: the Plotly figures of the data (rows, Daily bands, Full traces, change lines) and the profile.
+- `__init__.py`: creates the second Dash app on the Flask server of `apps/nuki/app.py` (`create_app`), with its own layout and callbacks; its assets folder is `core/assets/`.
 - `layout.py`: the page layout and its component ids; it makes no API call.
 - `callbacks.py`: the callbacks (catalogue, selectors, load, zoom, profile, download), registered on the phase 2 app only.
 - `texts.py`: all wording of the page in one place.
-- `rawseries.py`: thins the raw measurements to a fixed number of points (ported from the tsp app's `rawseries.py`, with small changes; `apps/tsp/rawseries.py` is still a separate copy, roadmap R20).
-- `assets/`: `bootstrap.min.css` (vendored Bootstrap 5.3.8, see Third-party files), `style.css` (page styles), `profile.js` (date tooltip of the day slider).
-- The daily aggregates and the annual envelope come from the shared `core/trumpet.py` (until the merge a verbatim copy of webapp_grl_tsp's `app/trumpet.py`; now one module for both apps).
-- `apps/nuki/v3/`: the v3 page, under construction (see "v3 page" below).
+- `v0p1_review/`: the V0.1 review page's static files.
+- The API client, the joins, the profile store, the figures, the Excel download and the thinning of the raw series moved to `core/mdb/` (PLAN_tsp-tabs T1; `api_client.py`: the client for this page and the v3 page, catalogue, `/daily`, `/raw`, time budget). The daily aggregates and the annual envelope come from the shared `core/trumpet.py` (until the merge a verbatim copy of webapp_grl_tsp's `app/trumpet.py`; now one module for both apps).
+- `apps/nuki/v3/`: nuki's configuration (`PageConfig`) of the tab page at `/app/nuki/v3/`, under construction (see "v3 page" below).
 
 ### v3 page (under construction)
 
@@ -242,19 +241,32 @@ links to the other layout ("Try the V3 layout" / "Try the V2 layout"); the main 
   other series of the station.
 - **Station download** below the tabs.
 
-Code: `apps/nuki/v3/` (`plots/`: pure figure builders, with the plot sizes and font sizes in
-`plots/style.py`; `cards/`: card components, interface in `apps/nuki/v3/cards/__init__.py`). It reuses the v2 modules by import; data access stays in
-`apps/nuki/v2/api_client.py`. Plans: `docs/archive/PLAN_v3-layout_COMPLETE.md`,
-`docs/archive/PLAN_v3-trumpet_COMPLETE.md`.
+Code: the page is the shared tab page, `core/tabpage/` (`tabs.py`, `cards/`, `plots/`: pure
+figure builders, with the plot sizes and font sizes in `plots/style.py`; `layout.py`,
+`callbacks.py`, `texts.py`; the app's settings are a `PageConfig`, `core/tabpage/pageconfig.py`).
+`apps/nuki/v3/__init__.py` is nuki's configuration and the `create_app` call. Data access is in
+`core/mdb/api_client.py`. Plans: `docs/archive/PLAN_v3-layout_COMPLETE.md`,
+`docs/archive/PLAN_v3-trumpet_COMPLETE.md`; the tab page's plan: `docs/plan/PLAN_tsp-tabs.md`.
 
-## The tsp app (`/app/tsp/`)
+## The tsp app (`/app/tsp/`, `/app/tsp/v1/`)
 
 Thermal state of permafrost (TSP) in Greenland: borehole ground temperatures (daily time
 series and trumpet curves per hydrological year) from the monitoring_db read API. Ported from
 the former webapp_grl_tsp repository; its README (history, measured test times) is kept at
 `docs/archive/tsp/README_webapp_grl_tsp.md`, and its plans at `docs/archive/tsp/`.
 
-What the page does:
+Two pages, both served by one Flask server (`apps/tsp/app.py`):
+
+- **`/app/tsp/`: the tab page** (`apps/tsp/tabs_page.py`, the shared `core/tabpage/` with tsp's
+  configuration). Controls (station, logger, period, Daily/Full) and a **Load** button; nothing
+  is fetched before Load. Below them one tab per installation of the station, a Recording
+  devices tab and the station download, as on nuki's v3 page. Links `?st=<station>`,
+  `?in=<installation>` and the printed QR codes' `?n=<identifier>` load a view at once. The
+  address bar holds the loaded selection.
+- **`/app/tsp/v1/`: the previous version** (`/app/tsp/v1` redirects there), described below. It
+  has the timing panel and the trumpet's per-depth table, which the tab page does not.
+
+The v1 page does:
 
 - **Borehole and logger**: the boreholes are the stations of `/api/v1/metadata` with a logger
   that has `GroundTemperature` sensors at or below the surface (`relative_z <= 0`); a
@@ -290,40 +302,50 @@ Modules of `apps/tsp/` (imported as top-level modules from that directory; gunic
 `app:server` there):
 
 - `config.py`: settings from environment variables (documented in `webapp_grl_tsp.env.example`).
-- `app.py`: `create_app(settings)` and the production app (`server` for gunicorn).
-- `api_client.py`: the read API: metadata (cached 10 min), chunked parallel daily and raw
-  requests, errors as user messages; the borehole/logger list.
-- `rawseries.py`: parses raw payloads and thins them to min/max per time bin.
-- `figures.py`: Plotly figures in the pypf style (time series, trumpet).
-- `layout.py`, `callbacks.py`: the page (component ids in `layout.py`'s docstring) and its
-  callbacks (data flow in `callbacks.py`'s docstring).
-- `texts.py`: every text the page shows (English), for a later translation.
-- `assets/`: `bootstrap.min.css` (vendored, see "Third-party files") and `style.css`, served
-  under `/app/tsp/assets/`.
+- `app.py`: `create_server(settings)` builds the Flask server with both pages; the production
+  app is `server` (gunicorn).
+- `tabs_page.py`: the tab page at `/app/tsp/`: tsp's `PageConfig` (Load button, the borehole
+  list, the default period, texts) and its API client (`core/mdb/api_client.py`, with tsp's
+  settings).
+- The v1 modules (`/app/tsp/v1/`):
+  - `api_client.py`: the read API: metadata (cached 10 min), chunked parallel daily and raw
+    requests, errors as user messages; the borehole/logger list.
+  - `rawseries.py`: parses raw payloads and thins them to min/max per time bin.
+  - `figures.py`: Plotly figures in the pypf style (time series, trumpet).
+  - `layout.py`, `callbacks.py`: the page (component ids in `layout.py`'s docstring) and its
+    callbacks (data flow in `callbacks.py`'s docstring).
+  - `texts.py`: every text the pages show (English), for a later translation.
+  - `assets/`: `bootstrap.min.css` (vendored, see "Third-party files") and `style.css`, served
+    under `/app/tsp/v1/assets/`.
 - The trumpet computation is the shared `core/trumpet.py` (interface in its module docstring).
+- The tab page's assets (`core/tabpage/assets/`, `core/assets/`) are served under `/app/tsp/assets/`
+  and `/app/tsp/base/`.
 
 Settings: all from the container environment; `webapp_grl_tsp.env.example` lists them with
 their defaults. Only `MDB_API_BASE_URL` is required: the root under which `/api/v1/metadata`
-and `/api/v2/measurements/...` live (production `http://<data02-host>/mdb`). A missing or
+and `/api/v2/measurements/...` live (production `http://<data02-host>/mdb`). `MDB_API_MAX_RETRIES`
+(default 2) is the number of retries of connection errors in the tab page's client (v1's client
+does not retry). A missing or
 invalid value stops the app at start with one log line, `Configuration error: <variable> ...`,
 and exit code 4; with `--preload` this happens before any worker starts, so the container
 never becomes healthy and no broken page is served.
 
 ## Third-party files
 
-- `apps/nuki/v2/assets/bootstrap.min.css` (`/app/nuki/`) and
-  `apps/tsp/assets/bootstrap.min.css` (`/app/tsp/`): Bootstrap **5.3.8**, unchanged, two
-  identical copies, downloaded from
+- `core/assets/bootstrap.min.css` (`/app/nuki/assets/`, and the tab pages' `base/` for
+  `/app/nuki/v3/` and `/app/tsp/`) and `apps/tsp/assets/bootstrap.min.css` (tsp's v1 page,
+  `/app/tsp/v1/`): Bootstrap **5.3.8**, unchanged, two identical copies, downloaded from
   `https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css`
   (2026-11-10, 232111 bytes, MIT licence in its header). Integrity
   `sha384-sRIl4kxILFvY47J16cr9ZwB07vP4J8+LH7qKQnuqkuIAvNWLzeN8tE5YBujZqJLB` (the SRI
   published by getbootstrap.com for 5.3.8), sha256
   `d85327d99c7a3ee1f9b5d0500d1370acea3ad2db39c163c2f51f232baedbdede` (equal to jsDelivr's
   package listing; a unit test checks nuki's copy). `.gitattributes` keeps both
-  byte-identical (`-text`). Each app serves its copy itself (`/app/nuki/assets/`,
-  `/app/tsp/assets/`), so the pages need no CDN. To update: download the new file, check its
+  byte-identical (`-text`). Each app serves its copy itself (`core/assets/` for nuki's v2 page
+  and the tab pages, `apps/tsp/assets/` for v1), so the pages need no CDN. To update: download the new file, check its
   hash against the published SRI, replace both copies and update this paragraph, the hash in
-  `tests/nuki/unit/test_v2_page.py` and the headers of both apps' `style.css`.
+  `tests/nuki/unit/test_v2_page.py` and the headers of both `style.css` files (`core/assets/`
+  and `apps/tsp/assets/`).
   dash-bootstrap-components 2.0 supports Bootstrap 5.3.
 - plotly.js and the Dash renderer come from the installed Python packages (`serve_locally`).
 
