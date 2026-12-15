@@ -4,15 +4,19 @@ Plan: [PLAN_tsp-tabs.md](PLAN_tsp-tabs.md). Branch: `agent-tsp-tabs` (from `agen
 
 ## Now
 
-Plan approved 2026-12-15. T1 (API client into `core/mdb/`): implementer.
+T2 (v3 page framework into `core/tabpage/` with a `PageConfig`): implementer.
 
 ## Done
+
+- T1 2026-12-15: API client, rawseries, join, download, profile, figures, the plain callback helpers (`core/mdb/controls.py`) and their texts (`core/mdb/texts.py`) in `core/mdb/`; `Client` takes plain arguments, nuki maps its settings (`config.client_args`); 670 tests pass (`d1eaca6`)
 
 ## Open questions
 
 None.
 
 ## Notes for the next session
+
+- For T7 (review): CLAUDE.md "Code layout" still names `apps/nuki/v2/api_client.py` as nuki's data access (now `core/mdb/api_client.py`); README line 33 (historical note). nuki-specific details left in `core/mdb` on purpose (T1, to keep behaviour identical): `Client`'s `station_pattern` default, logger names `nuki.v2.*`, nuki wording in `core/mdb/texts.py` (`XLSX_TITLE`, "mast", `FIGURE_EMPTY`), `nuki-*` CSS classes in `controls`, the `nuki_` download file prefix: T2/T5 make the ones tsp needs parameters.
 
 - Production metadata checked 2026-12-15 (v1 and v2, read only, `http://192.38.87.126/mdb/api/v1|v2/metadata`; the host name `sus-parcdata02.win.dtu.dk` gets 400 from Django's ALLOWED_HOSTS): all 44 stations in tsp's list have installations, every ground temperature sensor is assigned. The v1 metadata lists every station's `installations` and `previous_identifiers` (used for resolving links).
 - QR codes (`C:\thin\02_Code\python_data_processing\borehole_qr_codes\write_qr_codes.py`): `http://permafrost.dtu.dk/sqr?n=<borehole>`; IIS lowercases it on the 301 to https; the target is a placeholder page in DTU's Sitecore (yours to edit). Redirect options discussed: a Sitecore redirect item (test whether it keeps the query), a script on the page (`location.replace(target + location.search)`, may be stripped on save), or an IIS rewrite rule from DTU's web team.
