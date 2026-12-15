@@ -16,8 +16,8 @@ whose tab is open (none for the Recording devices tab). ``LOAD_KEYS`` are what a
 - ``build(state)``: the query string of a state (``ORDER``; "" without a station).
 - ``same_load(a, b)``: two states that load the same (``LOAD_KEYS``; ``in`` does not count).
 - ``station_of(entry)``, ``entry_for(entries, st)``: a dropdown entry's station identifier and
-  back (T3: exact match; PLAN_tsp-tabs T4 adds old identifiers and case-insensitive matching
-  in core/tabpage/links.py).
+  back (any of the entry's stations, case ignored; old identifiers are resolved before, in
+  core/tabpage/links.py, which also reads ``n``).
 
 The callbacks that use them are in core/tabpage/callbacks.py.
 """
@@ -32,10 +32,11 @@ LOGGER = "logger"
 FROM = "from"
 TO = "to"
 RES = "res"
+N = "n"             # the printed QR codes' legacy form (core/tabpage/links.py): parsed, never written
 
 LOAD_KEYS = (ST, LOGGER, FROM, TO, RES)     # what a Load loads (the cache key's parts and the station)
 ORDER = (ST, LOGGER, FROM, TO, RES, IN)      # the parameters in the order build() writes them
-KNOWN = ORDER                                # the parameters parse() keeps (T4 adds "n")
+KNOWN = ORDER + (N,)                         # the parameters parse() keeps
 RESOLUTIONS = ("daily", "full")
 DEFAULT_RES = "daily"
 SAFE = ":"          # left as it is in a value ("all:NUKI-SIS-M9", "serial:NUKI-SIS-M9:12215")
@@ -114,7 +115,10 @@ def station_of(entry) -> str | None:
 
 
 def entry_for(entries, st) -> dict | None:
-    """The entry of the station dropdown whose station is ``st`` (exact match), else None."""
+    """The entry of the station dropdown with the station ``st`` (one of its
+    "station_identifiers", case ignored), else None."""
     if not st:
         return None
-    return next((e for e in entries or [] if station_of(e) == st), None)
+    key = str(st).casefold()
+    return next((e for e in entries or []
+                 if any(str(i).casefold() == key for i in (e or {}).get("station_identifiers") or [])), None)

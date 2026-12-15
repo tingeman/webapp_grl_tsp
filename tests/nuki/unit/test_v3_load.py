@@ -96,7 +96,8 @@ class Page(BoreholeCase):
         out = [
             ("load_masts", ("url.pathname", "url.search"),
              ("masts.data", "mast.options", "mast.value", "masts-message.children", "loaded.data",
-              "resolution.value"), ()),
+              "resolution.value", "link-note.children"), ()),
+            ("clear_link_note", ("mast.value",), ("link-note.children",), ("loaded.data",)),
             ("fill_mast", ("mast.value",),
              ("masts.data", "model.data", "logger.options", "logger.value", "masts-message.children"),
              ("masts.data", "loaded.data")),

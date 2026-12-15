@@ -22,6 +22,14 @@ MODEL_UNAVAILABLE = "The installations of this station could not be loaded. {rea
 # above the tabs while the controls differ from what the tabs show (the last Load)
 SETTINGS_CHANGED = "Settings changed: press Load to show them."
 
+# ---- links into the page (?st=, ?in=, ?n=; core/tabpage/links.py, PLAN_tsp-tabs T4) ---------
+# above the controls (the "link-note" div); {name} as the link gives it, {installation} and
+# {station} the current identifiers, {asked} the link's st
+LINK_NOT_FOUND = "No station or installation '{name}'."
+LINK_NOT_ON_PAGE = "'{name}' is not shown on this page."
+LINK_MISMATCH = ("The installation '{installation}' is at station '{station}', not '{asked}': "
+                 "showing {station}.")
+
 # ---- installation tabs ----------------------------------------------------------------------
 TABS_EMPTY = "Choose a mast to see its installations."
 # the tab label: {label} the installation's name or identifier, {kind} KIND_LABELS[kind]

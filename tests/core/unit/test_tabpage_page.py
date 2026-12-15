@@ -91,7 +91,7 @@ class PageCase(unittest.TestCase):
         """POST the page-load callback (url -> masts, mast options and value, message, the
         loaded state, Daily/Full)."""
         wanted = ["masts.data", "mast.options", "mast.value", "masts-message.children", "loaded.data",
-                  "resolution.value"]
+                  "resolution.value", "link-note.children"]
         key = next(k for k in self.dash.callback_map
                    if [re.sub(r"@[0-9a-f]+$", "", o) for o in k.strip(".").split("...")] == wanted)
         outs = [{"id": o.rsplit(".", 1)[0], "property": o.rsplit(".", 1)[1]} for o in key.strip(".").split("...")]

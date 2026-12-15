@@ -29,6 +29,11 @@ class ParseTest(unittest.TestCase):
         """parse: only the station (the rest takes the page's defaults)"""
         self.assertEqual(query.parse("?st=QAA2017-03"), {"st": "QAA2017-03"})
 
+    def test_n_parsed_not_written(self):
+        """parse keeps n (the QR codes' legacy form, as given); build never writes it"""
+        self.assertEqual(query.parse("?n=qaa2017-03"), {"n": "qaa2017-03"})
+        self.assertEqual(query.build({"st": "A", "n": "qaa2017-03"}), "?st=A")
+
     def test_bad_values_left_out(self):
         """parse: a date that is not YYYY-MM-DD or not a day, a res other than daily/full are left out; res is case-insensitive"""
         self.assertEqual(query.parse("?st=A&from=2024-13-01&to=20240101&res=hourly"), {"st": "A"})
@@ -106,9 +111,11 @@ class StationTest(unittest.TestCase):
         self.assertIsNone(query.station_of(None))
 
     def test_entry_for(self):
-        """entry_for: the entry of a station identifier (exact, its first identifier), None for anything else"""
+        """entry_for: the entry with a station identifier (any of its stations, case ignored), None for anything else"""
         self.assertEqual(query.entry_for(self.ENTRIES, "NUKI-SIS-M9")["name"], "Mast 9")
-        for st in ("OLD-M9", "nuki-sis-m9", "Mast 9", "", None):
+        self.assertEqual(query.entry_for(self.ENTRIES, "nuki-sis-m9")["name"], "Mast 9")
+        self.assertEqual(query.entry_for(self.ENTRIES, "old-m9")["name"], "Mast 9")
+        for st in ("Mast 9", "NUKI-SIS", "", None):
             self.assertIsNone(query.entry_for(self.ENTRIES, st), st)
         self.assertIsNone(query.entry_for(None, "NUKI-SIS-M9"))
 

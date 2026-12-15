@@ -14,6 +14,12 @@ The callback bodies are the shared helpers of v2's download (``core.mdb.controls
     "loggers" -> the year dropdowns "from"/"to": the ticked loggers' first..last year
     "button"  -> "file" (dcc.send_bytes) and "message"; the button is disabled while it runs
 
+With PageConfig.load_button (PLAN_tsp-tabs T4) the card follows the **loaded** station (the
+``loaded`` store's entry, "mast"), not the station dropdown, which is a draft until Load: the
+logger ticks reset when ``loaded`` changes (instead of ``masts``), and the years and the file
+take the loaded entry. ``load_masts`` puts the loaded entry's loggers into ``masts`` together
+with ``loaded``. Without it (nuki v3) the card follows the dropdown, as before.
+
 Requests: none until the button is clicked; then exactly v2's download (the ticked loggers
 one after the other, /raw then /daily, at most max_parallel chunks in flight, no chunk started
 after the time budget). The budget is ``PageContext.download_budget_s``, else
@@ -94,21 +100,44 @@ def budget(page: PageContext) -> float:
     return DEFAULT_BUDGET_S if value is None else value
 
 
+def loaded_mast(loaded):
+    """The entry name of the ``loaded`` store (PageConfig.load_button), None before a Load."""
+    return (loaded or {}).get("mast")
+
+
 def register(app, page: PageContext) -> None:
     client = page.client
+    load_button = bool(getattr(page.config, "load_button", False))
+    # the station the card follows: the loaded one (Load button), else the dropdown's
+    station = State("loaded", "data") if load_button else State("mast", "value")
+    name_of = loaded_mast if load_button else (lambda value: value)
 
-    @app.callback(
-        Output(_id(MATCH, "loggers"), "options"),
-        Output(_id(MATCH, "loggers"), "value"),
-        Output(_id(MATCH, "all"), "value"),
-        Input("masts", "data"),         # the mast's loggers have arrived (v3 fill_mast)
-        Input(_id(MATCH, "all"), "value"),
-        Input(_id(MATCH, "loggers"), "value"),
-        State("mast", "value"),
-    )
-    def tick_download_loggers(masts, all_value, values, mast_name):
-        return controls.download_ticks(trigger_name(ctx.triggered_id),
-                                       controls.find_mast(masts, mast_name), all_value, values)
+    if load_button:
+        @app.callback(
+            Output(_id(MATCH, "loggers"), "options"),
+            Output(_id(MATCH, "loggers"), "value"),
+            Output(_id(MATCH, "all"), "value"),
+            Input("loaded", "data"),        # a Load (load_masts fills the entry's loggers with it)
+            Input(_id(MATCH, "all"), "value"),
+            Input(_id(MATCH, "loggers"), "value"),
+            State("masts", "data"),
+        )
+        def tick_download_loggers(loaded, all_value, values, masts):
+            return controls.download_ticks(trigger_name(ctx.triggered_id),
+                                           controls.find_mast(masts, loaded_mast(loaded)), all_value, values)
+    else:
+        @app.callback(
+            Output(_id(MATCH, "loggers"), "options"),
+            Output(_id(MATCH, "loggers"), "value"),
+            Output(_id(MATCH, "all"), "value"),
+            Input("masts", "data"),         # the mast's loggers have arrived (v3 fill_mast)
+            Input(_id(MATCH, "all"), "value"),
+            Input(_id(MATCH, "loggers"), "value"),
+            State("mast", "value"),
+        )
+        def tick_download_loggers(masts, all_value, values, mast_name):
+            return controls.download_ticks(trigger_name(ctx.triggered_id),
+                                           controls.find_mast(masts, mast_name), all_value, values)
 
     @app.callback(
         Output(_id(MATCH, "from"), "options"),
@@ -116,18 +145,18 @@ def register(app, page: PageContext) -> None:
         Output(_id(MATCH, "to"), "options"),
         Output(_id(MATCH, "to"), "value"),
         Input(_id(MATCH, "loggers"), "value"),
-        State("mast", "value"),
+        station,
         State("masts", "data"),
     )
-    def set_download_years(values, mast_name, masts):
-        options, first, last = controls.download_years(controls.find_mast(masts, mast_name), values)
+    def set_download_years(values, mast_value, masts):
+        options, first, last = controls.download_years(controls.find_mast(masts, name_of(mast_value)), values)
         return options, first, options, last
 
     @app.callback(
         Output(_id(MATCH, "file"), "data"),
         Output(_id(MATCH, "message"), "children"),
         Input(_id(MATCH, "button"), "n_clicks"),
-        State("mast", "value"),
+        station,
         State(_id(MATCH, "loggers"), "value"),
         State(_id(MATCH, "from"), "value"),
         State(_id(MATCH, "to"), "value"),
@@ -136,7 +165,8 @@ def register(app, page: PageContext) -> None:
                  (Output(_id(MATCH, "button"), "children"), texts.DOWNLOAD_RUNNING, texts.DOWNLOAD_BUTTON)],
         prevent_initial_call=True,
     )
-    def make_download(_clicks, mast_name, values, from_year, to_year, masts):
+    def make_download(_clicks, mast_value, values, from_year, to_year, masts):
+        mast_name = name_of(mast_value)
         try:
             return controls.download_file(client, masts, mast_name, values, from_year, to_year, budget(page))
         except Exception:   # a bug or an unexpected payload: message, log, page stays usable

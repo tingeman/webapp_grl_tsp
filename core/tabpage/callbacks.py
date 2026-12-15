@@ -16,10 +16,16 @@ station's entry, a logger of that entry, else its default; the logger's period u
 query has one; Daily unless it says Full; the tab ``in`` it asks for), or None.
 
 - ``load_masts`` (``url`` pathname and search: the page load, back/forward, a Load) is the
-  only callback that reads the query. It sets the station list, the station dropdown (the
-  query's station, else the first entry with PageConfig.preselect_station, else none),
-  ``loaded`` and Daily/Full. ``fill_mast`` and ``set_period`` then take the logger and the
-  period from ``loaded`` while they match it (same entry, same logger), else the defaults:
+  only callback that reads the query. A link (``st``, ``in``, ``n``) is resolved first
+  against the station list and the cached v1 metadata (core/tabpage/links.py: old
+  identifiers, case ignored; no request of its own); its note, if any, goes into
+  ``link-note`` (``clear_link_note`` removes it when another station is picked). It sets the
+  station list, the station dropdown (the query's station; else, without a link, the first
+  entry with PageConfig.preselect_station; else none: a link that selects nothing selects
+  nothing, also on nuki), ``loaded`` and Daily/Full. A resolved link carries the current
+  identifiers and no ``n``, so the address bar then shows its clean form (``url_query``).
+  ``fill_mast`` and ``set_period`` then take the logger and the period from ``loaded`` while
+  they match it (same entry, same logger), else the defaults:
   so the controls show the query, and switching back to the loaded station or logger shows
   the loaded settings again.
 - Nothing writes ``url.search`` except ``press_load`` (the Load button, a user action): so
@@ -89,7 +95,7 @@ from dash import Input, Output, State, dcc, no_update
 from core.mdb import api_client
 from core.mdb import controls
 
-from . import layout, query, tabs, texts
+from . import layout, links, query, tabs, texts
 from .cards import PageContext, compare, data
 from .pageconfig import PageConfig
 
@@ -150,19 +156,33 @@ def tab_content(model, scope, logger_value, start, end, resolution, empty: str =
 
 # ---- the query and the loaded state (PLAN_tsp-tabs T3) --------------------------------------
 
-def resolve(client, config: PageConfig, masts, q: dict) -> dict | None:
-    """The loaded state of a parsed query ``q`` (query.parse): {"st", "mast" (the entry's
-    name), "logger", "from", "to", "res", "in"}, the missing parts the page's defaults (the
-    entry's default logger, that logger's period, Daily); a logger that is not one of the
-    entry's gives the default. None without a station, for a station not in ``masts`` (the
-    station list), or when its loggers cannot be loaded (cached metadata: the same request
-    fill_mast makes)."""
+def link_metadata(client):
+    """The v1 metadata for resolving a link (core/tabpage/links.py): ``client.metadata_v1()``,
+    cached (the station list is made from it, so no request of its own); None when the client
+    has none or it cannot be loaded (then only the station list's stations are known)."""
+    fetch = getattr(client, "metadata_v1", None)
+    if fetch is None:
+        return None
+    try:
+        return fetch()
+    except api_client.ApiError:     # the client logged it
+        return None
+
+
+def resolve(client, config: PageConfig, masts, q: dict):
+    """(loaded state, station list) of a parsed query ``q`` (query.parse; a link resolved by
+    links.resolve): the state {"st", "mast" (the entry's name), "logger", "from", "to", "res",
+    "in"}, the missing parts the page's defaults (the entry's default logger, that logger's
+    period, Daily); a logger that is not one of the entry's gives the default; the station
+    list ``masts`` with the entry's loggers filled in. (None, masts) without a station, for a
+    station not in ``masts``, or when its loggers cannot be loaded (cached metadata: the same
+    request fill_mast makes)."""
     entry = query.entry_for(masts, q.get(query.ST))
     if entry is None:
-        return None
+        return None, masts
     mast, filled, _message = controls.mast_with_loggers(client, entry["name"], masts, config.entry)
     if mast is None:
-        return None
+        return None, masts
     values = [o["value"] for o in controls.logger_options(mast)]
     logger_value = q.get(query.LOGGER) if q.get(query.LOGGER) in values else default_logger_value(mast)
     _lo, _hi, start, end, _month = controls.period_values(filled, logger_value)
@@ -172,7 +192,7 @@ def resolve(client, config: PageConfig, masts, q: dict) -> dict | None:
         start, end = query.day(start), query.day(end)
     return {query.ST: station_of(entry), "mast": entry["name"], query.LOGGER: logger_value,
             query.FROM: start, query.TO: end, query.RES: q.get(query.RES) or query.DEFAULT_RES,
-            query.IN: q.get(query.IN)}
+            query.IN: q.get(query.IN)}, filled
 
 
 def control_state(masts, mast_name, logger_value, start, end, resolution) -> dict | None:
@@ -248,15 +268,36 @@ def register(app, client: api_client.Client, config: PageConfig):
         Output("masts-message", "children"),
         Output("loaded", "data"),
         Output("resolution", "value"),
+        Output("link-note", "children"),
         Input("url", "pathname"),
         Input("url", "search"),
     )
     def load_masts(_pathname, search):
         masts, options, value, message = controls.mast_list(client, config.catalogue)
-        loaded = resolve(client, config, masts, query.parse(search)) if masts else None
+        q, note, link = query.parse(search), None, False
+        if masts and links.is_link(q):
+            link = True
+            q, note = links.resolve(q, masts, link_metadata(client))
+        loaded, filled = resolve(client, config, masts, q) if masts else (None, masts)
+        note = _alert(note, "warning") if note else None
         if loaded is not None:
-            return masts, options, loaded["mast"], message, loaded, loaded[query.RES]
-        return masts, options, value if config.preselect_station else None, message, None, no_update
+            return filled, options, loaded["mast"], message, loaded, loaded[query.RES], note
+        # a link that selects nothing: nothing selected (also with preselect_station), so
+        # the note is what the page shows
+        value = value if config.preselect_station and not link else None
+        return masts, options, value, message, None, no_update, note
+
+    @app.callback(
+        Output("link-note", "children", allow_duplicate=True),
+        Input("mast", "value"),
+        State("loaded", "data"),
+        prevent_initial_call=True,
+    )
+    def clear_link_note(mast_name, loaded):
+        """The link's note goes when the user picks another station (not the link's)."""
+        if mast_name is None or (loaded or {}).get("mast") == mast_name:
+            return no_update
+        return None
 
     @app.callback(
         Output("masts", "data", allow_duplicate=True),

@@ -292,7 +292,7 @@ class V3PageCase(ApiTestCase):
 
     def masts(self):
         return self.call([("masts", "data"), ("mast", "options"), ("mast", "value"), ("masts-message", "children"),
-                          ("loaded", "data"), ("resolution", "value")],
+                          ("loaded", "data"), ("resolution", "value"), ("link-note", "children")],
                          [("url", "pathname", v3.URL_PREFIX), ("url", "search", "")])["masts"]["data"]
 
     def fill(self, mast, masts):

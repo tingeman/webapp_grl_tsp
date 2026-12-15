@@ -74,7 +74,8 @@ class BoreholeCase(ApiTestCase):
 
     def model(self):
         masts = self.post("load_masts", [("masts", "data"), ("mast", "options"), ("mast", "value"),
-                                         ("masts-message", "children"), ("loaded", "data"), ("resolution", "value")],
+                                         ("masts-message", "children"), ("loaded", "data"), ("resolution", "value"),
+                                         ("link-note", "children")],
                           [("url", "pathname", v3.URL_PREFIX), ("url", "search", "")])["masts"]["data"]
         r = self.post("fill_mast", [("masts", "data"), ("model", "data"), ("logger", "options"), ("logger", "value"),
                                     ("masts-message", "children")],

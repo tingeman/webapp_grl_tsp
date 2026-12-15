@@ -29,6 +29,8 @@ Component ids (string ids are the page's; the cards' ids are dicts, see cards/__
     banner           the "under construction" note (core.mdb.layout.banner), with a link to
                      the other layout (PageConfig.banner; left out when None)
     masts-message    problem with the mast list, the mast's loggers or its station model
+    link-note        a link (?st=, ?in=, ?n=) that selects nothing or another station than it
+                     names (core/tabpage/links.py, texts.LINK_*)
     mast, logger, period, resolution   the controls (core.mdb.layout.controls, the station
                      label from PageConfig); the logger's default here is "All loggers" when
                      the mast has 2 or more
@@ -175,6 +177,7 @@ def build(config):
         dbc.Container([
             *([top] if top is not None else []),
             html.Div(id="masts-message"),
+            html.Div(id="link-note"),
             mdb_layout.controls(config.station_label, config.station_placeholder, config.load_button),
             tab_section(config.tabs_empty, config.load_button),
             station_cards(),
