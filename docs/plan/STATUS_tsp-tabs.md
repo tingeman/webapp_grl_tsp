@@ -24,7 +24,7 @@ Shared browser-emulation test module (implementer, running). Then T8: your brows
 ## Open questions
 
 Answered 2026-12-15:
-- Trumpet whole-record fetch: left as is (the trumpet must cover the whole record; e.g. 1967-1970 plus recent years, most chunks empty); where to compute it (monitoring_db or page backend) is roadmap R29.
+- Trumpet whole-record fetch: left as is (the trumpet must cover the whole record; KAN-OBO-B has data 1967-1970 only, but the fetch runs to today, so 19 of its ~20 chunks are empty); where to compute it (monitoring_db or page backend) is roadmap R29.
 - Production metadata fixtures: kept for now; noted under R24 (check before publishing).
 - Shared browser-emulation test module: now (in progress, after T7; implementer).
 
