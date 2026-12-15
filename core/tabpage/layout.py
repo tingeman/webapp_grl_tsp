@@ -5,7 +5,18 @@ page has loaded, so GET <prefix> never depends on the API.
 
 Component ids (string ids are the page's; the cards' ids are dicts, see cards/__init__.py):
 
-    url              page location; its first render loads the mast catalogue
+    url              page location (refresh=False); its first render loads the mast catalogue,
+                     and its query (core/tabpage/query.py) is the loaded state: on page load
+                     and on each change (back/forward, a Load) it sets the controls and the
+                     ``loaded`` store (callbacks.py)
+    loaded           dcc.Store: the parsed and completed query (query.LOAD_KEYS, "mast" the
+                     station dropdown's entry, "in" the tab it asks for), or None. With
+                     PageConfig.load_button the tabs load from it; without, it follows the
+                     controls
+    url-query        dcc.Store: the query the address bar should show (the loaded state and
+                     the open tab); a clientside callback writes it with
+                     history.replaceState (no history entry, no callback)
+    url-written      dcc.Store: the clientside writer's output (the query it wrote)
     masts            dcc.Store: the mast list, a mast with its "loggers" once chosen (as v2)
     model            dcc.Store: the chosen mast's station model (api_client.station_model)
     tab-stores       holds three dcc.Stores per tab, ids tabs.store_id(scope),
@@ -21,6 +32,10 @@ Component ids (string ids are the page's; the cards' ids are dicts, see cards/__
     mast, logger, period, resolution   the controls (core.mdb.layout.controls, the station
                      label from PageConfig); the logger's default here is "All loggers" when
                      the mast has 2 or more
+    load             the Load button (PageConfig.load_button only): writes the controls into
+                     the query (one history entry)
+    load-note        above the tabs (PageConfig.load_button only): the controls differ from
+                     the loaded state (texts.SETTINGS_CHANGED)
     tabs             dcc.Tabs: one tab per installation, then Recording devices (value: the
                      tab's scope, tabs.py); children only labels, the content is tab-content
     tabs-note        why some tabs are greyed out (a single logger is selected)
@@ -47,8 +62,9 @@ def banner(config):
     return mdb_layout.banner(link_text, url)
 
 
-def tab_section(empty: str = texts.TABS_EMPTY):
-    return dbc.Card(dbc.CardBody([
+def tab_section(empty: str = texts.TABS_EMPTY, load_button: bool = False):
+    note = [html.Div(id="load-note", className="nuki-info mb-2")] if load_button else []
+    return dbc.Card(dbc.CardBody(note + [
         dcc.Tabs(id="tabs", value=None, children=[], className="nuki-v3-tabs"),
         html.Div(id="tabs-note", className="nuki-info mt-2"),
         # the spinner for building the tab content only: Dash's Loading also reacts to its
@@ -150,14 +166,17 @@ def build(config):
         dcc.Location(id="url", refresh=False),
         dcc.Store(id="masts"),
         dcc.Store(id="model"),
+        dcc.Store(id="loaded"),
+        dcc.Store(id="url-query"),
+        dcc.Store(id="url-written"),
         html.Div(id="tab-stores"),
         dcc.Store(id="tab-stores-rev"),
         header(config),
         dbc.Container([
             *([top] if top is not None else []),
             html.Div(id="masts-message"),
-            mdb_layout.controls(config.station_label, config.station_placeholder),
-            tab_section(config.tabs_empty),
+            mdb_layout.controls(config.station_label, config.station_placeholder, config.load_button),
+            tab_section(config.tabs_empty, config.load_button),
             station_cards(),
             html.Footer(config.footer, className="nuki-footer"),
         ], fluid="xl", className="nuki-main"),

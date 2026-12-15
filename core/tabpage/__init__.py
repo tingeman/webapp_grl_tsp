@@ -36,8 +36,9 @@ download below the tabs. The time series cards have a "Compare with..." picker
 
 Package structure: plots/ (pure figure builders, no data access), cards/ (one module per card;
 cards/data.py loads a tab's data once for all its cards, cards/compare.py the comparison),
-tabs.py (kind -> cards), layout.py (ids), callbacks.py (data flow), texts.py (wording),
-pageconfig.py (PageConfig). Nothing here imports an app's code (apps/, config, v2, v3).
+tabs.py (kind -> cards), layout.py (ids), callbacks.py (data flow; the Load button and the
+page's query as the loaded state, PLAN_tsp-tabs T3), query.py (the query string: parse, build),
+texts.py (wording), pageconfig.py (PageConfig). Nothing here imports an app's code (apps/, config, v2, v3).
 """
 from __future__ import annotations
 

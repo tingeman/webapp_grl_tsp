@@ -18,6 +18,10 @@ BANNER = _mdb.BANNER
 # ---- messages -------------------------------------------------------------------------------
 MODEL_UNAVAILABLE = "The installations of this station could not be loaded. {reason}"
 
+# ---- Load button and the page's query (PageConfig.load_button, PLAN_tsp-tabs T3) -------------
+# above the tabs while the controls differ from what the tabs show (the last Load)
+SETTINGS_CHANGED = "Settings changed: press Load to show them."
+
 # ---- installation tabs ----------------------------------------------------------------------
 TABS_EMPTY = "Choose a mast to see its installations."
 # the tab label: {label} the installation's name or identifier, {kind} KIND_LABELS[kind]

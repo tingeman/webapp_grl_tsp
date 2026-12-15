@@ -88,13 +88,16 @@ class PageCase(unittest.TestCase):
         return tree, {c["props"]["id"]: c for c in components(tree) if isinstance(c["props"].get("id"), str)}
 
     def load_stations(self):
-        """POST the page-load callback (url -> masts, mast options and value, message)."""
-        wanted = ["masts.data", "mast.options", "mast.value", "masts-message.children"]
+        """POST the page-load callback (url -> masts, mast options and value, message, the
+        loaded state, Daily/Full)."""
+        wanted = ["masts.data", "mast.options", "mast.value", "masts-message.children", "loaded.data",
+                  "resolution.value"]
         key = next(k for k in self.dash.callback_map
                    if [re.sub(r"@[0-9a-f]+$", "", o) for o in k.strip(".").split("...")] == wanted)
         outs = [{"id": o.rsplit(".", 1)[0], "property": o.rsplit(".", 1)[1]} for o in key.strip(".").split("...")]
         payload = {"output": key, "outputs": outs,
-                   "inputs": [{"id": "url", "property": "pathname", "value": PREFIX}],
+                   "inputs": [{"id": "url", "property": "pathname", "value": PREFIX},
+                              {"id": "url", "property": "search", "value": ""}],
                    "changedPropIds": ["url.pathname"], "state": []}
         r = self.http.post(PREFIX + "_dash-update-component", json=payload)
         self.assertEqual(r.status_code, 200, r.get_data(as_text=True)[:300])

@@ -26,6 +26,9 @@ RESOLUTION_HELP = ("Daily: the daily mean. Full: every measurement, at most one 
                    "in for full detail. A zoom is kept when you switch.")
 # the last option of the logger dropdown when the mast has 2 or more loggers (T11)
 LOGGER_ALL = "All loggers"
+# the Load button of a tab page with PageConfig.load_button (PLAN_tsp-tabs T3)
+LOAD = "Load"
+LOAD_HELP = "Show the data of these settings."
 
 # ---- messages -------------------------------------------------------------------------------
 MASTS_UNAVAILABLE = "The list of masts could not be loaded. {reason}"

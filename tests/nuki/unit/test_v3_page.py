@@ -173,7 +173,8 @@ class RoutingTest(unittest.TestCase):
             "inputs": [{"id": "model", "property": "data", "value": None},
                        {"id": "logger", "property": "value", "value": None}],
             "changedPropIds": ["model.data"],
-            "state": [{"id": "tabs", "property": "value", "value": None}],
+            "state": [{"id": "tabs", "property": "value", "value": None},
+                      {"id": "loaded", "property": "data", "value": None}],
         }
         r = self.http.post("/app/nuki/v3/_dash-update-component", json=payload)
         self.assertEqual(r.status_code, 200, r.get_data(as_text=True)[:500])
@@ -290,12 +291,14 @@ class V3PageCase(ApiTestCase):
         return r.get_json()["response"]
 
     def masts(self):
-        return self.call([("masts", "data"), ("mast", "options"), ("mast", "value"), ("masts-message", "children")],
-                         [("url", "pathname", v3.URL_PREFIX)])["masts"]["data"]
+        return self.call([("masts", "data"), ("mast", "options"), ("mast", "value"), ("masts-message", "children"),
+                          ("loaded", "data"), ("resolution", "value")],
+                         [("url", "pathname", v3.URL_PREFIX), ("url", "search", "")])["masts"]["data"]
 
     def fill(self, mast, masts):
         return self.call([("masts", "data"), ("model", "data"), ("logger", "options"), ("logger", "value"),
-                          ("masts-message", "children")], [("mast", "value", mast)], state=[("masts", "data", masts)])
+                          ("masts-message", "children")], [("mast", "value", mast)],
+                         state=[("masts", "data", masts), ("loaded", "data", None)])
 
     def model(self, mast=M9):
         return self.fill(mast, self.masts())["model"]["data"]
@@ -303,7 +306,7 @@ class V3PageCase(ApiTestCase):
     def set_tabs(self, model, logger, current=None):
         return self.call([("tabs", "children"), ("tabs", "value"), ("tabs-note", "children")],
                          [("model", "data", model), ("logger", "value", logger)],
-                         state=[("tabs", "value", current)])
+                         state=[("tabs", "value", current), ("loaded", "data", None)])
 
     def show(self, scope, model, logger, start="2024-10-14", end="2026-09-23", resolution="daily"):
         return self.call([("tab-content", "children")],
@@ -340,7 +343,7 @@ class ControlsTest(V3PageCase):
         masts = self.fill(M9, self.masts())["masts"]["data"]
         r = self.call([("period", "min_date_allowed"), ("period", "max_date_allowed"), ("period", "start_date"),
                        ("period", "end_date"), ("period", "initial_visible_month")],
-                      [("logger", "value", ALL_M9)], state=[("masts", "data", masts)])
+                      [("logger", "value", ALL_M9)], state=[("masts", "data", masts), ("loaded", "data", None)])
         self.assertEqual(r["period"]["start_date"], "2024-10-14")
         self.assertEqual(r["period"]["end_date"], "2026-09-23")
 

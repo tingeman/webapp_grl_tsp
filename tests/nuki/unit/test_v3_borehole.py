@@ -74,11 +74,11 @@ class BoreholeCase(ApiTestCase):
 
     def model(self):
         masts = self.post("load_masts", [("masts", "data"), ("mast", "options"), ("mast", "value"),
-                                         ("masts-message", "children")],
-                          [("url", "pathname", v3.URL_PREFIX)])["masts"]["data"]
+                                         ("masts-message", "children"), ("loaded", "data"), ("resolution", "value")],
+                          [("url", "pathname", v3.URL_PREFIX), ("url", "search", "")])["masts"]["data"]
         r = self.post("fill_mast", [("masts", "data"), ("model", "data"), ("logger", "options"), ("logger", "value"),
                                     ("masts-message", "children")],
-                      [("mast", "value", M9)], state=[("masts", "data", masts)])
+                      [("mast", "value", M9)], state=[("masts", "data", masts), ("loaded", "data", None)])
         self.station_model = r["model"]["data"]     # the page's "model" store
         return self.station_model
 

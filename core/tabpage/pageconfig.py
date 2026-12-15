@@ -49,8 +49,11 @@ class PageConfig:
                         selected until the user picks one)
     station_label, station_placeholder   the station dropdown's label and placeholder
     tabs_empty          the tab area's text while no station is chosen
-    load_button         a Load button (PLAN_tsp-tabs T3; not implemented yet: False changes
-                        nothing)
+    load_button         a Load button (PLAN_tsp-tabs T3): measurement data waits for Load,
+                        which writes the controls into the page's query; the tabs show the
+                        query (core/tabpage/callbacks.py). False: the tabs follow the
+                        controls at once, and the query follows them (written without a
+                        history entry)
     download_budget_s   the download's time budget in seconds, or a function giving it (read
                         at each download); None: DEFAULT_DOWNLOAD_BUDGET_S
     extra_stylesheets, extra_scripts   URLs linked after the page's own (same origin)
