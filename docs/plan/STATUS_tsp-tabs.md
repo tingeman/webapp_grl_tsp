@@ -4,9 +4,11 @@ Plan: [PLAN_tsp-tabs.md](PLAN_tsp-tabs.md). Branch: `agent-tsp-tabs` (from `agen
 
 ## Now
 
-T4 (links `st`/`in`/`n`, `core/tabpage/links.py`): implementer.
+T5 and T6 (tsp: v1 at `/app/tsp/v1/`, the new page at `/app/tsp/`, its tests): implementer, one run (they share the tsp files).
 
 ## Done
+
+- T4 2026-12-15: links (`core/tabpage/links.py`), notes in `link-note`; a failed link selects nothing (also on nuki: `?st=NOPE` no longer falls back to the first mast); download card follows `loaded` in Load mode; 737 tests pass (`9aa9d79`)
 
 - T3 2026-12-15: Load button (`load_button=True`) and the query as the loaded state (`core/tabpage/query.py`; Load pushes, tab and nuki mirror replace); tabs follow the loaded station; nuki v3 unchanged plus `?st=`; 710 tests pass (`8ba5729`)
 
