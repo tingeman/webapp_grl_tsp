@@ -143,7 +143,7 @@ class ApiSettings:
     # Root of the monitoring_db API, under which /api/v1/metadata and /api/v2/... live, without
     # a trailing slash, e.g. http://<data02-host>/mdb. Required.
     mdb_api_base_url: str
-    # The API token (R27; sent from PLAN_settings-layout T2). "": none. Never logged.
+    # The API token (R27): sent as "Authorization: Bearer <token>". "": no header. Never logged.
     mdb_api_token: str = field(default="", repr=False)
     # Timeout of one API request, in seconds
     mdb_api_timeout_s: float = 30.0

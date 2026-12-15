@@ -55,6 +55,8 @@ API_TIMEOUT = ("The data service did not answer within {seconds:g} s. Try a shor
                "or try again later.")
 API_ERROR = "The data service answered with an error: {detail}"
 API_INVALID = "The data service sent an answer that cannot be read. Please try again later."
+# HTTP 401/403: the API refused this app's token (missing or not valid; MDB_API_TOKEN)
+API_REFUSED = "The data service refused access: the app's API token is missing or not valid."
 STATIONS_UNAVAILABLE = "The list of boreholes could not be loaded. {reason}"
 
 # ---- figures ------------------------------------------------------------------------------

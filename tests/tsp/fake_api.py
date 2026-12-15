@@ -42,6 +42,12 @@ SERIAL_NOT_FOUND / DEVEUI_NOT_FOUND.
 
 Test controls (in-process):
   server.requests       list of (path, {param: value}) received so far (every API request)
+  server.headers        list of {header name (lower case): value}, one per entry of requests
+                        (e.g. "authorization", to check the token the client sends)
+  server.token          None (default): requests are answered with or without an Authorization
+                        header (as the real API while tokens are optional); or a token: a
+                        request without "Authorization: Bearer <that token>" gets 401
+                        UNAUTHORIZED (as with API_TOKENS_REQUIRED). 403 via force.
   server.force          None, or (status, body): API requests are answered with that status
                         and body (a dict is sent as JSON, bytes as they are)
   server.force_only     None (all API requests) or "metadata" / "v2metadata" / "daily" / "raw":
@@ -305,6 +311,7 @@ class Handler(BaseHTTPRequestHandler):
         _suffix, handler, endpoint = route
         with srv.lock:
             srv.requests.append((url.path, params))
+            srv.headers.append({k.lower(): v for k, v in self.headers.items()})
             srv.inflight += 1
             srv.max_inflight = max(srv.max_inflight, srv.inflight)
         if srv.verbose:
@@ -312,7 +319,10 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if srv.delay:
                 time.sleep(srv.delay)
-            if srv.force is not None and srv.force_only in (None, endpoint):
+            refused = SHARED.token_refused(srv.token, self.headers.get("Authorization"))
+            if refused is not None:
+                result = refused
+            elif srv.force is not None and srv.force_only in (None, endpoint):
                 result = srv.force
             else:
                 result = handler(srv, params)
@@ -347,6 +357,8 @@ def make_server(fixtures_dir, port=0, host="127.0.0.1", verbose=False):
     def reset():
         with server.lock:
             server.requests = []
+            server.headers = []
+            server.token = None
             server.force = None
             server.force_only = None
             server.delay = 0

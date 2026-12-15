@@ -59,7 +59,7 @@ class ConfigTest(unittest.TestCase):
                          "MDB_API_BACKOFF_S": "0.25"})
         self.assertEqual(config.client_args(s), {
             "base_url": URL, "timeout_s": 9.0, "max_retries": 3, "backoff_factor": 0.25, "max_parallel": 2,
-            "daily_chunk_years": 4, "raw_chunk_years": 2, "base_url_name": "MDB_API_BASE_URL"})
+            "daily_chunk_years": 4, "raw_chunk_years": 2, "base_url_name": "MDB_API_BASE_URL", "token": ""})
 
     def test_errors(self):
         """settings name every missing or invalid variable in one error"""

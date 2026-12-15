@@ -16,7 +16,9 @@
 #                            --check-api), so they need no paths or settings names of the apps.
 #                            Both apps read their settings from the environment (config.load(),
 #                            core/settings.py): the URL is MDB_API_BASE_URL (the root, without
-#                            /api/v1) + /api/v1/metadata.
+#                            /api/v1) + /api/v1/metadata, with "Authorization: Bearer
+#                            <MDB_API_TOKEN>" when the token is set (as the app's requests;
+#                            the token is never printed).
 #
 # Before gunicorn starts, the app's settings are checked (config.load()): a configuration error
 # stops the container with one line "Configuration error: ..." and exit code 3.
@@ -56,7 +58,7 @@ case "${APP:-}" in
     exit 2 ;;
 esac
 # both apps: config.load() (core/settings.py) from the environment
-api_url="import config; url = config.load().mdb_api_base_url + '/api/v1/metadata'"
+api_url="import config; s = config.load(); url = s.mdb_api_base_url + '/api/v1/metadata'"
 
 cd "/app/apps/$APP"
 if [ "$check" -eq 1 ]; then
@@ -65,7 +67,8 @@ import sys, urllib.request
 url = '(settings not loaded)'
 try:
     $api_url
-    r = urllib.request.urlopen(url, timeout=20)
+    headers = {'Authorization': 'Bearer ' + s.mdb_api_token} if s.mdb_api_token else {}
+    r = urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=20)
     print('GET', url, '->', r.status)
     sys.exit(0 if r.status == 200 else 1)
 except Exception as e:

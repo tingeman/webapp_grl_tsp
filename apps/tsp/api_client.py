@@ -10,7 +10,12 @@ Every problem with the API (not reachable, timeout, an HTTP error with the API's
 shape ``{"error": {"code", "message", "details"}}``, an answer that is not the expected JSON)
 raises ``ApiError``: ``str(error)`` is a short message for the page (texts.py), and the
 client has already logged one WARNING line with the technical reason. No other exception
-escapes for API problems.
+escapes for API problems. A 401 or 403 (the API refused the token, or wants one) gives
+``texts.API_REFUSED``.
+
+Token (R27): with ``token`` (``MDB_API_TOKEN``) every request carries ``Authorization: Bearer
+<token>``; without one (empty, the default) no Authorization header is sent. The token is never
+part of a log line, an ApiError (message or reason) or ``repr(client)``.
 
 The client only reads: ``GET <base>/api/v1/metadata`` and ``GET
 <base>/api/v2/measurements/daily`` and ``.../raw`` with ``station``/``serial`` (or ``deveui``), ``start`` and
@@ -194,12 +199,14 @@ def device_name(device: str) -> str:
 
 class Client:
     def __init__(self, base_url: str, timeout_s: float = 30.0, max_parallel: int = 4,
-                 chunk_years: int = 3, raw_chunk_years: int = 1):
+                 chunk_years: int = 3, raw_chunk_years: int = 1, token: str = ""):
         self.base_url = base_url.rstrip("/")
         self.timeout_s = timeout_s
         self.max_parallel = max_parallel
         self.chunk_years = chunk_years
         self.raw_chunk_years = raw_chunk_years
+        # the API token (secret): only in the request header, never in logs, errors or repr
+        self._token = token or ""
         self._lock = threading.Lock()
         self._metadata = None           # (monotonic time, JSON)
 
@@ -207,7 +214,14 @@ class Client:
     def from_settings(cls, settings) -> "Client":
         return cls(settings.mdb_api_base_url, settings.mdb_api_timeout_s,
                    settings.mdb_api_max_parallel, settings.mdb_api_daily_chunk_years,
-                   settings.mdb_api_raw_chunk_years)
+                   settings.mdb_api_raw_chunk_years, token=settings.mdb_api_token)
+
+    def __repr__(self):
+        return f"Client({self.base_url!r}, token={'set' if self._token else 'none'})"
+
+    def _hide(self, text: str) -> str:
+        """text without the token (the reasons are logged; the API should never echo it)."""
+        return text.replace(self._token, "***") if self._token else text
 
     def clear_cache(self):
         with self._lock:
@@ -218,13 +232,15 @@ class Client:
         url = self.base_url + path
         t0 = time.perf_counter()
         try:
-            r = requests.get(url, params=params, timeout=self.timeout_s)
+            # requests drops the header on a redirect to another host (rebuild_auth)
+            headers = {"Authorization": f"Bearer {self._token}"} if self._token else None
+            r = requests.get(url, params=params, timeout=self.timeout_s, headers=headers)
             body = r.content
         except requests.Timeout:
             raise ApiError(texts.API_TIMEOUT.format(seconds=self.timeout_s),
                            f"timeout after {self.timeout_s:g} s") from None
         except requests.RequestException as e:
-            raise ApiError(texts.API_UNREACHABLE, f"{type(e).__name__}: {e}") from None
+            raise ApiError(texts.API_UNREACHABLE, self._hide(f"{type(e).__name__}: {e}")) from None
         seconds = time.perf_counter() - t0
         if not 200 <= r.status_code < 300:
             code, message = None, None
@@ -233,9 +249,15 @@ class Client:
                 code, message = err.get("code"), err.get("message")
             except (ValueError, AttributeError):
                 pass
+            # code and message reach the page (detail) and the log
+            code, message = (self._hide(v) if isinstance(v, str) else v for v in (code, message))
+            reason = self._hide(f"HTTP {r.status_code} {code or ''} {message or body[:200]!r}".strip())
+            if r.status_code in (401, 403):
+                sent = "a token was sent" if self._token else "no token was sent"
+                raise ApiError(texts.API_REFUSED,
+                               f"{reason}: the API refused access (API token missing or not valid; {sent})")
             detail = f"{message} ({code}, HTTP {r.status_code})" if message else f"HTTP {r.status_code}"
-            raise ApiError(texts.API_ERROR.format(detail=detail),
-                           f"HTTP {r.status_code} {code or ''} {message or body[:200]!r}".strip())
+            raise ApiError(texts.API_ERROR.format(detail=detail), reason)
         try:
             data = r.json()
         except ValueError:

@@ -69,4 +69,4 @@ def client_args(s: Settings) -> dict:
                 max_retries=s.mdb_api_max_retries, backoff_factor=s.mdb_api_backoff_s,
                 max_parallel=s.mdb_api_max_parallel, daily_chunk_years=s.mdb_api_daily_chunk_years,
                 raw_chunk_years=s.mdb_api_raw_chunk_years, station_pattern=s.nuki_station_pattern,
-                base_url_name="MDB_API_BASE_URL")
+                base_url_name="MDB_API_BASE_URL", token=s.mdb_api_token)

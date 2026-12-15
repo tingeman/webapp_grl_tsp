@@ -61,6 +61,11 @@ The shapes and rules follow monitoring_db (docs/read_api.md, app/monitoring_db/v
 Test controls (in-process only):
   server.requests   list of (path, {param: value}) received so far
   server.headers    list of {header name (lower case): value}, one per entry of requests
+                    (e.g. "authorization", to check the token the client sends)
+  server.token      None (default): every request is answered, with or without an
+                    Authorization header (as the real API while tokens are optional); or a
+                    token: a request without "Authorization: Bearer <that token>" gets 401
+                    UNAUTHORIZED (as the real API with API_TOKENS_REQUIRED). 403 via force.
   server.force      None, or (status, body): every API request is answered with that
                     status and body (a dict is sent as JSON, bytes as they are; gzip
                     applies to the v2 measurement paths as usual)
@@ -107,6 +112,19 @@ class ApiError(Exception):
 
 def _error(status, code, message, details=None):
     return status, {"error": {"code": code, "message": message, "details": details or {}}}
+
+
+def token_refused(token, authorization):
+    """(401, body) when ``token`` is set and the Authorization header value is not ``Bearer
+    <token>``, else None (also shared with tests/tsp/fake_api.py)."""
+    if token is None:
+        return None
+    scheme, _, value = (authorization or "").partition(" ")
+    if scheme == "Bearer" and value.strip() == token:
+        return None
+    if not authorization:
+        return _error(401, "UNAUTHORIZED", "Authentication credentials were not provided.")
+    return _error(401, "UNAUTHORIZED", "Invalid token.")
 
 
 def _parse_time(value):
@@ -610,6 +628,10 @@ class Handler(BaseHTTPRequestHandler):
         compress = may_gzip and accepts_gzip(self.headers.get("Accept-Encoding"))
         if srv.delay:
             time.sleep(srv.delay)
+        refused = token_refused(srv.token, self.headers.get("Authorization"))
+        if refused is not None:
+            self._send(*refused)
+            return
         if srv.force_if is not None and all(url.path.endswith(v) if k == "path" else params.get(k) == v
                                             for k, v in srv.force_if[0].items()):
             self._send(*srv.force_if[1], compress=compress)
@@ -638,6 +660,7 @@ def make_server(fixtures_dir, port=0, host="127.0.0.1", verbose=False):
     server.fixtures = load_fixtures(fixtures_dir)
     server.requests = []
     server.headers = []
+    server.token = None
     server.force = None
     server.force_if = None
     server.delay = 0.0

@@ -364,6 +364,22 @@ class ControlsTest(V3PageCase):
         self.assertIn(texts.MODEL_UNAVAILABLE.format(reason=v2.texts.API_INVALID), text_of(r["masts-message"]["children"]))
         self.assertEqual(r["logger"]["value"], ALL_M9)
 
+    def test_api_refused(self):
+        """an API that refuses the app's token (401): no mast list, an alert with the refused-access text, no crash; with MDB_API_TOKEN set the list loads"""
+        self.server.token = "tok-v3"
+        r = self.call([("masts", "data"), ("mast", "options"), ("mast", "value"), ("masts-message", "children"),
+                       ("loaded", "data"), ("resolution", "value"), ("link-note", "children")],
+                      [("url", "pathname", v3.URL_PREFIX), ("url", "search", "")])
+        self.assertEqual(r["mast"]["options"], [])
+        message = text_of(r["masts-message"]["children"])
+        self.assertIn(v2.texts.API_REFUSED, message)
+        self.assertNotIn("tok-v3", json.dumps(r))
+        self.set_settings(mdb_api_token="tok-v3")
+        self.client = Client(**config.client_args(config.settings), start_thread=ManualThreads())
+        self.dash = v3.create_app(Flask("v3test-token"), client=self.client)
+        self.http = self.dash.server.test_client()
+        self.assertIn(M9, [m["name"] for m in self.masts()])
+
 
 class TabsTest(V3PageCase):
     def test_m9_tabs(self):

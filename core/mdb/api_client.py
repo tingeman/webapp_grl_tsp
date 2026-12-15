@@ -38,6 +38,11 @@ raises ``ApiError``: ``str(error)`` is a text of core/mdb/texts.py for the page,
 technical cause. The client has then logged one WARNING with the reason. A 504 (the API's
 statement timeout) and a read timeout fail after one request; only connection errors are
 retried (``max_retries``; the apps: ``MDB_API_MAX_RETRIES``), since such a request never reached the API.
+A 401 or 403 (the API refused the token, or wants one) gives texts.API_REFUSED.
+
+Token (R27): with ``token`` (the apps: ``MDB_API_TOKEN``) every request carries ``Authorization:
+Bearer <token>``; without one (empty, the default) no Authorization header is sent. The token
+is never part of a log line, an ApiError (message or reason) or ``repr(client)``.
 
 Requests: GET <root>/api/v1/metadata, GET <root>/api/v2/metadata?station= (per station), GET <root>/api/v2/measurements/daily
 and .../raw with the logger's selector, ``start`` and ``end`` (no ``calibrated`` or
@@ -353,7 +358,8 @@ class Client:
     def __init__(self, base_url: str, timeout_s: float = 30.0, max_retries: int = 2,
                  backoff_factor: float = 0.5, max_parallel: int = 2, daily_chunk_years: int = 3,
                  raw_chunk_years: int = 1, station_pattern: str = r"^NUKI-SIS-M[0-9]+$",
-                 clock=time.monotonic, start_thread=None, base_url_name: str = "base URL"):
+                 clock=time.monotonic, start_thread=None, base_url_name: str = "base URL",
+                 token: str = ""):
         # base_url_name: the app's name of the setting, for the warning below (the apps:
         # MDB_API_BASE_URL, from config.client_args; their settings strip the suffix already)
         self.base_url, stripped = root_url(base_url)
@@ -367,6 +373,8 @@ class Client:
         self.daily_chunk_years = daily_chunk_years
         self.raw_chunk_years = raw_chunk_years
         self.station_regex = re.compile(station_pattern)
+        # the API token (secret): only in the request header, never in logs, errors or repr
+        self._token = token or ""
         self._clock = clock
         # how the background worker is started: start_thread(target) (default: a daemon
         # thread, created when first needed, never here: gunicorn forks after the import)
@@ -377,6 +385,9 @@ class Client:
         self._fetching = {}             # metadata key -> threading.Event, while a request for it runs
         self._queue = []                # metadata keys for the background worker, in order
         self._worker = False            # the background worker is started and not yet stopped
+
+    def __repr__(self):
+        return f"Client({self.base_url!r}, token={'set' if self._token else 'none'})"
 
     def clear_cache(self):
         with self._lock:
@@ -399,7 +410,14 @@ class Client:
         session = requests.Session()
         session.mount("http://", adapter)
         session.mount("https://", adapter)
+        if self._token:
+            # requests drops it on a redirect to another host (Session.rebuild_auth)
+            session.headers["Authorization"] = f"Bearer {self._token}"
         return session
+
+    def _hide(self, text: str) -> str:
+        """text without the token (the reasons are logged; the API should never echo it)."""
+        return text.replace(self._token, "***") if self._token else text
 
     def _get(self, path: str, params: dict | None = None):
         """(JSON object, seconds, bytes) of one GET <root><path>; raises ApiError (not logged here)."""
@@ -412,7 +430,7 @@ class Client:
         except requests.Timeout:
             raise ApiError(texts.API_TIMEOUT, f"timeout after {self.timeout_s:g} s") from None
         except requests.RequestException as e:
-            raise ApiError(texts.API_UNREACHABLE, f"{type(e).__name__}: {e}") from None
+            raise ApiError(texts.API_UNREACHABLE, self._hide(f"{type(e).__name__}: {e}")) from None
         seconds = time.perf_counter() - t0
         if not 200 <= r.status_code < 300:
             code, message = None, None
@@ -421,7 +439,13 @@ class Client:
                 code, message = err.get("code"), err.get("message")
             except (ValueError, AttributeError):
                 pass
-            reason = f"HTTP {r.status_code} {code or ''} {message or body[:200]!r}".strip()
+            # code and message reach the page (detail) and the log
+            code, message = (self._hide(v) if isinstance(v, str) else v for v in (code, message))
+            reason = self._hide(f"HTTP {r.status_code} {code or ''} {message or body[:200]!r}".strip())
+            if r.status_code in (401, 403):
+                sent = "a token was sent" if self._token else "no token was sent"
+                raise ApiError(texts.API_REFUSED,
+                               f"{reason}: the API refused access (API token missing or not valid; {sent})")
             if r.status_code == 504:
                 raise ApiError(texts.API_TIMEOUT, reason)
             detail = f"{message} ({code}, HTTP {r.status_code})" if message else f"HTTP {r.status_code}"

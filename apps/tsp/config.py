@@ -52,4 +52,4 @@ def client_args(s: Settings) -> dict:
     return dict(base_url=s.mdb_api_base_url, timeout_s=s.mdb_api_timeout_s, max_retries=s.mdb_api_max_retries,
                 backoff_factor=s.mdb_api_backoff_s, max_parallel=s.mdb_api_max_parallel,
                 daily_chunk_years=s.mdb_api_daily_chunk_years, raw_chunk_years=s.mdb_api_raw_chunk_years,
-                base_url_name="MDB_API_BASE_URL")
+                base_url_name="MDB_API_BASE_URL", token=s.mdb_api_token)
