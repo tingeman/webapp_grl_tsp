@@ -6,6 +6,7 @@ container's HEALTHCHECK, which requests this page, never depends on the API).
 Component ids (used by callbacks.py and the tests):
 
     url                    page location; its first render fills the borehole list
+    new-page               the line with the link to the tab page at /app/tsp/ (new-page-link)
     stations               dcc.Store: the boreholes and loggers (api_client.stations)
     stations-message       problem with the borehole list
     station, device        dropdowns
@@ -34,6 +35,9 @@ from dash import dcc, html
 
 import figures
 import texts
+
+# the tab page (tabs_page.py), linked from this page, the previous version (PLAN_tsp-tabs T5)
+NEW_PAGE_URL = "/app/tsp/"
 
 
 def today() -> dt.date:
@@ -146,6 +150,8 @@ def build(settings):
             html.P(texts.SUBTITLE, className="tsp-subtitle"),
         ], fluid="xl"), className="tsp-header"),
         dbc.Container([
+            html.P([texts.V1_NEW_NOTE, " ", html.A(texts.V1_NEW_LINK, id="new-page-link", href=NEW_PAGE_URL)],
+                   id="new-page", className="text-muted small mb-2"),
             html.Div(id="stations-message"),
             controls(settings, day),
             dcc.Loading(html.Div(id="message"), type="dot", delay_show=200,

@@ -14,8 +14,10 @@ and created on first use:
                                127.0.0.1, one per process, reset (request log, forced errors)
     api_url(server)            its base URL in the production form (http://.../mdb)
     settings(base_url, **env)  app settings (config.load) pointed at a URL
-    open_page(base_url, **env) a new app (app.create_app) and a dash_page.Page on it, opened
+    open_page(base_url, **env) a new server (app.create_server) and a dash_page.Page on its v1
+                               page (/app/tsp/v1/), opened
     requests_to(server, endpoint)  the query parameters of the requests to "daily"/"raw"/"metadata"
+                               (v1)/"v2metadata"
     silent_port(), closed_port()   for timeout and connection-refused tests
 
 Import it first in every test module:  import support  # noqa: F401
@@ -57,7 +59,7 @@ def api_url(server) -> str:
 
 def requests_to(server, endpoint: str) -> list:
     suffix = {"daily": "/api/v2/measurements/daily", "raw": "/api/v2/measurements/raw",
-              "metadata": "/api/v1/metadata"}[endpoint]
+              "metadata": "/api/v1/metadata", "v2metadata": "/api/v2/metadata"}[endpoint]
     return [params for path, params in list(server.requests) if path.endswith(suffix)]
 
 
@@ -69,12 +71,12 @@ def settings(base_url: str, **env):
 
 
 def open_page(base_url: str, **env):
-    """A fresh app for these settings (its own API client and metadata cache) and an opened
-    page on it, through the Flask test client."""
+    """A fresh server for these settings (its own API clients and metadata caches) and the v1
+    page on it, opened, through the Flask test client."""
     import app as app_module
     import dash_page
-    dash_app = app_module.create_app(settings(base_url, **env))
-    client = dash_app.server.test_client()
+    server, _v1, _tabs = app_module.create_server(settings(base_url, **env))
+    client = server.test_client()
 
     def get_json(path):
         r = client.get(path)
@@ -90,7 +92,7 @@ def open_page(base_url: str, **env):
             raise AssertionError(f"POST {path}: HTTP {r.status_code}: {r.get_data(as_text=True)[:300]}")
         return r.get_json()
 
-    return dash_page.Page(get_json, post_json, app_module.URL_PREFIX).open()
+    return dash_page.Page(get_json, post_json, app_module.V1_PREFIX).open()
 
 
 def silent_port():

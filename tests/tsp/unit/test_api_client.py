@@ -181,11 +181,21 @@ class MetadataTest(unittest.TestCase):
 
     def test_station_list(self):
         """the borehole list holds stations with ground temperature sensors below the surface, with their loggers"""
-        boreholes = api_client.stations(metadata_fixture())
+        meta = metadata_fixture()
+        # a station without GroundTemperature series (every station of the fixture, trimmed
+        # from production, is a borehole): left out
+        meta["stations"].append({"id": 999, "identifier": "NO-GT", "name": "No ground temperature"})
+        meta["recording_devices"].append({"id": 999, "deveui": "", "display_name": "Logger", "serial": "X1",
+                                          "station_id": 999, "station_identifier": "NO-GT"})
+        meta["sensors"].append({"id": 999, "name": "Batt", "relative_z": 1.0, "recording_device_id": 999})
+        meta["timeseries"].append({"id": 999, "sensor_id": 999, "name": "BatteryVoltage"})
+        boreholes = api_client.stations(meta)
         by_id = {s["identifier"]: s for s in boreholes}
-        # SIS2024-01 (no GroundTemperature series) is left out
-        self.assertEqual(sorted(by_id), ["GIOS2023-07", "ILU16013T", "KAN-OBO-B", "KAN2005-01",
-                                         "QAA2017-03"])
+        self.assertEqual(sorted(by_id), ["GIOS-ITI", "GIOS-SIS", "ILU16013T", "KAN-OBO-B", "KAN2005-01",
+                                         "NUKI-SIS-M9", "QAA2017-03"])
+        # NUKI-SIS-M9: its logger without a serial by its deveui
+        self.assertEqual([d["value"] for d in by_id["NUKI-SIS-M9"]["devices"]],
+                         ["serial:12215", "deveui:feedbeefcafe0001"])
         # KAN2005-01: only the logger with sensors below the surface (not the Agilent one)
         self.assertEqual([d["value"] for d in by_id["KAN2005-01"]["devices"]], ["serial:34953"])
         self.assertEqual(by_id["QAA2017-03"]["devices"],

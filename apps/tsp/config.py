@@ -3,6 +3,8 @@ webapp_grl_tsp.env.example).
 
     settings = config.load()          # from os.environ; raises ConfigError
     settings = config.load(mapping)   # from any mapping (tests)
+    client_args(settings)             # the arguments of the shared API client
+                                      # (core.mdb.api_client.Client: the tab page's)
 
 A missing or invalid value raises ConfigError with one message that names every problem.
 app.py logs that message and stops the process (no traceback, no half-working page), so a
@@ -30,6 +32,9 @@ class Settings:
     mdb_api_chunk_years: int = 3
     # raw chunks are about 5 times larger than daily ones: one year of QAA raw took 2.9 s
     mdb_api_raw_chunk_years: int = 1
+    # retries of connection errors only (the tab page's client, core.mdb.api_client; a read
+    # timeout or an HTTP error is never retried). The v1 page's own client does not retry.
+    mdb_api_max_retries: int = 2
     tsp_default_years: int = 10
     tsp_earliest: datetime.date = datetime.date(1960, 8, 1)
 
@@ -51,6 +56,16 @@ def _positive_int(value):
         raise ValueError("must be a whole number") from None
     if n < 1:
         raise ValueError("must be 1 or more")
+    return n
+
+
+def _non_negative_int(value):
+    try:
+        n = int(value.strip())
+    except ValueError:
+        raise ValueError("must be a whole number") from None
+    if n < 0:
+        raise ValueError("must be 0 or more")
     return n
 
 
@@ -78,6 +93,7 @@ _FIELDS = {
     "MDB_API_MAX_PARALLEL": ("mdb_api_max_parallel", _positive_int),
     "MDB_API_CHUNK_YEARS": ("mdb_api_chunk_years", _positive_int),
     "MDB_API_RAW_CHUNK_YEARS": ("mdb_api_raw_chunk_years", _positive_int),
+    "MDB_API_MAX_RETRIES": ("mdb_api_max_retries", _non_negative_int),
     "TSP_DEFAULT_YEARS": ("tsp_default_years", _positive_int),
     "TSP_EARLIEST": ("tsp_earliest", _date),
 }
@@ -101,3 +117,12 @@ def load(environ=None):
     if problems:
         raise ConfigError("; ".join(problems))
     return Settings(**values)
+
+
+def client_args(s: Settings) -> dict:
+    """The arguments of core.mdb.api_client.Client (the tab page's client, PLAN_tsp-tabs T5)
+    from tsp's settings: ``Client(**client_args(settings))``. The backoff between retries is
+    the client's default (0.5 s, as nuki's BACKEND_API_BACKOFF_FACTOR default)."""
+    return dict(base_url=s.mdb_api_base_url, timeout_s=s.mdb_api_timeout_s, max_retries=s.mdb_api_max_retries,
+                max_parallel=s.mdb_api_max_parallel, daily_chunk_years=s.mdb_api_chunk_years,
+                raw_chunk_years=s.mdb_api_raw_chunk_years, base_url_name="MDB_API_BASE_URL")

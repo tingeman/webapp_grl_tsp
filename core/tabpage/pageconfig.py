@@ -11,6 +11,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Callable
 
+from core.mdb import download as mdb_download
 from core.mdb import texts as mdb_texts
 
 from . import texts
@@ -57,6 +58,22 @@ class PageConfig:
     download_budget_s   the download's time budget in seconds, or a function giving it (read
                         at each download); None: DEFAULT_DOWNLOAD_BUDGET_S
     extra_stylesheets, extra_scripts   URLs linked after the page's own (same origin)
+
+    Added for the tsp page (PLAN_tsp-tabs T5; the defaults are nuki's, so nuki's page is
+    unchanged):
+
+    default_period      () -> (start, end) dates: the period the controls get for a station
+                        or logger (and a link without from/to), computed at each use; the
+                        period picker's range is widened to include it. None: the logger's
+                        first..last day (nuki)
+    footer_links        ((text, url), ...): links after the footer's text (tsp: its previous
+                        version)
+    stations_unavailable, no_stations   the alert when the station list cannot be loaded
+                        ({reason}) or is empty
+    loggers_unavailable the alert when a station's loggers cannot be loaded ({reason})
+    choose_station      the alert when the chosen station is gone, or the download has none
+    download_wording    the download's file name prefix and workbook texts
+                        (core.mdb.download.Wording)
     """
     url_prefix: str
     page_title: str
@@ -76,6 +93,13 @@ class PageConfig:
     download_budget_s: float | Callable | None = None
     extra_stylesheets: tuple = ()
     extra_scripts: tuple = ()
+    default_period: Callable | None = None
+    footer_links: tuple = ()
+    stations_unavailable: str = mdb_texts.MASTS_UNAVAILABLE
+    no_stations: str = mdb_texts.NO_MASTS
+    loggers_unavailable: str = mdb_texts.LOGGERS_UNAVAILABLE
+    choose_station: str = mdb_texts.CHOOSE_FIRST
+    download_wording: mdb_download.Wording = mdb_download.NUKI
 
     def __post_init__(self):
         if not (self.url_prefix.startswith("/") and self.url_prefix.endswith("/")):

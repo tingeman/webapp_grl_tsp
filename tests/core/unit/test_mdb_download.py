@@ -55,6 +55,19 @@ class NamesTest(unittest.TestCase):
         self.assertEqual(download.filename("Mast 9 / Ø ../x", 2024, 2024), "nuki_Mast_9_x_2024-2024.xlsx")
         self.assertEqual(download.filename("", 2024, 2025), "nuki_mast_2024-2025.xlsx")
 
+    def test_page_wording(self):
+        """a page's own download wording (PLAN_tsp-tabs T5): the file name's prefix, the workbook's title and station row; the default is nuki's"""
+        self.assertEqual(download.filename("QAA2017-03", 2021, 2022, "tsp"), "tsp_QAA2017-03_2021-2022.xlsx")
+        self.assertEqual(download.NUKI, download.Wording("nuki", download.texts.XLSX_TITLE, download.texts.XLSX_MAST))
+        wording = download.Wording("tsp", "TSP export", "Station")
+        content = download.workbook("QAA2017-03", 2021, 2022, [], [], dt.datetime(2026, 12, 15), wording)
+        rows = list(openpyxl.load_workbook(io.BytesIO(content), read_only=True)["Info"].iter_rows(values_only=True))
+        self.assertEqual(rows[0][0], "TSP export")
+        self.assertEqual(rows[1][:2], ("Station", "QAA2017-03"))
+        content = download.workbook("NUKI-SIS-M6", 2025, 2026, [], [], dt.datetime(2026, 12, 15))
+        rows = list(openpyxl.load_workbook(io.BytesIO(content), read_only=True)["Info"].iter_rows(values_only=True))
+        self.assertEqual((rows[0][0], rows[1][0]), (download.texts.XLSX_TITLE, download.texts.XLSX_MAST))
+
     def test_years(self):
         """year span and loggers in the years: calendar years clipped to each logger's period"""
         a = _lg("A", "1", first="2024-10-14T00:00:00Z", last="2024-10-18T21:00:00Z")

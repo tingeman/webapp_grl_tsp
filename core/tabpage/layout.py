@@ -44,6 +44,7 @@ Component ids (string ids are the page's; the cards' ids are dicts, see cards/__
     tab-content      the active tab's header and cards (built by a callback: lazy); cards
                      full width, or side by side on wide windows (``tabs.card_rows``)
     station-cards    the station-level cards below the tabs (the download, T9)
+    footer-link-<n>  the footer's links (PageConfig.footer_links; tsp: its previous version)
 """
 from __future__ import annotations
 
@@ -181,6 +182,18 @@ def build(config):
             mdb_layout.controls(config.station_label, config.station_placeholder, config.load_button),
             tab_section(config.tabs_empty, config.load_button),
             station_cards(),
-            html.Footer(config.footer, className="nuki-footer"),
+            footer(config),
         ], fluid="xl", className="nuki-main"),
     ])
+
+
+def footer(config):
+    """The footer: PageConfig.footer, then its footer_links (ids ``footer-link-<n>``)."""
+    if not config.footer_links:
+        return html.Footer(config.footer, className="nuki-footer")
+    children = [config.footer] if config.footer else []
+    for n, (text, url) in enumerate(config.footer_links):
+        if children:
+            children.append(" ")
+        children.append(html.A(text, href=url, id=f"footer-link-{n}"))
+    return html.Footer(children, className="nuki-footer")

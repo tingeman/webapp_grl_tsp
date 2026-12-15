@@ -6,31 +6,46 @@ tests (its own container, run with the image's python).
 or in-process: make_server(fixtures_dir, port, host) returns a server (port 0: a free port,
 see server.server_port) whose serve_forever() answers the requests.
 
-The endpoints the app uses, under any prefix (http://host/api/... and the production
-form http://host/mdb/api/... both work):
+The endpoints tsp's pages use (the v1 page at /app/tsp/v1/ and the tab page at /app/tsp/,
+PLAN_tsp-tabs T6), under any prefix (http://host/api/... and the production form
+http://host/mdb/api/... both work):
 
   GET <prefix>/api/v1/metadata             <fixtures-dir>/metadata.json (as recorded; the
                                            station/serial parameters are accepted, not applied)
-  GET <prefix>/api/v2/measurements/daily   the recorded daily payloads of the device (DATA
-                                           below), merged, cut to the requested period
-  GET <prefix>/api/v2/measurements/raw     the recorded raw payloads of the device (RAW_DATA
-                                           below), merged, cut to the requested timestamps
+  GET <prefix>/api/v2/metadata             <fixtures-dir>/metadata_v2.json, narrowed by
+                                           station / serial / installation as the real API
+  GET <prefix>/api/v2/measurements/daily   the recorded daily payloads of the selected devices
+                                           (DATA below), cut to the requested period
+  GET <prefix>/api/v2/measurements/raw     the recorded raw payloads (RAW_DATA below), cut to
+                                           the requested timestamps
 
-The daily answer has the API's shape (request, time, columns, values {mean, min, max,
-count}, meta). Like the real API, start and end are inclusive and required, unknown
-parameters are refused, and only columns with data in the period are returned. The
-recorded payloads are daily aggregates, so the cut is by UTC day: a day is included if it
-lies in [start date, end date]. The raw answer has the same envelope (values: a list of
-arrays, one per column, aligned with time; resolution "raw"); the cut is by timestamp,
-start and end inclusive, and a column appears only if it has a value in the window. A device of the metadata without recorded data answers with
-an empty payload. Errors are {"error": {"code", "message", "details"}} with the real status
-codes: 400 INVALID_QUERY, 404 STATION_NOT_FOUND / SERIAL_NOT_FOUND / DEVEUI_NOT_FOUND.
+Both metadata files are trimmed from the production API's (tests/tsp/fixtures/README.md,
+trim_metadata.py): the same stations, devices, sensors and ids.
+
+Measurements: the selectors, their errors and the filters are the real API's, as
+tests/nuki/fake_api.py implements them (imported from there, ``SHARED``: one implementation
+of the rules): deveui, serial (+ station), station alone (every device of the station),
+installation (alone, or with serial / station / deveui); the filters sensor_name,
+sensor_name__in, sensor_type, timeseries_name, relative_z, relative_z_min/max; start and end
+required, timezone-aware ISO 8601, inclusive. The data of a selected device is its recorded
+payload (by (station identifier, serial)); a device without one answers with no columns.
+The recorded columns (recorded before monitoring_db had installations, with the ids of the dev
+database) are matched to the metadata by the device and the sensor and series names, and get
+the metadata's ids, ``installation`` and ``role``; with an installation only its sensors'
+columns are kept. Keys: "<sensor>__<series>", prefixed "<serial>__" (or "device<id>__") in
+station mode (station given, or installation without deveui), as the real API. Several
+devices' columns are merged on one time axis. Daily: the cut is by UTC day (a day is included
+if it lies in [start date, end date]); raw: by timestamp. Only columns with data in the period
+are returned. Errors are {"error": {"code", "message", "details"}} with the real status codes:
+400 INVALID_QUERY / AMBIGUOUS_SELECTOR / SELECTOR_MISMATCH, 404 STATION_NOT_FOUND /
+SERIAL_NOT_FOUND / DEVEUI_NOT_FOUND.
 
 Test controls (in-process):
-  server.requests       list of (path, {param: value}) received so far
+  server.requests       list of (path, {param: value}) received so far (every API request)
   server.force          None, or (status, body): API requests are answered with that status
                         and body (a dict is sent as JSON, bytes as they are)
-  server.force_only     None (all API requests) or "metadata" / "daily" / "raw": what force applies to
+  server.force_only     None (all API requests) or "metadata" / "v2metadata" / "daily" / "raw":
+                        what force applies to
   server.delay          seconds to wait before answering an API request (default 0);
                         over HTTP: GET /__delay?s=<seconds> (used by the smoke concurrency check)
   server.max_inflight   the most API requests that were being answered at the same time (from
@@ -42,19 +57,34 @@ Test controls (in-process):
 Only the standard library is used. From the command line, each request is logged to stdout
 as "REQ <path>?<query>".
 """
+import importlib.util
 import json
 import sys
 import threading
 import time
-from datetime import date, datetime
+from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qsl, urlparse
 
-# (station, serial) -> recorded /daily payloads (tests/tsp/fixtures/, see its README)
+
+def _shared():
+    """tests/nuki/fake_api.py (the real API's selector rules and errors), as a module of its
+    own name (both files are called fake_api.py)."""
+    path = Path(__file__).resolve().parent.parent / "nuki" / "fake_api.py"
+    spec = importlib.util.spec_from_file_location("nuki_fake_api", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+SHARED = _shared()
+
+# (station, serial) -> recorded /daily payloads (tests/tsp/fixtures/, see its README); the
+# stations by their current identifiers (GIOS-ITI: recorded as GIOS2023-07, its old identifier)
 DATA = {
     ("QAA2017-03", "A522C4"): ["qaa2017-03_a522c4_2021.json"],
-    ("GIOS2023-07", "A5444C"): ["gios2023-07_a5444c_2023a.json", "gios2023-07_a5444c_2023b.json"],
+    ("GIOS-ITI", "A5444C"): ["gios2023-07_a5444c_2023a.json", "gios2023-07_a5444c_2023b.json"],
     ("KAN-OBO-B", "NoSerial-KAN-OBO-B"): ["kan-obo-b_1968.json"],
 }
 
@@ -64,13 +94,10 @@ RAW_DATA = {
     ("KAN-OBO-B", "NoSerial-KAN-OBO-B"): ["kan-obo-b_raw_1968.json"],
 }
 
-DAILY_PARAMS = {
-    "deveui", "serial", "station", "start", "end", "sensor_name", "sensor_name__in",
-    "sensor_type", "timeseries_name", "relative_z", "relative_z_min", "relative_z_max",
-    "include_masked", "calibrated",
-}
 METADATA_PARAMS = {"station", "serial"}
 VALUE_KEYS = ("mean", "min", "max", "count")
+FILTERS = ("sensor_name", "sensor_name__in", "sensor_type", "timeseries_name", "relative_z",
+           "relative_z_min", "relative_z_max")
 
 
 def _error(status, code, message, details=None):
@@ -102,17 +129,15 @@ class Recording:
                     if count:
                         self.cells[key][day] = tuple(p["values"][k][i][j] for k in VALUE_KEYS)
 
-    def payload(self, first: date, last: date):
-        lo, hi = first.isoformat(), last.isoformat()
-        cols = [c for c in self.columns if any(lo <= d <= hi for d in self.cells[c["key"]])]
-        days = sorted({d for c in cols for d in self.cells[c["key"]] if lo <= d <= hi})
-        values = {k: [] for k in VALUE_KEYS}
-        for c in cols:
-            cells = self.cells[c["key"]]
-            for n, k in enumerate(VALUE_KEYS):
-                values[k].append([cells[d][n] if d in cells else (0 if k == "count" else None)
-                                  for d in days])
-        return days, cols, values
+    def cut(self, first: datetime, last: datetime):
+        """[(column, {day: (mean, min, max, count)})] of the UTC days first.date()..last.date()."""
+        lo, hi = first.date().isoformat(), last.date().isoformat()
+        out = []
+        for c in self.columns:
+            cells = {d: v for d, v in self.cells[c["key"]].items() if lo <= d <= hi}
+            if cells:
+                out.append((c, cells))
+        return out
 
 
 class RawRecording:
@@ -133,91 +158,100 @@ class RawRecording:
                     if v is not None:
                         self.cells[key][t] = v
 
-    def payload(self, first: datetime, last: datetime):
-        """(times as ISO strings, columns, values) for first <= t <= last."""
-        cols = [c for c in self.columns if any(first <= t <= last for t in self.cells[c["key"]])]
-        times = sorted({t for c in cols for t in self.cells[c["key"]] if first <= t <= last})
-        values = [[self.cells[c["key"]].get(t) for t in times] for c in cols]
-        return [t.strftime("%Y-%m-%dT%H:%M:%SZ") for t in times], cols, values
+    def cut(self, first: datetime, last: datetime):
+        """[(column, {time string: value})] for first <= t <= last."""
+        out = []
+        for c in self.columns:
+            cells = {t.strftime("%Y-%m-%dT%H:%M:%SZ"): v for t, v in self.cells[c["key"]].items()
+                     if first <= t <= last}
+            if cells:
+                out.append((c, cells))
+        return out
 
 
-def _device(server, params):
-    """((station, serial), None) for the device the parameters select, or (None, error)."""
-    meta = server.fixtures["metadata"]
-    station, serial, deveui = params.get("station"), params.get("serial"), params.get("deveui")
-    if deveui:
-        if station or serial:
-            return None, _error(400, "INVALID_QUERY", "deveui cannot be combined with serial or station.")
-        devs = [d for d in meta["recording_devices"] if d["deveui"] == deveui]
-        if not devs:
-            return None, _error(404, "DEVEUI_NOT_FOUND", "Recording device not found.", {"deveui": deveui})
-        return (devs[0]["station_identifier"], devs[0]["serial"]), None
-    if station and serial:
-        if not any(s["identifier"] == station for s in meta["stations"]):
-            return None, _error(404, "STATION_NOT_FOUND", "Station not found.", {"station": station})
-        if not any(d["station_identifier"] == station and d["serial"] == serial
-                   for d in meta["recording_devices"]):
-            return None, _error(404, "SERIAL_NOT_FOUND", "Recording device not found.",
-                                {"serial": serial, "station": station})
-        return (station, serial), None
-    return None, _error(400, "INVALID_QUERY", "The fake API needs station and serial, or deveui.")
+class Index:
+    """The v2 metadata's sensors by (device id, sensor name) and series by (sensor id, name)."""
+
+    def __init__(self, meta):
+        self.sensors = {(s["recording_device_id"], s["name"]): s for s in meta.get("sensors") or []}
+        self.series = {(t["sensor_id"], t["name"]): t for t in meta.get("timeseries") or []}
 
 
-def _check_query(params):
-    """((start, end), None) or (None, error): the checks the daily and raw endpoints share."""
-    unknown = sorted(set(params) - DAILY_PARAMS)
-    if unknown:
-        return None, _error(400, "INVALID_QUERY", "Unsupported query parameters supplied.", {"params": unknown})
-    if not params.get("start") or not params.get("end"):
-        return None, _error(400, "INVALID_QUERY", "start and end are required.")
+def _column(index, device, col, f, installation, station_mode):
+    """The column details of a recorded column of ``device`` as the real API gives them for
+    this request, or None when the request leaves it out (not at the installation, filtered,
+    not in the metadata)."""
+    sensor = index.sensors.get((device["id"], col["sensor_name"]))
+    series = index.series.get((sensor["id"], col["timeseries_name"])) if sensor else None
+    if sensor is None or series is None:
+        return None
+    if installation is not None and sensor.get("installation") != installation["identifier"]:
+        return None
+    if not SHARED._sensor_matches(sensor, series, f):
+        return None
+    key = f"{sensor['name']}__{series['name']}"
+    if station_mode:
+        key = f"{device.get('serial') or 'device%d' % device['id']}__{key}"
+    return dict(col, key=key, recording_device_id=device["id"], recording_device_serial=device.get("serial"),
+                sensor_id=sensor["id"], sensor_type=sensor.get("type"), relative_z=sensor.get("relative_z"),
+                installation=sensor.get("installation"), role=sensor.get("role"), timeseries_id=series["id"])
+
+
+def _measurements(server, params, kind):
+    """(status, body) of /daily (kind "daily") or /raw ("raw")."""
+    meta = server.fixtures["metadata_v2"]
     try:
-        start, end = _parse_time(params["start"]), _parse_time(params["end"])
-    except ValueError:
-        return None, _error(400, "INVALID_QUERY", "start and end must be ISO 8601 datetimes with a timezone.")
-    if start > end:
-        return None, _error(400, "INVALID_QUERY", "start must not be after end.")
-    return (start, end), None
-
-
-def raw(server, params):
-    period, err = _check_query(params)
-    if err:
-        return err
-    key, err = _device(server, params)
-    if err:
-        return err
-    rec = server.fixtures["raw"].get(key)
-    times, cols, values = rec.payload(*period) if rec else ([], [], [])
+        f = SHARED.parse_measurement_request(params)
+        devices, station_obj, installation_obj = SHARED.resolve_selection(
+            meta, f["deveui"], f["serial"], f["station"], f["installation"])
+    except SHARED.ApiError as exc:
+        return exc.response
+    station_mode = bool(f["station"] or (f["installation"] and not f["deveui"]))
+    recordings = server.fixtures[kind]
+    found = []      # (column details, cells)
+    for device in devices:
+        rec = recordings.get((device.get("station_identifier"), device.get("serial")))
+        if rec is None:
+            continue
+        for col, cells in rec.cut(f["start"], f["end"]):
+            detail = _column(server.index, device, col, f, installation_obj, station_mode)
+            if detail is not None:
+                found.append((detail, cells))
+    axis = sorted({t for _d, cells in found for t in cells})
+    columns = [d for d, _c in found]
+    if kind == "daily":
+        values = {k: [] for k in VALUE_KEYS}
+        for _d, cells in found:
+            for n, k in enumerate(VALUE_KEYS):
+                values[k].append([cells[t][n] if t in cells else (0 if k == "count" else None) for t in axis])
+    else:
+        values = [[cells.get(t) for t in axis] for _d, cells in found]
+    aliases = {}
+    if SHARED.station_alias(f["station"], station_obj):
+        aliases["station_alias"] = SHARED.station_alias(f["station"], station_obj)
+    if SHARED.installation_alias(f["installation"], installation_obj):
+        aliases["installation_alias"] = SHARED.installation_alias(f["installation"], installation_obj)
     return 200, {
-        "request": {"deveui": params.get("deveui"), "serial": params.get("serial"),
-                    "station": params.get("station"),
-                    "start": params["start"], "end": params["end"], "filters": {}},
-        "time": times, "columns": cols, "values": values,
-        "meta": {"row_count": len(times), "column_count": len(cols), "format": "columnar",
-                 "resolution": "raw", "sorted": "timestamp_asc", "timezone": "UTC",
-                 "calibrated": params.get("calibrated", "true") != "false"},
+        "request": {"deveui": f["deveui"], "serial": f["serial"], "station": f["station"],
+                    "installation": f["installation"], "start": params["start"], "end": params["end"],
+                    "filters": {k: f[k] for k in FILTERS}},
+        "time": axis, "columns": columns, "values": values,
+        "meta": {"row_count": len(axis), "column_count": len(columns), "format": "columnar",
+                 "resolution": kind, "sorted": "timestamp_asc", "timezone": "UTC",
+                 "column_key_source": "canonical_db_fields",
+                 "column_key_pattern": ("<device>__<sensor.name>__<timeseries.name>" if station_mode
+                                        else "<sensor.name>__<timeseries.name>"),
+                 "calibrated": f["calibrated"]},
+        **aliases,
     }
 
 
 def daily(server, params):
-    period, err = _check_query(params)
-    if err:
-        return err
-    key, err = _device(server, params)
-    if err:
-        return err
-    start, end = period
-    deveui, serial, station = params.get("deveui"), params.get("serial"), params.get("station")
-    rec = server.fixtures["daily"].get(key)
-    days, cols, values = rec.payload(start.date(), end.date()) if rec else ([], [], {k: [] for k in VALUE_KEYS})
-    return 200, {
-        "request": {"deveui": deveui, "serial": serial, "station": station,
-                    "start": params["start"], "end": params["end"], "filters": {}},
-        "time": days, "columns": cols, "values": values,
-        "meta": {"row_count": len(days), "column_count": len(cols), "format": "columnar",
-                 "resolution": "daily", "sorted": "timestamp_asc", "timezone": "UTC",
-                 "calibrated": params.get("calibrated", "true") != "false"},
-    }
+    return _measurements(server, params, "daily")
+
+
+def raw(server, params):
+    return _measurements(server, params, "raw")
 
 
 def metadata(server, params):
@@ -227,17 +261,34 @@ def metadata(server, params):
     return 200, server.fixtures["metadata"]
 
 
+def metadata_v2(server, params):
+    """The v2 metadata, narrowed by station / serial / installation (the real API's rules,
+    SHARED._metadata; the first/last measurement times are the recorded production ones)."""
+    return SHARED._metadata({"metadata": server.fixtures["metadata_v2"]}, params, include_times=False)
+
+
+# (path suffix, handler, endpoint name for force_only)
+ROUTES = [
+    ("/api/v1/metadata", metadata, "metadata"),
+    ("/api/v2/metadata", metadata_v2, "v2metadata"),
+    ("/api/v2/measurements/daily", daily, "daily"),
+    ("/api/v2/measurements/raw", raw, "raw"),
+]
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):  # quiet; the command line logs REQ lines instead
         pass
 
     def _send(self, status, body):
-        raw = body if isinstance(body, bytes) else json.dumps(body).encode()
+        raw_body = body if isinstance(body, bytes) else json.dumps(body).encode()
         self.send_response(status)
         self.send_header("Content-Type", "application/json")
-        self.send_header("Content-Length", str(len(raw)))
+        if isinstance(body, dict) and ("station_alias" in body or "installation_alias" in body):
+            self.send_header("Deprecation", "true")
+        self.send_header("Content-Length", str(len(raw_body)))
         self.end_headers()
-        self.wfile.write(raw)
+        self.wfile.write(raw_body)
 
     def do_GET(self):
         url = urlparse(self.path)
@@ -247,15 +298,11 @@ class Handler(BaseHTTPRequestHandler):
             srv.delay = float(params.get("s", 0))
             self._send(200, {"delay": srv.delay})
             return
-        if url.path.endswith("/api/v1/metadata"):
-            handler, endpoint = metadata, "metadata"
-        elif url.path.endswith("/api/v2/measurements/daily"):
-            handler, endpoint = daily, "daily"
-        elif url.path.endswith("/api/v2/measurements/raw"):
-            handler, endpoint = raw, "raw"
-        else:
+        route = next((r for r in ROUTES if url.path.endswith(r[0])), None)
+        if route is None:
             self._send(404, b"not found")
             return
+        _suffix, handler, endpoint = route
         with srv.lock:
             srv.requests.append((url.path, params))
             srv.inflight += 1
@@ -283,6 +330,7 @@ def load_fixtures(fixtures_dir):
     read = lambda name: json.loads((d / name).read_text(encoding="utf-8"))  # noqa: E731
     return {
         "metadata": read("metadata.json"),
+        "metadata_v2": read("metadata_v2.json"),
         "daily": {key: Recording([read(n) for n in names]) for key, names in DATA.items()},
         "raw": {key: RawRecording([read(n) for n in names]) for key, names in RAW_DATA.items()},
     }
@@ -292,6 +340,7 @@ def make_server(fixtures_dir, port=0, host="127.0.0.1", verbose=False):
     server = ThreadingHTTPServer((host, port), Handler)
     server.daemon_threads = True
     server.fixtures = load_fixtures(fixtures_dir)
+    server.index = Index(server.fixtures["metadata_v2"])
     server.lock = threading.Lock()
     server.verbose = verbose
 

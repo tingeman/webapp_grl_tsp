@@ -18,6 +18,7 @@ class ConfigTest(unittest.TestCase):
         self.assertEqual(s.mdb_api_max_parallel, 4)
         self.assertEqual(s.mdb_api_chunk_years, 3)
         self.assertEqual(s.mdb_api_raw_chunk_years, 1)
+        self.assertEqual(s.mdb_api_max_retries, 2)
         self.assertEqual(s.tsp_default_years, 10)
         self.assertEqual(s.tsp_earliest, datetime.date(1960, 8, 1))
 
@@ -42,6 +43,20 @@ class ConfigTest(unittest.TestCase):
                 self.assertIn("MDB_API_RAW_CHUNK_YEARS", str(cm.exception))
         s = config.load({"MDB_API_BASE_URL": URL, "MDB_API_RAW_CHUNK_YEARS": " "})
         self.assertEqual(s.mdb_api_raw_chunk_years, 1)
+
+    def test_max_retries(self):
+        """MDB_API_MAX_RETRIES: a whole number of 0 or more (0: no retries), else a configuration error; client_args maps the MDB_API_* settings to the shared client"""
+        self.assertEqual(config.load({"MDB_API_BASE_URL": URL, "MDB_API_MAX_RETRIES": "0"}).mdb_api_max_retries, 0)
+        for value in ("-1", "1.5", "two"):
+            with self.subTest(value=value):
+                with self.assertRaises(config.ConfigError) as cm:
+                    config.load({"MDB_API_BASE_URL": URL, "MDB_API_MAX_RETRIES": value})
+                self.assertIn("MDB_API_MAX_RETRIES", str(cm.exception))
+        s = config.load({"MDB_API_BASE_URL": URL, "MDB_API_MAX_RETRIES": "3", "MDB_API_TIMEOUT_S": "9",
+                         "MDB_API_MAX_PARALLEL": "2", "MDB_API_CHUNK_YEARS": "4", "MDB_API_RAW_CHUNK_YEARS": "2"})
+        self.assertEqual(config.client_args(s), {
+            "base_url": URL, "timeout_s": 9.0, "max_retries": 3, "max_parallel": 2, "daily_chunk_years": 4,
+            "raw_chunk_years": 2, "base_url_name": "MDB_API_BASE_URL"})
 
     def test_errors(self):
         """settings name every missing or invalid variable in one error"""

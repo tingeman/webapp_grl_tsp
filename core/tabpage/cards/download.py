@@ -100,6 +100,16 @@ def budget(page: PageContext) -> float:
     return DEFAULT_BUDGET_S if value is None else value
 
 
+def wording(page: PageContext) -> dict:
+    """The keyword arguments of ``controls.download_file`` from the page's PageConfig (its
+    ``choose_station`` and ``download_wording``, PLAN_tsp-tabs T5); none without a config (the
+    defaults: nuki's)."""
+    config = page.config
+    if config is None:
+        return {}
+    return {"choose_first": config.choose_station, "wording": config.download_wording}
+
+
 def loaded_mast(loaded):
     """The entry name of the ``loaded`` store (PageConfig.load_button), None before a Load."""
     return (loaded or {}).get("mast")
@@ -168,7 +178,8 @@ def register(app, page: PageContext) -> None:
     def make_download(_clicks, mast_value, values, from_year, to_year, masts):
         mast_name = name_of(mast_value)
         try:
-            return controls.download_file(client, masts, mast_name, values, from_year, to_year, budget(page))
+            return controls.download_file(client, masts, mast_name, values, from_year, to_year, budget(page),
+                                          **wording(page))
         except Exception:   # a bug or an unexpected payload: message, log, page stays usable
             logger.exception("v3 download %s %s-%s %s failed", mast_name, from_year, to_year, values)
             return no_update, dbc.Alert(mdb_texts.UNEXPECTED, color="danger", className="nuki-alert mb-3",

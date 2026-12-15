@@ -11,6 +11,10 @@ dcc.Download.
     sheet_names(loggers)                     -> {logger value: (full sheet, daily sheet)}
     filename(mast_name, from_year, to_year)  -> "nuki_NUKI-SIS-M6_2025-2026.xlsx"
 
+What is the page's own (PLAN_tsp-tabs T5): the file name's prefix, the workbook's title and the
+label of its station row (``Wording``; default ``NUKI``, nuki's wording; the tsp page passes
+its own through ``core.mdb.controls.download_file``).
+
 Requests (the plan's API table): the selected loggers one after the other (never two loggers'
 requests in flight); per logger /raw for the selected calendar years (UTC) clipped to the
 logger's period (its catalogue first..last day), in raw_chunk_years chunks, at most
@@ -66,6 +70,19 @@ class DownloadError(Exception):
 
 
 @dataclasses.dataclass(frozen=True)
+class Wording:
+    """The page's own parts of a download: ``prefix`` of the file name ("<prefix>_<station>_
+    <from>-<to>.xlsx"), the workbook's ``title`` (first row of the Info sheet) and the label
+    of its station row (``station``)."""
+    prefix: str = "nuki"
+    title: str = texts.XLSX_TITLE
+    station: str = texts.XLSX_MAST
+
+
+NUKI = Wording()        # nuki's pages (v2, v3): as before PLAN_tsp-tabs
+
+
+@dataclasses.dataclass(frozen=True)
 class Export:
     filename: str
     content: bytes          # the .xlsx
@@ -117,10 +134,11 @@ def in_years(loggers, from_year: int, to_year: int) -> list:
     return out
 
 
-def filename(mast_name: str, from_year: int, to_year: int) -> str:
-    """nuki_<mast>_<from>-<to>.xlsx, with only ASCII letters, digits, "-" and "_" in the mast."""
+def filename(mast_name: str, from_year: int, to_year: int, prefix: str = NUKI.prefix) -> str:
+    """<prefix>_<mast>_<from>-<to>.xlsx (default prefix "nuki"), with only ASCII letters,
+    digits, "-" and "_" in the mast."""
     mast = re.sub(r"[^A-Za-z0-9-]+", "_", mast_name or "").strip("_-") or "mast"
-    return f"nuki_{mast}_{int(from_year)}-{int(to_year)}.xlsx"
+    return f"{prefix}_{mast}_{int(from_year)}-{int(to_year)}.xlsx"
 
 
 # ---- sheet names ----------------------------------------------------------------------------
@@ -286,10 +304,10 @@ def _write_daily(wb, name, series, details_rows):
 
 
 def workbook(mast_name: str, from_year: int, to_year: int, selected: list, parts: list,
-             now: dt.datetime | None = None) -> bytes:
+             now: dt.datetime | None = None, wording: Wording = NUKI) -> bytes:
     """The .xlsx of an export: ``selected`` the catalogue loggers chosen, ``parts``
     [(logger, RawResult, DailyResult, first day, last day)] of those exported (see the module
-    docstring)."""
+    docstring); the title and the station row's label from ``wording``."""
     now = (now or dt.datetime.now(UTC)).astimezone(UTC).replace(microsecond=0, tzinfo=None)
     wb = Workbook(write_only=True)
     info = wb.create_sheet(INFO_SHEET)
@@ -307,8 +325,8 @@ def workbook(mast_name: str, from_year: int, to_year: int, selected: list, parts
     info.column_dimensions["A"].width = 26
     info.column_dimensions["B"].width = 40
     info.column_dimensions["C"].width = 44
-    info.append([texts.XLSX_TITLE])
-    info.append([texts.XLSX_MAST, mast_name])
+    info.append([wording.title])
+    info.append([wording.station, mast_name])
     info.append([texts.XLSX_YEARS, texts.XLSX_YEARS_VALUE.format(start=from_year, end=to_year)])
     info.append([texts.XLSX_DOWNLOADED, now])
     info.append([texts.XLSX_SOURCE, texts.XLSX_SOURCE_VALUE])
@@ -339,10 +357,11 @@ def workbook(mast_name: str, from_year: int, to_year: int, selected: list, parts
 # ---- the whole export -----------------------------------------------------------------------
 
 def export(client: api_client.Client, mast: dict, values, from_year, to_year, budget_s: float,
-           now: dt.datetime | None = None) -> Export:
+           now: dt.datetime | None = None, wording: Wording = NUKI) -> Export:
     """The download of the loggers ``values`` (catalogue values; the mast's order is kept) of
-    ``mast`` for the calendar years from_year..to_year. Raises ApiError (API problem or the
-    time budget used up: texts.DOWNLOAD_TOO_LARGE) or DownloadError (nothing to export)."""
+    ``mast`` for the calendar years from_year..to_year, the file name and workbook texts from
+    ``wording``. Raises ApiError (API problem or the time budget used up:
+    texts.DOWNLOAD_TOO_LARGE) or DownloadError (nothing to export)."""
     t0 = time.perf_counter()
     try:
         from_year, to_year = int(from_year), int(to_year)
@@ -360,12 +379,12 @@ def export(client: api_client.Client, mast: dict, values, from_year, to_year, bu
     deadline = client.deadline_in(budget_s)
     fetched = fetch(client, items, deadline)
     parts = [(lg, raw, daily, a, b) for (lg, raw, daily), (_lg, a, b) in zip(fetched, items)]
-    content = workbook(mast["name"], from_year, to_year, selected, parts, now)
+    content = workbook(mast["name"], from_year, to_year, selected, parts, now, wording)
     n_requests = sum(len(r.requests) + len(d.requests) for _lg, r, d in fetched)
     api_bytes = sum(r.bytes + d.bytes for _lg, r, d in fetched)
     seconds = time.perf_counter() - t0
     logger.info("v2 download %s %d-%d: %d logger(s), %d request(s), %d bytes from the API, "
                 "xlsx %d bytes, %.2f s", mast["name"], from_year, to_year, len(items), n_requests,
                 api_bytes, len(content), seconds)
-    return Export(filename(mast["name"], from_year, to_year), content, [lg for lg, _a, _b in items],
+    return Export(filename(mast["name"], from_year, to_year, wording.prefix), content, [lg for lg, _a, _b in items],
                   n_requests, api_bytes, seconds)

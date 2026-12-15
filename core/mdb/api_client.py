@@ -10,6 +10,7 @@ the column selection), which this module does not import.
                                              e.g. nuki: Client(**config.client_args(config.settings)))
     client.masts()                          -> the Nukissiorfiit masts (v1 metadata only)
     client.mast(name)                       -> one mast with its loggers (v2 metadata of its stations)
+    client.station_entry(station, name)     -> any station in that shape (tsp's page, PLAN_tsp-tabs T5)
     default_logger(mast)                    -> the logger with the latest data
     client.daily(logger, start, end)        -> DailyResult (series: key -> DailySeries)
     client.raw(logger, start, end)          -> RawResult (series: key -> RawSeries)
@@ -619,15 +620,30 @@ class Client:
         meta = self.metadata_v1()
         try:
             ident = self._stations(meta).get(name)
-            if ident is None:
-                return None
-            loggers = _station_loggers(ident, self.metadata_v2(ident))
+        except (KeyError, TypeError, ValueError, AttributeError) as e:
+            logger.warning("API metadata has an unexpected shape: %s: %s", type(e).__name__, e)
+            raise ApiError(texts.API_INVALID, f"metadata shape: {e}") from None
+        if ident is None:
+            return None
+        entry = self.station_entry(ident, name)
+        self.warm_up()
+        return entry
+
+    def station_entry(self, station: str, name: str | None = None) -> dict:
+        """One station as a station dropdown entry with its loggers (the shape of ``mast``):
+
+            {"name": name or station, "station_identifiers": [station], "loggers": [...]}
+
+        Loggers (by first measurement) from the station's v2 metadata (cached), those with
+        measurements only (``_station_loggers``). No warm-up of other stations (``mast``
+        adds nuki's). Raises ApiError (also for an unknown station: the API's 404)."""
+        try:
+            loggers = _station_loggers(station, self.metadata_v2(station))
         except (KeyError, TypeError, ValueError, AttributeError) as e:
             logger.warning("API metadata has an unexpected shape: %s: %s", type(e).__name__, e)
             raise ApiError(texts.API_INVALID, f"metadata shape: {e}") from None
         loggers.sort(key=lambda lg: (lg["first"] or "", lg["value"]))
-        self.warm_up()
-        return {"name": name, "station_identifiers": [ident], "loggers": loggers}
+        return {"name": name or station, "station_identifiers": [station], "loggers": loggers}
 
     # ---- measurements ----
 

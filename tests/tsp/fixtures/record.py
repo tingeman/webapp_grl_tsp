@@ -3,7 +3,7 @@
 Not used by the tests. Run it on the workstation with the monitoring_db dev stack up
 (http://localhost:8099, see the monitoring_db repository, docs/development_workflow.md):
 
-    python tests/tsp/fixtures/record.py                     # record every fixture below
+    python tests/tsp/fixtures/record.py                     # record every payload below
     python tests/tsp/fixtures/record.py <file name>...      # only these
     python tests/tsp/fixtures/record.py --base-url http://host:port
 
@@ -15,6 +15,12 @@ API defaults apply (calibrated=true, include_masked=false). metadata.json is GET
 /api/v1/metadata?station=<s> for each station of METADATA_STATIONS, the lists merged in that
 order (a trimmed copy of the full metadata, entries as served). Update
 tests/tsp/fixtures/README.md (date, values) after re-recording.
+
+Since PLAN_tsp-tabs T6 the committed metadata.json and metadata_v2.json are trimmed from the
+production metadata by trim_metadata.py (the tab page needs installations, old identifiers
+and the v2 metadata, consistent with each other). This script records metadata.json only
+when it is named (``record.py metadata.json``); that overwrites the trimmed one, so do it
+only to go back to the dev stack's metadata.
 
 Standard library only.
 """
@@ -122,7 +128,7 @@ def main(argv) -> int:
     unknown = [n for n in args.names if n not in FIXTURES and n not in RAW_FIXTURES and n != METADATA]
     if unknown:
         ap.error("unknown fixture(s): " + ", ".join(unknown))
-    for name in args.names or [*FIXTURES, *RAW_FIXTURES, METADATA]:
+    for name in args.names or [*FIXTURES, *RAW_FIXTURES]:
         if name == METADATA:
             record_metadata(args.base_url)
         else:

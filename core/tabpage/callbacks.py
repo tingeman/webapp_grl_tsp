@@ -154,6 +154,24 @@ def tab_content(model, scope, logger_value, start, end, resolution, empty: str =
     return layout.tab_content(model, scope, logger_value, status, empty)
 
 
+def period_values(config: PageConfig, masts, logger_value):
+    """(min, max, start, end, initial visible month) of the period picker for a logger value
+    (``controls.period_values``: the logger's first..last day), with
+    PageConfig.default_period: start..end that period instead, the range widened to include
+    it (all None without a logger)."""
+    lo, hi, start, end, month = controls.period_values(masts, logger_value)
+    if config.default_period is None or logger_value is None:
+        return lo, hi, start, end, month
+    first, last = (query.day(d) for d in config.default_period())
+    return min(lo or first, first), max(hi or last, last), first, last, last
+
+
+def station_entry(client, config: PageConfig, name, masts):
+    """``controls.mast_with_loggers`` with the PageConfig's entry function and wording."""
+    return controls.mast_with_loggers(client, name, masts, config.entry, unavailable=config.loggers_unavailable,
+                                      gone=config.choose_station)
+
+
 # ---- the query and the loaded state (PLAN_tsp-tabs T3) --------------------------------------
 
 def link_metadata(client):
@@ -180,15 +198,15 @@ def resolve(client, config: PageConfig, masts, q: dict):
     entry = query.entry_for(masts, q.get(query.ST))
     if entry is None:
         return None, masts
-    mast, filled, _message = controls.mast_with_loggers(client, entry["name"], masts, config.entry)
+    mast, filled, _message = station_entry(client, config, entry["name"], masts)
     if mast is None:
         return None, masts
     values = [o["value"] for o in controls.logger_options(mast)]
     logger_value = q.get(query.LOGGER) if q.get(query.LOGGER) in values else default_logger_value(mast)
-    _lo, _hi, start, end, _month = controls.period_values(filled, logger_value)
+    _lo, _hi, start, end, _month = period_values(config, filled, logger_value)
     start, end = q.get(query.FROM) or query.day(start), q.get(query.TO) or query.day(end)
     if start and end and start > end:       # one of them from the query: the defaults
-        _lo, _hi, start, end, _month = controls.period_values(filled, logger_value)
+        _lo, _hi, start, end, _month = period_values(config, filled, logger_value)
         start, end = query.day(start), query.day(end)
     return {query.ST: station_of(entry), "mast": entry["name"], query.LOGGER: logger_value,
             query.FROM: start, query.TO: end, query.RES: q.get(query.RES) or query.DEFAULT_RES,
@@ -273,7 +291,9 @@ def register(app, client: api_client.Client, config: PageConfig):
         Input("url", "search"),
     )
     def load_masts(_pathname, search):
-        masts, options, value, message = controls.mast_list(client, config.catalogue)
+        masts, options, value, message = controls.mast_list(client, config.catalogue,
+                                                            unavailable=config.stations_unavailable,
+                                                            empty=config.no_stations)
         q, note, link = query.parse(search), None, False
         if masts and links.is_link(q):
             link = True
@@ -311,7 +331,7 @@ def register(app, client: api_client.Client, config: PageConfig):
         prevent_initial_call=True,
     )
     def fill_mast(mast_name, masts, loaded):
-        mast, masts, message = controls.mast_with_loggers(client, mast_name, masts, config.entry)
+        mast, masts, message = station_entry(client, config, mast_name, masts)
         if mast is None:
             return masts, no_update if config.load_button else None, [], None, message
         options = controls.logger_options(mast)
@@ -335,7 +355,7 @@ def register(app, client: api_client.Client, config: PageConfig):
         State("loaded", "data"),
     )
     def set_period(logger_value, masts, loaded):
-        lo, hi, start, end, month = controls.period_values(masts, logger_value)
+        lo, hi, start, end, month = period_values(config, masts, logger_value)
         if (loaded and logger_value is not None and loaded.get(query.LOGGER) == logger_value
                 and loaded.get(query.FROM) and loaded.get(query.TO)):
             start, end, month = loaded[query.FROM], loaded[query.TO], loaded[query.TO]

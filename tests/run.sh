@@ -39,9 +39,10 @@
 #   healthy (its own HEALTHCHECK), run gunicorn as PID 1 with uid 30000 and without
 #   --reload, and pass the app's HTTP checks (tests/<app>/smoke_check.py, run in the
 #   container): nuki /app/nuki/, /app/nuki/v3/, the redirects from /app/nuki/v2/, the
-#   callbacks and the Excel download; tsp /app/tsp/, the Load and raw-mode callbacks and
-#   concurrent Loads. tsp also: a container without MDB_API_BASE_URL stops with a one-line
-#   configuration error.
+#   callbacks and the Excel download; tsp: the previous version /app/tsp/v1/ (its page, the
+#   redirect from /app/tsp/v1, the Load and raw-mode callbacks, concurrent Loads), the tab page
+#   /app/tsp/ (the page, a ?n= link through its load callback). tsp also: a container without
+#   MDB_API_BASE_URL stops with a one-line configuration error.
 #
 # Nothing leaves the workstation: no real API or secrets are used. All containers have
 # names starting with a unique prefix and are removed at the end, together with the
@@ -95,7 +96,7 @@ TESTS_DIR="$(cd "$(dirname "$0")" && pwd)"
 REPO_DIR="$(cd "$TESTS_DIR/.." && pwd)"
 for f in nuki/fake_api.py nuki/smoke_check.py nuki/unit/run_unit.py nuki/fixtures/metadata.json \
   nuki/fixtures/measurements_v2.json tsp/smoke_check.py tsp/dash_page.py tsp/fake_api.py \
-  tsp/fixtures/metadata.json tsp/unit/run_unit.py tsp/unit/support.py \
+  tsp/fixtures/metadata.json tsp/fixtures/metadata_v2.json tsp/unit/run_unit.py tsp/unit/support.py \
   core/unit/run_unit.py core/unit/support.py; do
   [ -f "$TESTS_DIR/$f" ] || { echo "missing $TESTS_DIR/$f" >&2; exit 2; }
 done
@@ -402,7 +403,7 @@ t_bad_app() {   # t_bad_app <value of APP, "-" for none> <expected message>
 # (--network none, facts in F[noconf_tsp.*]); it has stopped by the time the app is healthy.
 
 SMOKE_CHECKS_nuki="index v3index redirects v2callback v2download"
-SMOKE_CHECKS_tsp="index callback callback_raw concurrency"
+SMOKE_CHECKS_tsp="index callback callback_raw concurrency tabs_index link"
 smoke_setup() {   # smoke_setup <app>
   local app="$1" net="$PFX-net-$1" api="$PFX-api-$1" ctr="$PFX-app-$1" noconf="$PFX-noconf-$1"
   local cmd=() env=() checks="SMOKE_CHECKS_$1" script c
@@ -558,10 +559,12 @@ add_test --slow "nuki:smoke: app log has no traceback or data error" t_smoke_log
 needs smoke_tsp
 add_test --slow "tsp:smoke: app with the fake API starts and becomes healthy" t_smoke_healthy tsp
 add_test --slow "tsp:smoke: gunicorn is PID 1 as uid 30000, with the tsp settings, without --reload" t_smoke_process tsp
-add_test --slow "tsp:smoke: GET /app/tsp/ returns 200 with the Dash page and local stylesheets" t_smoke_check tsp index
-add_test --slow "tsp:smoke: Load of QAA2017-03 gives the trumpet with ALT 1.97 m, the slider another year" t_smoke_check tsp callback
-add_test --slow "tsp:smoke: raw-mode Load of QAA2017-03 gives time series traces and a resolution label" t_smoke_check tsp callback_raw
-add_test --slow "tsp:smoke: 3 concurrent slow Loads do not block GET /app/tsp/ (threaded workers)" t_smoke_check tsp concurrency
+add_test --slow "tsp:smoke: GET /app/tsp/v1/ returns 200 with the Dash page and local stylesheets, /app/tsp/v1 redirects there" t_smoke_check tsp index
+add_test --slow "tsp:smoke: v1: Load of QAA2017-03 gives the trumpet with ALT 1.97 m, the slider another year" t_smoke_check tsp callback
+add_test --slow "tsp:smoke: v1: raw-mode Load of QAA2017-03 gives time series traces and a resolution label" t_smoke_check tsp callback_raw
+add_test --slow "tsp:smoke: 3 concurrent slow v1 Loads do not block GET /app/tsp/ (threaded workers)" t_smoke_check tsp concurrency
+add_test --slow "tsp:smoke: GET /app/tsp/ returns 200 with the tab page (noindex, local stylesheets)" t_smoke_check tsp tabs_index
+add_test --slow "tsp:smoke: GET /app/tsp/?n=qaa2017-03 returns 200 and its load callback selects and loads QAA2017-03" t_smoke_check tsp link
 add_test --slow "tsp:smoke: start.sh --check-api (the deploy post-check) gets 200 from the stub API's metadata" t_smoke_check_api tsp
 add_test --slow "tsp:smoke: app log has no traceback or error" t_smoke_log_tsp
 add_test --slow "tsp:smoke: without MDB_API_BASE_URL the app stops with a one-line configuration error" t_smoke_noconf

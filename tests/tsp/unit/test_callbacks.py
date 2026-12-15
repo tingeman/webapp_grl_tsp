@@ -1,4 +1,4 @@
-"""The page through its callbacks (POST /app/tsp/_dash-update-component, as the browser does,
+"""The page through its callbacks (POST /app/tsp/v1/_dash-update-component, as the browser does,
 via tests/tsp/dash_page.py and the Flask test client), against the fake API: what a user sees
 after choosing, loading and sliding, and which API requests that takes."""
 import dataclasses
@@ -54,7 +54,8 @@ class PageTest(unittest.TestCase):
         server = support.api()
         page = support.open_page(support.api_url(server))
         options = [o["value"] for o in page.value("station.options")]
-        self.assertEqual(options, ["GIOS2023-07", "ILU16013T", "KAN-OBO-B", "KAN2005-01", "QAA2017-03"])
+        self.assertEqual(options, ["GIOS-ITI", "GIOS-SIS", "ILU16013T", "KAN-OBO-B", "KAN2005-01", "NUKI-SIS-M9",
+                                   "QAA2017-03"])
         day = today()
         first_year = (day.year if day.month >= 8 else day.year - 1) - 9
         self.assertEqual(page.value("period.start_date"), f"{first_year}-08-01")
@@ -150,7 +151,7 @@ class PageTest(unittest.TestCase):
 
     def test_incomplete_year(self):
         """an incomplete year is marked on the slider and in the legend with its coverage"""
-        server, page = loaded("GIOS2023-07", full=True)
+        server, page = loaded("GIOS-ITI", full=True)
         self.assertEqual(page.value("year.value"), 2023)
         self.assertTrue(page.value("year.marks")["2023"]["style"])     # marked
         title = trumpet_title(page)

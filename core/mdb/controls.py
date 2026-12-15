@@ -308,13 +308,16 @@ def download_years(mast, values):
 
 
 def download_file(client: api_client.Client, masts, mast_name, values, from_year, to_year,
-                  budget_s: float, now=None):
-    """(dcc.Download data or no_update, message) of a click on the download button."""
+                  budget_s: float, now=None, *, choose_first: str = texts.CHOOSE_FIRST,
+                  wording: download.Wording = download.NUKI):
+    """(dcc.Download data or no_update, message) of a click on the download button.
+    ``choose_first`` (no station chosen) and ``wording`` (the file name's prefix and the
+    workbook's texts, download.Wording) are a page's own (PLAN_tsp-tabs T5; default nuki's)."""
     mast = find_mast(masts, mast_name)
     if mast is None:
-        return no_update, _alert(texts.CHOOSE_FIRST, "warning")
+        return no_update, _alert(choose_first, "warning")
     try:
-        result = download.export(client, mast, values, from_year, to_year, budget_s, now)
+        result = download.export(client, mast, values, from_year, to_year, budget_s, now, wording=wording)
     except download.DownloadError as e:
         return no_update, _alert(str(e), "warning")
     except api_client.ApiError as e:        # the client logged it
@@ -325,34 +328,41 @@ def download_file(client: api_client.Client, masts, mast_name, values, from_year
 
 # ---- the controls' callback bodies (the mast list, a mast's loggers, the period) -------------
 
-def mast_list(client: api_client.Client, catalogue=None):
+def mast_list(client: api_client.Client, catalogue=None, *, unavailable: str = texts.MASTS_UNAVAILABLE,
+              empty: str = texts.NO_MASTS):
     """(masts store, mast options, mast value, masts-message) of the page load: the mast list
     (``client.masts()``, or ``catalogue(client)`` when given: a page's own station list in the
     same shape, PLAN_tsp-tabs T2), the first mast chosen; an alert instead when it cannot be
-    loaded or is empty."""
+    loaded (``unavailable``, with {reason}) or is empty (``empty``). An option's label is the
+    entry's "label" when it has one (tsp: "<identifier> · <name>"), else its name."""
     try:
         masts = client.masts() if catalogue is None else catalogue(client)
     except api_client.ApiError as e:        # the client logged it
-        return None, [], None, _alert(texts.MASTS_UNAVAILABLE.format(reason=str(e)), "danger")
+        return None, [], None, _alert(unavailable.format(reason=str(e)), "danger")
     if not masts:
-        return [], [], None, _alert(texts.NO_MASTS, "warning")
-    options = [{"label": m["name"], "value": m["name"]} for m in masts]
+        return [], [], None, _alert(empty, "warning")
+    options = [{"label": m.get("label") or m["name"], "value": m["name"]} for m in masts]
     return masts, options, masts[0]["name"], None
 
 
-def mast_with_loggers(client: api_client.Client, mast_name, masts, entry=None):
+def mast_with_loggers(client: api_client.Client, mast_name, masts, entry=None, *,
+                      unavailable: str = texts.LOGGERS_UNAVAILABLE, gone: str = texts.CHOOSE_FIRST):
     """(mast, masts store, masts-message) when a mast is chosen: the mast with its loggers
     (``client.mast``, or ``entry(client, mast_name)`` when given, PLAN_tsp-tabs T2) and the
     masts store with it in place, message None. When the mast is not in the store, or cannot
-    be loaded: (None, no_update, an alert or no_update)."""
-    if find_mast(masts, mast_name) is None:
+    be loaded: (None, no_update, an alert (``unavailable`` with {reason}; ``gone`` when it is
+    no longer in the metadata) or no_update). An entry's "label" (``mast_list``) is kept."""
+    found = find_mast(masts, mast_name)
+    if found is None:
         return None, no_update, no_update
     try:
         mast = client.mast(mast_name) if entry is None else entry(client, mast_name)
     except api_client.ApiError as e:        # the client logged it
-        return None, no_update, _alert(texts.LOGGERS_UNAVAILABLE.format(reason=str(e)), "danger")
+        return None, no_update, _alert(unavailable.format(reason=str(e)), "danger")
     if mast is None:        # no longer in the API's metadata
-        return None, no_update, _alert(texts.CHOOSE_FIRST, "warning")
+        return None, no_update, _alert(gone, "warning")
+    if "label" in found and "label" not in mast:
+        mast = dict(mast, label=found["label"])
     return mast, [mast if m["name"] == mast_name else m for m in masts], None
 
 

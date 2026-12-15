@@ -1,11 +1,19 @@
-"""Every text the page shows, in one place (English). A translation is a copy of this module
-with the same names; nothing else in the app holds user-facing wording.
+"""Every text of tsp's pages, in one place (English): the previous version at /app/tsp/v1/
+(the v1 modules) and, at the end, the tab page at /app/tsp/ (tabs_page.py: its own wording;
+the rest of that page's wording is the shared tab page's, core/tabpage/texts.py and
+core/mdb/texts.py). A translation is a copy of this module with the same names; nothing else
+in the app holds user-facing wording.
 
 Templates use str.format fields; the field names are part of the interface.
 """
 
 # ---- page -------------------------------------------------------------------------------
 TITLE = "Thermal state of permafrost"
+# the v1 page's browser tab title, and its line to the tab page (PLAN_tsp-tabs T5): the
+# text, then a link with V1_NEW_LINK to /app/tsp/
+V1_PAGE_TITLE = "Thermal state of permafrost (previous version)"
+V1_NEW_NOTE = "This is the previous version of this page."
+V1_NEW_LINK = "Go to the new version."
 SUBTITLE = "Borehole ground temperatures in Greenland · DTU Sustain"
 FOOTER = ("Data: DTU Sustain monitoring database, daily aggregates of the measurements as "
           "served (UTC days). Hydrological years run from 1 August to 31 July.")
@@ -108,3 +116,19 @@ TIMING_PROCESSING = "Server processing"
 TIMING_NONE = "–"
 TIMING_DETAILS = "Requests"
 TIMING_REQUEST_LINE = "{start} → {end}: {seconds:.2f} s, {size}"
+
+# ---- the tab page at /app/tsp/ (tabs_page.py, PLAN_tsp-tabs T5) -----------------------------
+# title, subtitle and footer: TITLE, SUBTITLE, FOOTER above
+TABS_PAGE_TITLE = "GRL TSP: thermal state of permafrost"
+TABS_STATION = "Station"
+TABS_STATION_PLACEHOLDER = "Choose a station"
+TABS_EMPTY = "Choose a station and press Load to see its installations."
+# the footer's link to the previous version (/app/tsp/v1/)
+TABS_V1_LINK = "Previous version"
+TABS_STATIONS_UNAVAILABLE = "The list of stations could not be loaded. {reason}"
+TABS_NO_STATIONS = "No station with ground temperatures was found in the database."
+TABS_LOGGERS_UNAVAILABLE = "The loggers of this station could not be loaded. {reason}"
+TABS_CHOOSE_STATION = "Choose a station and a logger."
+# the download's workbook: its title (first row of the Info sheet) and the station row's label
+TABS_XLSX_TITLE = "Thermal state of permafrost (GRL TSP): data export (DTU Sustain)"
+TABS_XLSX_STATION = "Station"
