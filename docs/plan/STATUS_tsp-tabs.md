@@ -4,9 +4,12 @@ Plan: [PLAN_tsp-tabs.md](PLAN_tsp-tabs.md). Branch: `agent-tsp-tabs` (from `agen
 
 ## Now
 
-T5 and T6 (tsp: v1 at `/app/tsp/v1/`, the new page at `/app/tsp/`, its tests): implementer, one run (they share the tsp files).
+T7 review (me), then T8 your checks: tsp dev against the production API. Decision needed: the trumpet card's whole-record fetch (Open questions).
 
 ## Done
+
+- T6b 2026-12-15: `compose.develop.prodapi.yml` (dev apps on the production API over the VPN); your env file made; nuki v3 checked by you against production: looks and behaves as expected (`f49c669`)
+- T5, T6 2026-12-15 (one run, one commit: same files): tsp tab page at `/app/tsp/`, v1 at `/app/tsp/v1/`; new PageConfig fields (default_period, footer_links, station wording, download_wording; nuki defaults); `Client.station_entry`; tsp fake API reuses nuki's; fixtures trimmed from the production metadata (7 stations); 768 tests pass (`24480b5`)
 
 - T4 2026-12-15: links (`core/tabpage/links.py`), notes in `link-note`; a failed link selects nothing (also on nuki: `?st=NOPE` no longer falls back to the first mast); download card follows `loaded` in Load mode; 737 tests pass (`9aa9d79`)
 
@@ -18,9 +21,11 @@ T5 and T6 (tsp: v1 at `/app/tsp/v1/`, the new page at `/app/tsp/`, its tests): i
 
 ## Open questions
 
-None.
+- The trumpet card (nuki v3's, now also tsp's) fetches the installation's whole daily record (first measurement to today) on each Load of a borehole tab: for KAN-OBO-B (from 1967) about 20 `/daily` requests (3-year chunks, at most 4 in flight). Not in the plan's "Effect on the API". Keep, or limit (e.g. to the loaded period, or a separate button)?
 
 ## Notes for the next session
+
+- T5/T6 follow-ups (small): the browser emulation is duplicated in `tests/tsp/unit/tabpage_browser.py` and nuki's `test_v3_load.py` (move to a shared test module); `tests/tsp/fake_api.py` imports nuki's by path; core client logger names still `nuki.v2.*`; `data.parse_request` mast wording; tsp download budget 75 s (default).
 
 - T3 open points: the station download card follows the dropdown, not the loaded station (fix in T4 for load mode); after a replaceState, `dcc.Location` keeps a stale `search`, so back/forward to an entry equal to it would not reload (rare; check in the browser in T8); `resolution`'s session persistence vs the query not tested; the browser callback order is emulated in the tests (`Page.settle`), not run in a real browser.
 
