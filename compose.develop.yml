@@ -18,8 +18,9 @@
 # apps/nuki/secrets/.env.$APP_ENV: the local file secrets/webapp_nuki.dev.env (gitignored,
 # template webapp_nuki.env.example) is mounted there; docker creates the mount point
 # apps/nuki/secrets/ in the checkout (ignored by .gitignore and .dockerignore). tsp reads
-# its settings from the environment below (template webapp_grl_tsp.env.example); it needs
-# no secrets.
+# its settings from the environment below (template webapp_grl_tsp.env.example), plus the
+# optional local file secrets/webapp_grl_tsp.dev.env (gitignored) for the map's
+# DATAFORSYNINGEN_TOKEN.
 #
 # nginx_nuki (ports 80/443, certificates in secrets/nginx/) is started only when named:
 #   docker compose -f compose.develop.yml up -d --build nginx_nuki webapp_nuki
@@ -75,6 +76,9 @@ services:
       - ./core:/app/core
     ports:
       - "8052:8050"
+    env_file:   # optional, gitignored: e.g. DATAFORSYNINGEN_TOKEN=... (the map); `environment` wins
+      - path: ./secrets/webapp_grl_tsp.dev.env
+        required: false
     environment:
       APP: tsp
       MDB_API_BASE_URL: http://host.docker.internal:8099

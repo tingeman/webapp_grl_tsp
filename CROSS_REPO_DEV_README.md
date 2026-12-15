@@ -128,8 +128,15 @@ Frontend local env file (local-only, gitignored, never committed):
   `APP_ENV=development`). Docker creates the mount point `apps/nuki/secrets/` in the
   checkout; it is ignored by `.gitignore` and `.dockerignore`.
 
-tsp needs no env file in development: its settings come from `environment:` in
-`compose.develop.yml` (template `webapp_grl_tsp.env.example`; defaults apply to the rest).
+tsp's settings come from `environment:` in `compose.develop.yml` (template
+`webapp_grl_tsp.env.example`; defaults apply to the rest), plus the optional local file
+`secrets/webapp_grl_tsp.dev.env` (gitignored; `environment:` wins over it).
+
+The station map (tab page) needs a Dataforsyningen token: `DATAFORSYNINGEN_TOKEN=<token>` in
+`secrets/webapp_nuki.dev.env` (and `secrets/webapp_nuki.dev-prodapi.env`) for nuki and in
+`secrets/webapp_grl_tsp.dev.env` for tsp. Without it the pages show the station header without
+the map. The map shows stations that have a location in the metadata: the API gives it from
+monitoring_db 2026.12 (PLAN_metadata-locations there).
 
 `compose.develop.local.yml` and `compose.develop.tsp.yml` were merged into
 `compose.develop.yml` (2026-12, repo merge). The local override only re-mounted the same env
