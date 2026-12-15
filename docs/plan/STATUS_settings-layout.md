@@ -3,9 +3,10 @@
 Plan: [PLAN_settings-layout.md](PLAN_settings-layout.md). Branch: `agent-settings-layout` (from `agent-station-map`).
 
 ## Now
-T1 (implementer): core/settings.py and both apps on it.
+T2 (implementer): send MDB_API_TOKEN. Then T3 (image, compose, dev setup): until T3 the dev containers stop at start (compose still sets APP_ENV and mounts nuki's file).
 
 ## Done
+- T1 2026-12-16: `core/settings.py`; both apps from the environment only, new names, old names an error, start.sh checks the settings before gunicorn (both exit 3 on a config error; tsp used to exit 4); 842 tests (`44d5018`)
 
 ## Open questions
 
