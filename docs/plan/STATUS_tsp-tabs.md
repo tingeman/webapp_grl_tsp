@@ -4,9 +4,11 @@ Plan: [PLAN_tsp-tabs.md](PLAN_tsp-tabs.md). Branch: `agent-tsp-tabs` (from `agen
 
 ## Now
 
-T3 (Load button and the URL as the loaded state, `core/tabpage`): implementer.
+T4 (links `st`/`in`/`n`, `core/tabpage/links.py`): implementer.
 
 ## Done
+
+- T3 2026-12-15: Load button (`load_button=True`) and the query as the loaded state (`core/tabpage/query.py`; Load pushes, tab and nuki mirror replace); tabs follow the loaded station; nuki v3 unchanged plus `?st=`; 710 tests pass (`8ba5729`)
 
 - T2 2026-12-15: nuki v3 framework in `core/tabpage/` (`PageConfig`, `create_app`), nuki v3 = its config; controls/banner in `core/mdb/layout.py`; Bootstrap, style.css, profile.js in `core/assets/` (v2 URLs unchanged; tab page serves them at `<prefix>base/`); logger `nuki.v3` now `core.tabpage`; 680 tests pass (`a2a6d30`)
 
@@ -17,6 +19,8 @@ T3 (Load button and the URL as the loaded state, `core/tabpage`): implementer.
 None.
 
 ## Notes for the next session
+
+- T3 open points: the station download card follows the dropdown, not the loaded station (fix in T4 for load mode); after a replaceState, `dcc.Location` keeps a stale `search`, so back/forward to an entry equal to it would not reload (rare; check in the browser in T8); `resolution`'s session persistence vs the query not tested; the browser callback order is emulated in the tests (`Page.settle`), not run in a real browser.
 
 - For T7 (review): CLAUDE.md "Code layout" still names `apps/nuki/v2/api_client.py` as nuki's data access (now `core/mdb/api_client.py`); README line 33 (historical note). nuki-specific details left in `core/mdb` on purpose (T1, to keep behaviour identical): `Client`'s `station_pattern` default, logger names `nuki.v2.*`, nuki wording in `core/mdb/texts.py` (`XLSX_TITLE`, "mast", `FIGURE_EMPTY`), `nuki-*` CSS classes in `controls`, the `nuki_` download file prefix: T2/T5 make the ones tsp needs parameters.
 
