@@ -4,9 +4,11 @@ Plan: [PLAN_tsp-tabs.md](PLAN_tsp-tabs.md). Branch: `agent-tsp-tabs` (from `agen
 
 ## Now
 
-T2 (v3 page framework into `core/tabpage/` with a `PageConfig`): implementer.
+T3 (Load button and the URL as the loaded state, `core/tabpage`): implementer.
 
 ## Done
+
+- T2 2026-12-15: nuki v3 framework in `core/tabpage/` (`PageConfig`, `create_app`), nuki v3 = its config; controls/banner in `core/mdb/layout.py`; Bootstrap, style.css, profile.js in `core/assets/` (v2 URLs unchanged; tab page serves them at `<prefix>base/`); logger `nuki.v3` now `core.tabpage`; 680 tests pass (`a2a6d30`)
 
 - T1 2026-12-15: API client, rawseries, join, download, profile, figures, the plain callback helpers (`core/mdb/controls.py`) and their texts (`core/mdb/texts.py`) in `core/mdb/`; `Client` takes plain arguments, nuki maps its settings (`config.client_args`); 670 tests pass (`d1eaca6`)
 
