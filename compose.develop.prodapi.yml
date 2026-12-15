@@ -1,0 +1,26 @@
+# Override of compose.develop.yml: both dev apps read the PRODUCTION monitoring_db API on
+# data02 (read only, over the DTU VPN) instead of the local monitoring_db dev stack. For
+# checking pages with real data before a release; no local database needed.
+#
+#   docker compose -f compose.develop.yml -f compose.develop.prodapi.yml up -d --build
+#   docker compose -f compose.develop.yml -f compose.develop.prodapi.yml up -d --build webapp_grl_tsp
+#   docker compose -f compose.develop.yml down          # stops either variant
+#
+# The production API is shared by the live apps (4 workers): browse and click as a user
+# would; avoid repeated Full-mode loads of long periods and large downloads.
+#
+# nuki: its env file overrides the container environment (apps/nuki/config.py,
+# load_dotenv(override=True)), so it reads another local env file here:
+# secrets/webapp_nuki.dev-prodapi.env (gitignored, like secrets/webapp_nuki.dev.env; make it
+# as a copy of that file with BACKEND_API_BASE_URL=http://192.38.87.126/mdb).
+# tsp: MDB_API_BASE_URL below.
+#
+# Uses the IP address: data02's API answers 400 to its host name (Django ALLOWED_HOSTS).
+# When monitoring_db requires API tokens (roadmap R27), the apps need theirs here too.
+services:
+  webapp_nuki:
+    volumes:
+      - ./secrets/webapp_nuki.dev-prodapi.env:/app/apps/nuki/secrets/.env.development:ro
+  webapp_grl_tsp:
+    environment:
+      MDB_API_BASE_URL: http://192.38.87.126/mdb

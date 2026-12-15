@@ -48,6 +48,27 @@ docker compose -f .\compose.develop.yml logs -f webapp_nuki
 docker attach webapp-nuki                                                # ipdb; detach with Ctrl-P Ctrl-Q
 ```
 
+### Alternative backend: the production API (read only, over the VPN)
+
+To check pages with real data before a release, without the local monitoring_db stack, add
+the override `compose.develop.prodapi.yml`: both apps then read the production API on data02
+(`http://192.38.87.126/mdb`; the IP address, as the host name gets 400 from Django's
+`ALLOWED_HOSTS`). Needs the DTU VPN (checked 2026-12-15: containers reach it through the
+host's VPN).
+
+One-time setup for nuki (its env file overrides the container environment): copy
+`secrets/webapp_nuki.dev.env` to `secrets/webapp_nuki.dev-prodapi.env` and set
+`BACKEND_API_BASE_URL=http://192.38.87.126/mdb` in the copy. tsp needs nothing.
+
+```powershell
+docker compose -f .\compose.develop.yml -f .\compose.develop.prodapi.yml up -d --build
+docker compose -f .\compose.develop.yml down        # back to the local backend: start without the override
+```
+
+The production API is shared by the live apps (4 workers): browse as a user would, and avoid
+repeated Full-mode loads of long periods and large downloads. When monitoring_db requires API
+tokens (roadmap R27), the dev apps need theirs as well.
+
 ### Optional: start frontend nginx too (serves ports 80/443, nuki only)
 
 `nginx_nuki` is in the compose profile `nginx`, so it starts only when named. It needs the

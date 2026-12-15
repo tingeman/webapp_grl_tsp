@@ -118,6 +118,14 @@ What differs between nuki v3 and the new tsp page is then only the `PageConfig`;
 - Agent: implementer (can run with T5 if the files stay separate; otherwise after it)
 - Deployment impact: none.
 
+### T6b. Dev stack against the production API (added 2026-12-15, your request)
+- Files: `compose.develop.prodapi.yml` (new: override of `compose.develop.yml`; tsp's `MDB_API_BASE_URL` and nuki's env-file mount point to the production API `http://192.38.87.126/mdb`), `CROSS_REPO_DEV_README.md` (how to use it). **Compose change, flagged here as CLAUDE.md asks**; `compose.develop.yml` itself is unchanged, and nothing in it is used by releases.
+- Acceptance: `docker compose -f compose.develop.yml -f compose.develop.prodapi.yml config` shows tsp's URL and nuki's second env file; both dev apps start and show production data in the browser (your check in T8).
+- Your one-time step: `secrets/webapp_nuki.dev-prodapi.env` = a copy of `secrets/webapp_nuki.dev.env` with `BACKEND_API_BASE_URL=http://192.38.87.126/mdb` (I don't read or write secrets).
+- Effect on the API: manual browsing from one dev worker per app, as one more user of the production API; no automated requests.
+- Agent: you (main session)
+- Deployment impact: none.
+
 ### T7. Review
 - Files: none (diff of T1-T6).
 - Acceptance: request patterns as in Design notes (checked in the fake API's logs); no secrets, no network in tests; deployment impact confirmed none, or listed for dtu_sus_web_server.
@@ -126,7 +134,7 @@ What differs between nuki v3 and the new tsp page is then only the `PageConfig`;
 - Deployment impact: the review states it.
 
 ### T8. Your checks and the release
-- Local check: `docker compose -f compose.develop.yml up -d --build webapp_grl_tsp webapp_nuki`, then `http://localhost:8052/app/tsp/` (new), `http://localhost:8052/app/tsp/?n=qaa2017-03`, `/app/tsp/v1/` (old), and nuki's `http://localhost:8050/app/nuki/v3/` and `/app/nuki/v3/?st=NUKI-SIS-M9`.
+- Local check, with production data (T6b): `docker compose -f compose.develop.yml -f compose.develop.prodapi.yml up -d --build`, or with the local monitoring_db stack: `docker compose -f compose.develop.yml up -d --build`; then `http://localhost:8052/app/tsp/` (new), `http://localhost:8052/app/tsp/?n=qaa2017-03`, `/app/tsp/v1/` (old), and nuki's `http://localhost:8050/app/nuki/v3/` and `/app/nuki/v3/?st=NUKI-SIS-M9`.
 - Release as usual: tag on `develop/main` after the fast-forward (your permission), `scripts/build_image.sh` in dtu_sus_web_server, deploy with its playbooks (both apps run the image).
 - Agent: you
 
