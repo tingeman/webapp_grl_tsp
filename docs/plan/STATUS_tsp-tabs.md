@@ -4,7 +4,7 @@ Plan: [PLAN_tsp-tabs.md](PLAN_tsp-tabs.md). Branch: `agent-tsp-tabs` (from `agen
 
 ## Now
 
-T8: your browser check of tsp (and nuki v3) in dev against the production API (both dev apps running, `compose.develop.prodapi.yml`); then the release (your permission for the fast-forward of `develop/main`). Open questions below.
+Shared browser-emulation test module (implementer, running). Then T8: your browser check of tsp (and nuki v3) in dev against the production API (both dev apps running, `compose.develop.prodapi.yml`); then the release (your permission for the fast-forward of `develop/main`). Open questions below.
 
 ## Done
 
@@ -23,9 +23,10 @@ T8: your browser check of tsp (and nuki v3) in dev against the production API (b
 
 ## Open questions
 
-- The trumpet card (nuki v3's, now also tsp's) fetches the installation's whole daily record (first measurement to today) on each Load of a borehole tab: for KAN-OBO-B (from 1967) about 20 `/daily` requests (3-year chunks, at most 4 in flight). Not in the plan's "Effect on the API". Keep, or limit (e.g. to the loaded period, or a separate button)?
-- Fixtures trimmed from production metadata (7 stations, serials and sensors, no measurements) in the repository: fine, given R24 (publish the code)?
-- Shared browser-emulation test module for nuki and tsp: now, or roadmap?
+Answered 2026-12-15:
+- Trumpet whole-record fetch: left as is (the trumpet must cover the whole record; e.g. 1967-1970 plus recent years, most chunks empty); where to compute it (monitoring_db or page backend) is roadmap R29.
+- Production metadata fixtures: kept for now; noted under R24 (check before publishing).
+- Shared browser-emulation test module: now (in progress, after T7; implementer).
 
 ## Notes for the next session
 
