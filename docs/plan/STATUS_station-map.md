@@ -3,12 +3,12 @@
 Plan: [PLAN_station-map.md](PLAN_station-map.md). Branch: `agent-station-map` (from `agent-tsp-tabs`, created on approval).
 
 ## Now
-T5 review and docs; monitoring_db review fixes; then T6: your check of the map in dev (token in your dev env files).
+T6 (yours): the map check in dev on the local monitoring_db (it has locations for all 44 stations; production gets them with the monitoring_db release): put `DATAFORSYNINGEN_TOKEN=` into `secrets/webapp_nuki.dev.env` and `secrets/webapp_grl_tsp.dev.env`, then recreate the dev apps. Then T5 (review, docs) and the releases (monitoring_db first).
 
 ## Done
 - T3, T4 2026-12-15: station header (headline, coordinates, hidden description) and satellite map (Leaflet/proj4/proj4leaflet vendored from find_artek, EPSG:3574, gl_satellitfoto, token in a store, map files linked only with a token; v2 ignores them); `DATAFORSYNINGEN_TOKEN` in both apps; 823 tests pass (`c710fc8`)
 - T4b 2026-12-15: optional `secrets/webapp_grl_tsp.dev.env` for the tsp dev container (compose.develop.yml; CROSS_REPO_DEV_README) (see commit)
-- T1 2026-12-15 (dtu_sus_monitoring_db, branch `develop/api/agent-metadata-locations`, its PLAN_metadata-locations): `location` on stations and installations in /api/v1|v2/metadata; 2137 tests OK (`610013e` there)
+- T1 2026-12-15 (dtu_sus_monitoring_db, branch `develop/api/agent-metadata-locations`, its PLAN_metadata-locations): `location` on stations and installations in /api/v1|v2/metadata; 2137 tests OK (`610013e` there; review fixes `1b92160`: unknown position_quality / NaN elevation give null; 2142 tests OK)
 - T2 2026-12-15: locations read in `core/mdb` (catalogue entries, station entry, station model; malformed -> None); made-up coordinates in nuki's and tsp's fixtures (trim_metadata.py writes them); 787 tests pass (`30d0613`)
 
 ## Open questions
