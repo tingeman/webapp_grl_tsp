@@ -12,8 +12,8 @@ requests:
   them (written without a history entry) and a link (``?st=``) selects and loads.
 
 The browser's part (the Dash renderer running the callbacks a changed property triggers, in
-dependency order; the clientside gate and loader of the tab) is emulated by ``Page.settle``
-over the server callbacks of the page, as test_v3_borehole.py does for one tab. The fixture
+dependency order; the clientside gate and loader of the tab) is emulated by
+tests/core/tabpage_browser.py (``Browser.settle``), shared with tsp's tests of its tab page. The fixture
 data is described in tests/nuki/fixtures/make_fixtures.py. Each test's docstring is its name
 in the test output ("unit: v3_load: <docstring>")."""
 import dataclasses
@@ -23,25 +23,24 @@ import unittest
 import plotly
 from flask import Flask
 
-from test_v3_borehole import BoreholeCase, sid  # noqa: E402
-from test_v3_page import ALL_M9, CAMPBELL_M9, M9, MAST_M9, TEKBOX_M9, components, text_of  # noqa: E402
+from test_v3_borehole import BoreholeCase  # noqa: E402
+from test_v3_page import ALL_M9, CAMPBELL_M9, M9, MAST_M9, TEKBOX_M9  # noqa: E402
+from tabpage_browser import components, text_of  # noqa: E402
 
 import core.tabpage  # noqa: E402
 import v3  # noqa: E402
 from core.tabpage import callbacks, query, tabs, texts  # noqa: E402
-from core.tabpage.cards import data  # noqa: E402
 
 P = v3.URL_PREFIX
 M6 = "NUKI-SIS-M6"
 PERIOD = ("2024-10-14", "2026-09-23")       # All loggers of Mast 9
 LOAD_M9 = "?st=NUKI-SIS-M9&logger=all:NUKI-SIS-M9&from=2024-10-14&to=2026-09-23&res=daily"
-PERIOD_PROPS = ("min_date_allowed", "max_date_allowed", "start_date", "end_date", "initial_visible_month")
-CONTROLS = ("mast.value", "logger.value", "period.start_date", "period.end_date", "resolution.value")
 
 
 class Page(BoreholeCase):
-    """The page in a browser: its properties (``self.props``, "id.prop" -> value) and the
-    server callbacks that a change runs (``settle``), with the tab's gate and loader."""
+    """The page in a browser (tests/core/tabpage_browser.py ``Browser``: ``self.props``,
+    ``settle``, ``visit``, ``set``, ``press``, ...): with LOAD_BUTTON nuki's v3 config with
+    load_button=True and nothing preselected (the tsp page's behaviour), else nuki's v3 page."""
 
     LOAD_BUTTON = True
 
@@ -53,134 +52,7 @@ class Page(BoreholeCase):
         else:
             self.dash = v3.create_app(Flask("v3livetest"), client=self.client)
         self.http = self.dash.server.test_client()
-        self.props = {"url.pathname": P, "url.search": "", "resolution.value": "daily", "tabs.value": None}
-        self.fetches = []       # the scopes of the loader calls that fetched (a new load)
-        self.calls = []         # the server callbacks run, in order
-
-    # ---- one server callback ----
-
-    def call_cb(self, name, outputs, inputs, state=()):
-        """POST the callback ``name`` with the current values of ``inputs`` and ``state``
-        ("id.prop"); keeps the outputs in ``self.props``. Returns the changed "id.prop"."""
-        def triple(key):
-            i, p = key.rsplit(".", 1)
-            return i, p, self.props.get(key)
-        self.calls.append(name)
-        r = self.post(name, [tuple(o.rsplit(".", 1)) for o in outputs], [triple(k) for k in inputs],
-                      state=[triple(k) for k in state])
-        changed = set()
-        for i, props in r.items():
-            for p, value in props.items():
-                key = f"{i}.{p.split('@')[0]}"
-                self.props[key] = value
-                changed.add(key)
-        return changed
-
-    def tab_load(self, content):
-        """The new tab content's request through the gate and the loader (as the browser)."""
-        scope = self.props.get("tabs.value")
-        req = self.request_of(content, scope) if scope is not None else None
-        if req is None:
-            return
-        self.tab_requests[scope] = req
-        r = self.load(req, scope)
-        if sid(data.store_id(scope)) in r and self.stores.get(scope, {}).get("parts") is not None:
-            if "rev" in r[sid(data.store_id(scope))]["data"]:
-                self.fetches.append(scope)
-
-    # ---- the renderer: run what a change triggers, upstream first ----
-
-    def callbacks(self):
-        """(name, inputs, outputs, state) of the page's server callbacks, in dependency order."""
-        load = self.LOAD_BUTTON
-        out = [
-            ("load_masts", ("url.pathname", "url.search"),
-             ("masts.data", "mast.options", "mast.value", "masts-message.children", "loaded.data",
-              "resolution.value", "link-note.children"), ()),
-            ("clear_link_note", ("mast.value",), ("link-note.children",), ("loaded.data",)),
-            ("fill_mast", ("mast.value",),
-             ("masts.data", "model.data", "logger.options", "logger.value", "masts-message.children"),
-             ("masts.data", "loaded.data")),
-            ("set_period", ("logger.value",), tuple("period." + p for p in PERIOD_PROPS),
-             ("masts.data", "loaded.data")),
-        ]
-        if load:
-            out.append(("load_model", ("loaded.data",), ("model.data", "masts-message.children"), ("model.data",)))
-        else:
-            out.append(("track_controls", CONTROLS, ("loaded.data",), ("masts.data", "loaded.data")))
-        out.append(("make_stores", ("model.data",), ("tab-stores.children", "tab-stores-rev.data"), ()))
-        if load:
-            out += [
-                ("set_tabs", ("model.data", "loaded.data"), ("tabs.children", "tabs.value", "tabs-note.children"),
-                 ("tabs.value",)),
-                ("show_tab", ("tabs.value", "tab-stores-rev.data", "loaded.data"), ("tab-content.children",),
-                 ("model.data",)),
-                ("settings_note", CONTROLS + ("loaded.data",), ("load-note.children",), ("masts.data",)),
-            ]
-        else:
-            out += [
-                ("set_tabs", ("model.data", "logger.value"), ("tabs.children", "tabs.value", "tabs-note.children"),
-                 ("tabs.value", "loaded.data")),
-                ("show_tab", ("tabs.value", "tab-stores-rev.data") + CONTROLS[1:], ("tab-content.children",),
-                 ("model.data",)),
-            ]
-        out.append(("url_query", ("loaded.data", "tabs.value"), ("url-query.data",), ("model.data",)))
-        return out
-
-    def settle(self, changed):
-        """Run the callbacks whose inputs changed (and those their outputs trigger), each once,
-        upstream first, as the renderer does."""
-        changed = set(changed)
-        for name, inputs, outputs, state in self.callbacks():
-            if not changed & set(inputs):
-                continue
-            new = self.call_cb(name, outputs, inputs, state)
-            if name == "make_stores" and "tab-stores-rev.data" in new:
-                self.key_state, self.stores = {}, {}        # new, empty stores
-            if name == "show_tab" and "tab-content.children" in new:
-                self.tab_load(self.props["tab-content.children"])
-            changed |= new
-
-    # ---- the user ----
-
-    def visit(self, search=""):
-        """The page loads with this query (or the query changes: back/forward, a Load)."""
-        self.props["url.search"] = search
-        self.settle({"url.pathname", "url.search"})
-
-    def set(self, key, value):
-        """The user sets a control ("mast.value", ...) or opens a tab ("tabs.value")."""
-        self.props[key] = value
-        self.settle({key})
-
-    def press(self):
-        """The Load button: returns the query it writes (None: nothing), and lets the
-        browser follow it (dcc.Location pushes it; its search changes)."""
-        self.props["load.n_clicks"] = (self.props.get("load.n_clicks") or 0) + 1
-        changed = self.call_cb("press_load", ("url.search",), ("load.n_clicks",),
-                           ("mast.value", "logger.value", "period.start_date", "period.end_date",
-                            "resolution.value", "masts.data", "loaded.data", "tabs.value", "model.data"))
-        if "url.search" not in changed:
-            return None
-        self.settle(changed)
-        return self.props["url.search"]
-
-    # ---- what the page shows ----
-
-    def measurement_requests(self):
-        return [p for path, p in self.server.requests if "/measurements/" in path]
-
-    def controls(self):
-        return tuple(self.props.get(k) for k in CONTROLS)
-
-    def tab_labels(self):
-        return [c["props"]["value"] for c in self.props.get("tabs.children") or []]
-
-    def note(self):
-        return self.props.get("load-note.children")
-
-    def deps(self):
-        return self.http.get(P + "_dash-dependencies").get_json()
+        self.reset_browser()
 
 
 # ---- with the Load button ----------------------------------------------------------------------

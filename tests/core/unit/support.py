@@ -20,5 +20,8 @@ TESTS_DIR = Path(__file__).resolve().parent.parent.parent
 CORE_PARENT_DIR = Path(os.environ.get("CORE_PARENT_DIR", "/app"))
 if str(CORE_PARENT_DIR) not in sys.path:
     sys.path.insert(0, str(CORE_PARENT_DIR))
+# the browser emulation of the shared tab page (tests/core/tabpage_browser.py)
+if str(TESTS_DIR / "core") not in sys.path:
+    sys.path.append(str(TESTS_DIR / "core"))
 
 FIXTURES = TESTS_DIR / "tsp" / "fixtures"

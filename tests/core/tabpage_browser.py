@@ -1,52 +1,43 @@
-"""The tab page at /app/tsp/ (apps/tsp/tabs_page.py) in a "browser", for test_tabs_page.py: the
-page's properties and the server callbacks a change runs, in dependency order, with the tab's
-clientside gate and loader (core/tabpage/cards/data.py), against the fake API
-(tests/tsp/fake_api.py).
+"""The shared tab page (core/tabpage/) in a "browser": the Python emulation of the Dash renderer
+for the unit tests of nuki's v3 page and tsp's tab page (and of core, if needed).
 
-The same emulation as nuki's tests of the shared tab page (tests/nuki/unit/test_v3_load.py
-``Page.settle``, test_v3_borehole.py ``BoreholeCase``), for PageConfig.load_button (tsp's page):
-nuki's test modules cannot be imported here (they need nuki's settings). Only the server
-callbacks of the page and the tab's gate and loader run; the clientside drawing, the cards'
-own loads (the trumpet's) and the browser's history are not emulated (``REPLACE_JS`` writes
-the address bar: here ``url-query.data`` is what it would write).
+It keeps the page's properties (``props``, "id.prop" -> value) and runs the server callbacks
+that a change triggers, in dependency order, each once (``settle``), with the tab's clientside
+gate (``data.GATE_JS``, here its Python reference ``data.gate``) and loader
+(core/tabpage/cards/data.py). Only the server callbacks of the page and the tab's gate and
+loader run; the clientside drawing, the cards' own loads (the trumpet's) and the browser's
+history are not emulated (``REPLACE_JS`` writes the address bar: here ``url-query.data`` is
+what it would write).
 
-    page = TabPage(api, MDB_API_MAX_PARALLEL=2)    # a new server (app.create_server) on the fake API
-    page.visit("?n=qaa2017-03")    # the page loads with this query (or the query changes)
-    page.set("mast.value", "QAA2017-03")           # the user sets a control / opens a tab
-    page.press()                   # the Load button: the query it writes (None: nothing)
+``Browser`` is a mixin. The app's tests give it, before ``reset_browser()``:
+
+    self.dash      the Dash app of the tab page (core.tabpage.create_app)
+    self.http      a Flask test client of the server the page is mounted on
+    self.prefix    the page's URL prefix ("/app/tsp/", "/app/nuki/v3/")
+    self.api       the fake monitoring_db API (its ``requests``: [(path, params)])
+    LOAD_BUTTON    True (PageConfig.load_button: tsp's page) or False (nuki's v3 page)
+
+Which fake API, which PageConfig and which settings stay with each app's tests:
+tests/nuki/unit/test_v3_borehole.py (``BoreholeCase``), tests/nuki/unit/test_v3_load.py
+(``Page``), tests/tsp/unit/support.py (``TabPage``).
+
+    page.visit("?n=qaa2017-03")        the page loads with this query (or the query changes)
+    page.set("mast.value", "QAA2017-03")   the user sets a control / opens a tab
+    page.press()                       the Load button: the query it writes (None: nothing)
     page.props["tabs.value"], page.fetches, page.measurement_requests()
+
+The directory of this module (tests/core) is put on sys.path by each suite's
+tests/<suite>/unit/support.py.
 """
 import json
 import time
 
 from dash import no_update
 
-import support
-
 from core.tabpage.cards import data
 
 PERIOD_PROPS = ("min_date_allowed", "max_date_allowed", "start_date", "end_date", "initial_visible_month")
 CONTROLS = ("mast.value", "logger.value", "period.start_date", "period.end_date", "resolution.value")
-
-# (name, inputs, outputs, state) of the page's server callbacks with the Load button, in
-# dependency order (core/tabpage/callbacks.py register, register_load)
-CALLBACKS = (
-    ("load_masts", ("url.pathname", "url.search"),
-     ("masts.data", "mast.options", "mast.value", "masts-message.children", "loaded.data",
-      "resolution.value", "link-note.children"), ()),
-    ("clear_link_note", ("mast.value",), ("link-note.children",), ("loaded.data",)),
-    ("fill_mast", ("mast.value",),
-     ("masts.data", "model.data", "logger.options", "logger.value", "masts-message.children"),
-     ("masts.data", "loaded.data")),
-    ("set_period", ("logger.value",), tuple("period." + p for p in PERIOD_PROPS), ("masts.data", "loaded.data")),
-    ("load_model", ("loaded.data",), ("model.data", "masts-message.children"), ("model.data",)),
-    ("make_stores", ("model.data",), ("tab-stores.children", "tab-stores-rev.data"), ()),
-    ("set_tabs", ("model.data", "loaded.data"), ("tabs.children", "tabs.value", "tabs-note.children"),
-     ("tabs.value",)),
-    ("show_tab", ("tabs.value", "tab-stores-rev.data", "loaded.data"), ("tab-content.children",), ("model.data",)),
-    ("settings_note", CONTROLS + ("loaded.data",), ("load-note.children",), ("masts.data",)),
-    ("url_query", ("loaded.data", "tabs.value"), ("url-query.data",), ("model.data",)),
-)
 
 
 def sid(i) -> str:
@@ -70,6 +61,7 @@ def components(node):
 
 
 def text_of(node) -> str:
+    """The text of a component tree, its non-empty strings joined by a space."""
     if isinstance(node, str):
         return node
     if isinstance(node, list):
@@ -79,13 +71,51 @@ def text_of(node) -> str:
     return ""
 
 
-class TabPage:
-    def __init__(self, api, **env):
-        import app as app_module
-        self.api = api
-        self.prefix = app_module.URL_PREFIX
-        self.server, self.v1, self.dash = app_module.create_server(support.settings(support.api_url(api), **env))
-        self.http = self.server.test_client()
+def callbacks(load_button: bool) -> list:
+    """(name, inputs, outputs, state) of the page's server callbacks, in dependency order
+    (core/tabpage/callbacks.py register, register_load)."""
+    out = [
+        ("load_masts", ("url.pathname", "url.search"),
+         ("masts.data", "mast.options", "mast.value", "masts-message.children", "loaded.data",
+          "resolution.value", "link-note.children"), ()),
+        ("clear_link_note", ("mast.value",), ("link-note.children",), ("loaded.data",)),
+        ("fill_mast", ("mast.value",),
+         ("masts.data", "model.data", "logger.options", "logger.value", "masts-message.children"),
+         ("masts.data", "loaded.data")),
+        ("set_period", ("logger.value",), tuple("period." + p for p in PERIOD_PROPS),
+         ("masts.data", "loaded.data")),
+    ]
+    if load_button:
+        out.append(("load_model", ("loaded.data",), ("model.data", "masts-message.children"), ("model.data",)))
+    else:
+        out.append(("track_controls", CONTROLS, ("loaded.data",), ("masts.data", "loaded.data")))
+    out.append(("make_stores", ("model.data",), ("tab-stores.children", "tab-stores-rev.data"), ()))
+    if load_button:
+        out += [
+            ("set_tabs", ("model.data", "loaded.data"), ("tabs.children", "tabs.value", "tabs-note.children"),
+             ("tabs.value",)),
+            ("show_tab", ("tabs.value", "tab-stores-rev.data", "loaded.data"), ("tab-content.children",),
+             ("model.data",)),
+            ("settings_note", CONTROLS + ("loaded.data",), ("load-note.children",), ("masts.data",)),
+        ]
+    else:
+        out += [
+            ("set_tabs", ("model.data", "logger.value"), ("tabs.children", "tabs.value", "tabs-note.children"),
+             ("tabs.value", "loaded.data")),
+            ("show_tab", ("tabs.value", "tab-stores-rev.data") + CONTROLS[1:], ("tab-content.children",),
+             ("model.data",)),
+        ]
+    out.append(("url_query", ("loaded.data", "tabs.value"), ("url-query.data",), ("model.data",)))
+    return out
+
+
+class Browser:
+    """The page in a browser (see the module docstring for what the app's tests provide)."""
+
+    LOAD_BUTTON = True
+
+    def reset_browser(self):
+        """A fresh browser on the page: no properties but the address, no stores."""
         self.props = {"url.pathname": self.prefix, "url.search": "", "resolution.value": "daily",
                       "tabs.value": None}
         self.key_state = {}         # scope -> the key store's data (as the browser keeps it)
@@ -104,7 +134,7 @@ class TabPage:
         payload = {
             "output": key,
             "outputs": ([{"id": i, "property": p} for i, p in outputs] if len(outputs) > 1
-                        else {"id": outputs[0][0], "property": outputs[0][1]}),
+                        else {"id": outputs[0][0], "property": outputs[0][1]}),   # one: a dict, as the browser
             "inputs": [{"id": i, "property": p, "value": v} for i, p, v in inputs],
             "changedPropIds": [f"{sid(inputs[0][0])}.{inputs[0][1]}"],
             "state": [{"id": i, "property": p, "value": v} for i, p, v in state],
@@ -136,16 +166,22 @@ class TabPage:
     # ---- the tab's data: the clientside gate, then the loader ----
 
     def request_of(self, content, scope):
+        """The tab's request (the request store's data) in a tab content, or None."""
         found = [c["props"]["data"] for c in components(content) if c["props"].get("id") == data.request_id(scope)]
         return found[0] if found else None
 
-    def gate(self, req, scope):
-        go, key = data.gate(req, self.key_state.get(scope), time.time() * 1000)
+    def gate(self, req, scope, now_ms=None):
+        """The clientside gate (data.GATE_JS, here its Python reference data.gate) for a new
+        request: returns the request it passes to the loader, or None; keeps the key store's
+        new data (the pending mark)."""
+        go, key = data.gate(req, self.key_state.get(scope), time.time() * 1000 if now_ms is None else now_ms)
         if key is not no_update:
             self.key_state[scope] = key
         return None if go is no_update else go
 
     def run_loader(self, go, scope):
+        """The loader's callback (Input the load store), with the key store as the browser
+        holds it; keeps the stores' new data (a Patch of the key store is applied)."""
         outs = [(data.status_id(scope, p), "children") for p in ("message", "heading", "info")]
         outs += [(data.store_id(scope), "data"), (data.key_id(scope), "data")]
         r = self.post("load_tab", outs, [(data.load_id(scope), "data", go)],
@@ -166,17 +202,21 @@ class TabPage:
             self.key_state[scope] = state
         return r
 
+    def load(self, req, scope):
+        """A new request as the browser handles it: the gate, then (if it passes) the loader.
+        Returns the loader's response ({} when the gate stops the request)."""
+        go = self.gate(req, scope)
+        return {} if go is None else self.run_loader(go, scope)
+
     def tab_load(self, content):
-        """The new tab content's request through the gate and the loader (as the browser)."""
+        """The new tab content's request through the gate and the loader (as the browser);
+        a loader call that fetched (a new load) is noted in ``fetches``."""
         scope = self.props.get("tabs.value")
         req = self.request_of(content, scope) if scope is not None else None
         if req is None:
             return
         self.tab_requests[scope] = req
-        go = self.gate(req, scope)
-        if go is None:
-            return
-        r = self.run_loader(go, scope)
+        r = self.load(req, scope)
         if sid(data.store_id(scope)) in r and self.stores.get(scope, {}).get("parts") is not None:
             if "rev" in r[sid(data.store_id(scope))]["data"]:
                 self.fetches.append(scope)
@@ -184,8 +224,10 @@ class TabPage:
     # ---- the renderer: run what a change triggers, upstream first ----
 
     def settle(self, changed):
+        """Run the callbacks whose inputs changed (and those their outputs trigger), each once,
+        upstream first, as the renderer does."""
         changed = set(changed)
-        for name, inputs, outputs, state in CALLBACKS:
+        for name, inputs, outputs, state in callbacks(self.LOAD_BUTTON):
             if not changed & set(inputs):
                 continue
             new = self.call_cb(name, outputs, inputs, state)
@@ -224,7 +266,8 @@ class TabPage:
     # ---- what the page shows ----
 
     def measurement_requests(self, kind=""):
-        return [p for path, p in self.api.requests if "/measurements/" + kind in path]
+        """Query parameters of the measurement requests made so far ("daily", "raw": only those)."""
+        return [p for path, p in list(self.api.requests) if "/measurements/" + kind in path]
 
     def controls(self):
         return tuple(self.props.get(k) for k in CONTROLS)
@@ -232,5 +275,13 @@ class TabPage:
     def tab_labels(self):
         return [c["props"]["value"] for c in self.props.get("tabs.children") or []]
 
+    def note(self):
+        """The settings note above the tabs (load_button)."""
+        return self.props.get("load-note.children")
+
     def link_note(self):
         return text_of(self.props.get("link-note.children")) or None
+
+    def deps(self):
+        """The page's callback dependencies (``_dash-dependencies``)."""
+        return self.http.get(self.prefix + "_dash-dependencies").get_json()

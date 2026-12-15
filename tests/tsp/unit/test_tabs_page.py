@@ -1,8 +1,8 @@
 """tsp's tab page at /app/tsp/ (apps/tsp/tabs_page.py, PLAN_tsp-tabs T5/T6) and the routing of the
 tsp server (apps/tsp/app.py: the tab page at /app/tsp/, the previous version at /app/tsp/v1/),
 against the fake API (tests/tsp/fake_api.py), counting its requests. The page's flows run in
-the browser emulation of tabpage_browser.py (the server callbacks in dependency order, the tab's
-gate and loader).
+the browser emulation of tests/core/tabpage_browser.py (support.TabPage: the server callbacks in
+dependency order, the tab's gate and loader).
 
 Fixture (tests/tsp/fixtures/README.md): the metadata of 7 stations trimmed from production
 (QAA2017-03, GIOS-ITI, KAN-OBO-B, ILU16013T, KAN2005-01, NUKI-SIS-M9, GIOS-SIS), every one a
@@ -16,7 +16,8 @@ import unittest
 
 import support
 
-from tabpage_browser import TabPage, components, text_of
+from support import TabPage
+from tabpage_browser import components, text_of
 
 import app as app_module
 import config

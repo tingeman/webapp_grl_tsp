@@ -1,6 +1,6 @@
 """Unit tests of links into the tab page (``?st=``, ``?in=``, ``?n=``; core/tabpage/links.py,
 PLAN_tsp-tabs T4) on the stub monitoring_db API (tests/nuki/fake_api.py), counting its
-requests, with the browser emulation of test_v3_load.py (``Page.settle``): with the Load
+requests, with the browser emulation of tests/core/tabpage_browser.py (test_v3_load.py ``Page``): with the Load
 button (the tsp page's behaviour, here nuki's v3 config with load_button=True) and without
 (nuki v3 as it is).
 
@@ -14,7 +14,8 @@ Each test's docstring is its name in the test output ("unit: v3_links: <docstrin
 import unittest
 
 from test_v3_load import LOAD_M9, M6, PERIOD, Page
-from test_v3_page import ALL_M9, M9, text_of
+from test_v3_page import ALL_M9, M9
+from tabpage_browser import text_of
 
 from core.tabpage import texts  # noqa: E402
 from core.tabpage.cards import card_id  # noqa: E402
@@ -28,9 +29,6 @@ def dl(part):
 
 class LinkCases:
     """The cases of both modes (``self.LOAD_BUTTON``)."""
-
-    def link_note(self):
-        return text_of(self.props.get("link-note.children")) or None
 
     def assert_nothing_selected(self, note):
         self.assertIsNone(self.props["mast.value"])

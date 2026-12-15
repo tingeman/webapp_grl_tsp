@@ -28,6 +28,9 @@ CORE_MDB_DIR = APP_DIR.parent.parent / "core" / "mdb"
 for p in (str(TESTS_DIR), str(APP_DIR)):
     if p not in sys.path:
         sys.path.insert(0, p)
+# the browser emulation of the shared tab page (tests/core/tabpage_browser.py), shared with tsp
+if str(TESTS_DIR.parent / "core") not in sys.path:
+    sys.path.append(str(TESTS_DIR.parent / "core"))
 
 import config  # noqa: E402
 import fake_api  # noqa: E402

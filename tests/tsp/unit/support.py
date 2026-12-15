@@ -16,6 +16,8 @@ and created on first use:
     settings(base_url, **env)  app settings (config.load) pointed at a URL
     open_page(base_url, **env) a new server (app.create_server) and a dash_page.Page on its v1
                                page (/app/tsp/v1/), opened
+    TabPage(server, **env)     a new server and its tab page (/app/tsp/) in the browser emulation
+                               of tests/core/tabpage_browser.py
     requests_to(server, endpoint)  the query parameters of the requests to "daily"/"raw"/"metadata"
                                (v1)/"v2metadata"
     silent_port(), closed_port()   for timeout and connection-refused tests
@@ -34,6 +36,11 @@ APP_DIR = Path(os.environ.get("TSP_APP_DIR", "/app/apps/tsp"))
 for p in (str(TESTS_DIR), str(APP_DIR)):
     if p not in sys.path:
         sys.path.insert(0, p)
+# the browser emulation of the shared tab page (tests/core/tabpage_browser.py), shared with nuki
+if str(TESTS_DIR.parent / "core") not in sys.path:
+    sys.path.append(str(TESTS_DIR.parent / "core"))
+
+import tabpage_browser  # noqa: E402
 
 FIXTURES = TESTS_DIR / "fixtures"
 
@@ -93,6 +100,23 @@ def open_page(base_url: str, **env):
         return r.get_json()
 
     return dash_page.Page(get_json, post_json, app_module.V1_PREFIX).open()
+
+
+class TabPage(tabpage_browser.Browser):
+    """tsp's tab page at /app/tsp/ (apps/tsp/tabs_page.py) in the browser emulation of
+    tests/core/tabpage_browser.py: a new server (app.create_server) for these settings on the
+    fake API ``server``, nothing loaded yet. ``self.server`` is the Flask server, ``self.api``
+    the fake API."""
+
+    LOAD_BUTTON = True
+
+    def __init__(self, server, **env):
+        import app as app_module
+        self.api = server
+        self.prefix = app_module.URL_PREFIX
+        self.server, self.v1, self.dash = app_module.create_server(settings(api_url(server), **env))
+        self.http = self.server.test_client()
+        self.reset_browser()
 
 
 def silent_port():

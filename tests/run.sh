@@ -97,7 +97,7 @@ REPO_DIR="$(cd "$TESTS_DIR/.." && pwd)"
 for f in nuki/fake_api.py nuki/smoke_check.py nuki/unit/run_unit.py nuki/fixtures/metadata.json \
   nuki/fixtures/measurements_v2.json tsp/smoke_check.py tsp/dash_page.py tsp/fake_api.py \
   tsp/fixtures/metadata.json tsp/fixtures/metadata_v2.json tsp/unit/run_unit.py tsp/unit/support.py \
-  core/unit/run_unit.py core/unit/support.py; do
+  core/unit/run_unit.py core/unit/support.py core/tabpage_browser.py; do
   [ -f "$TESTS_DIR/$f" ] || { echo "missing $TESTS_DIR/$f" >&2; exit 2; }
 done
 APP_SRC="${APP_SRC:-}"

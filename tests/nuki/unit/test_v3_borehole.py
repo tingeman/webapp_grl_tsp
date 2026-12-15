@@ -17,6 +17,7 @@ from dash import no_update
 from flask import Flask
 
 from support import ApiTestCase, ManualThreads, config
+from tabpage_browser import Browser, sid  # noqa: F401  (sid: also for the other v3 test modules)
 
 import v3  # noqa: E402
 from core.mdb import api_client  # noqa: E402
@@ -31,46 +32,28 @@ PERIOD = ("2024-10-14", "2026-09-23")       # All loggers of Mast 9
 TEKBOX_DAYS = ("2024-10-14", "2024-10-18")
 
 
-def sid(i) -> str:
-    """Dash's string form of a component id (the keys of a callback response)."""
-    return i if isinstance(i, str) else json.dumps(i, sort_keys=True, separators=(",", ":"))
+class BoreholeCase(Browser, ApiTestCase):
+    """nuki's v3 page on the stub API, in the browser emulation of tests/core/tabpage_browser.py
+    (``post``, the tab's ``gate``, ``run_loader`` and ``load``); the helpers below drive one tab
+    directly."""
 
+    LOAD_BUTTON = False
 
-class BoreholeCase(ApiTestCase):
     def setUp(self):
         super().setUp()
         self.set_settings(backend_api_daily_chunk_years=3)
         self.client = Client(**config.client_args(config.settings), start_thread=ManualThreads())
+        self.api = self.server      # the stub API
+        self.prefix = v3.URL_PREFIX
         self.dash = v3.create_app(Flask("v3test"), client=self.client)
         self.http = self.dash.server.test_client()
-        self.key_state = {}         # scope -> the key store's data (as the browser keeps it)
-        self.stores = {}            # scope -> the data store's data
-        self.tab_requests = {}      # scope -> the tab's request (the request store, as shown)
+        self.reset_browser()
         self.trumpet_keys = {}      # scope -> the trumpet key store's data
         self.trumpet_stores = {}    # scope -> the trumpet store's data
         self.trumpet_made = []      # the measurement requests (params) made by the trumpet's loader
         self.station_model = None   # the page's "model" store (set by model())
 
-    # ---- the browser's part ----
-
-    def post(self, name, outputs, inputs, state=()):
-        """POST the server callback named ``name`` with concrete ids: outputs [(id, prop)],
-        inputs/state [(id, prop, value)]. Returns the response {id string: {prop: value}}."""
-        key = next(k for k, cb in self.dash.callback_map.items()
-                   if getattr(cb.get("callback"), "__name__", None) == name)
-        payload = {
-            "output": key,
-            "outputs": ([{"id": i, "property": p} for i, p in outputs] if len(outputs) > 1
-                        else {"id": outputs[0][0], "property": outputs[0][1]}),   # one: a dict, as the browser
-            "inputs": [{"id": i, "property": p, "value": v} for i, p, v in inputs],
-            "changedPropIds": [f"{sid(inputs[0][0])}.{inputs[0][1]}"],
-            "state": [{"id": i, "property": p, "value": v} for i, p, v in state],
-        }
-        r = self.http.post(v3.URL_PREFIX + "_dash-update-component", json=payload)
-        if r.status_code == 204:
-            return {}
-        self.assertEqual(r.status_code, 200, r.get_data(as_text=True)[:800])
-        return r.get_json()["response"]
+    # ---- the browser's part (post, request_of, gate, run_loader, load: tabpage_browser.Browser) ----
 
     def model(self):
         masts = self.post("load_masts", [("masts", "data"), ("mast", "options"), ("mast", "value"),
@@ -89,48 +72,6 @@ class BoreholeCase(ApiTestCase):
                           ("period", "start_date", period[0]), ("period", "end_date", period[1]),
                           ("resolution", "value", mode)],
                          state=[("model", "data", model)])["tab-content"]["children"]
-
-    def request_of(self, content, scope):
-        found = [c["props"]["data"] for c in components(content) if c["props"].get("id") == data.request_id(scope)]
-        return found[0] if found else None
-
-    def gate(self, req, scope, now_ms=None):
-        """The clientside gate (data.GATE_JS, here its Python reference data.gate) for a new
-        request: returns the request it passes to the loader, or None; keeps the key store's
-        new data (the pending mark)."""
-        go, key = data.gate(req, self.key_state.get(scope), time.time() * 1000 if now_ms is None else now_ms)
-        if key is not no_update:
-            self.key_state[scope] = key
-        return None if go is no_update else go
-
-    def run_loader(self, go, scope):
-        """The loader's callback (Input the load store), with the key store as the browser
-        holds it; keeps the stores' new data (a Patch of the key store is applied)."""
-        outs = [(data.status_id(scope, p), "children") for p in ("message", "heading", "info")]
-        outs += [(data.store_id(scope), "data"), (data.key_id(scope), "data")]
-        r = self.post("load_tab", outs, [(data.load_id(scope), "data", go)],
-                      state=[(data.key_id(scope), "data", self.key_state.get(scope))])
-        store = r.get(sid(data.store_id(scope)), {}).get("data")
-        if store is not None:
-            self.stores[scope] = store
-        key = r.get(sid(data.key_id(scope)), {}).get("data")
-        if isinstance(key, dict) and "__dash_patch_update" not in key:
-            self.key_state[scope] = key
-        elif isinstance(key, dict):         # a Patch ("Assign" operations)
-            state = self.key_state.setdefault(scope, {}) or {}
-            for op in key["operations"]:
-                node = state
-                for k in op["location"][:-1]:
-                    node = node.setdefault(k, {})
-                node[op["location"][-1]] = op["params"]["value"]
-            self.key_state[scope] = state
-        return r
-
-    def load(self, req, scope):
-        """A new request as the browser handles it: the gate, then (if it passes) the loader.
-        Returns the loader's response ({} when the gate stops the request)."""
-        go = self.gate(req, scope)
-        return {} if go is None else self.run_loader(go, scope)
 
     def open(self, model, scope, logger=ALL_M9, period=PERIOD, mode="daily"):
         """Show a tab and run its loader (as the browser does). Returns (request, response)."""
