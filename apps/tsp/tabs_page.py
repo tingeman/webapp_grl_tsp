@@ -19,6 +19,7 @@ What is tsp's own (``make_config``):
 - a station's loggers (``entry``): every logger of the station with measurements, from its
   v2 metadata (``Client.station_entry``, cached; the request the tabs need anyway);
 - the period: the last TSP_DEFAULT_YEARS hydrological years (1 August .. today), as v1;
+- the station header with its map (``station_header``; the map with DATAFORSYNINGEN_TOKEN);
 - texts (texts.py, "the tab page"), the footer's link to the previous version, the
   download's file name prefix "tsp" and workbook title.
 
@@ -111,6 +112,8 @@ def make_config(settings: config.Settings) -> core.tabpage.PageConfig:
         choose_station=texts.TABS_CHOOSE_STATION,
         download_wording=mdb_download.Wording(prefix=DOWNLOAD_PREFIX, title=texts.TABS_XLSX_TITLE,
                                               station=texts.TABS_XLSX_STATION),
+        station_header=True,
+        map_token=settings.dataforsyningen_token,     # DATAFORSYNINGEN_TOKEN; "": no map
     )
 
 

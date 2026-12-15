@@ -16,7 +16,7 @@ ranks rules with more static parts first, so these win over a catch-all of a Das
 shorter prefix (nuki: v2's /app/nuki/<path:path>). The prefix without its slash would match
 only such a catch-all; a Flask rule redirects it (``add_slash_redirect``).
 
-Static files, all same-origin under the page's prefix (nothing from a third-party server):
+Static files, all same-origin under the page's prefix:
 
 - core/tabpage/assets/ (v3.css: the tabs and the cards) is this Dash app's assets folder,
   served by Dash under <prefix>assets/ (Dash links every .css and .js in it);
@@ -26,6 +26,11 @@ Static files, all same-origin under the page's prefix (nothing from a third-part
   folder, /app/nuki/assets/), are served by a Flask route under <prefix>base/<name>
   (``add_base_route``; BASE_FILES only) and linked as external stylesheets and script with
   Dash's ?m=<mtime> cache buster, before v3.css;
+- the station map's files (PageConfig.station_header with a map token, PLAN_station-map T4):
+  Leaflet, proj4 and proj4leaflet (core/assets/vendor/, as find_artek vendors them) and
+  stationmap.js (core/assets/), also base files under <prefix>base/, linked only on a page
+  with a map. The map images come from api.dataforsyningen.dk (the browser fetches them with
+  the token: the one third-party server, and only with a token);
 - plotly.js and the Dash renderer come from the installed packages (serve_locally).
 
 Page layout: the controls (station, logger, period, Daily / Full), below them one tab per
@@ -50,7 +55,7 @@ from flask import abort, redirect, send_from_directory
 from core.mdb import api_client
 
 from . import callbacks, layout, texts  # noqa: F401  (texts: core.tabpage.texts)
-from .pageconfig import PageConfig
+from .pageconfig import PageConfig, map_token
 
 __all__ = ["PageConfig", "create_app", "add_slash_redirect", "add_base_route", "BASE_FILES"]
 
@@ -58,7 +63,16 @@ ASSETS = Path(__file__).resolve().parent / "assets"                 # v3.css (Da
 BASE_ASSETS = Path(__file__).resolve().parent.parent / "assets"     # core/assets/
 BASE_STYLESHEETS = ("bootstrap.min.css", "style.css")
 BASE_SCRIPTS = ("profile.js",)
-BASE_FILES = BASE_STYLESHEETS + BASE_SCRIPTS
+# the station map (PageConfig.station_header with a map token, PLAN_station-map T4): Leaflet
+# 1.9.4, proj4 2.22.0 and proj4leaflet 1.0.2 as vendored by find_artek (core/assets/vendor/,
+# unchanged, with their licences), then the page's map script; linked only on a page with a map
+LEAFLET = "vendor/leaflet-1.9.4/"
+MAP_STYLESHEETS = (LEAFLET + "leaflet.css",)
+MAP_SCRIPTS = (LEAFLET + "leaflet.js", "vendor/proj4-2.22.0/proj4.js",
+               "vendor/proj4leaflet-1.0.2/proj4leaflet.js", "stationmap.js")
+MAP_IMAGES = tuple(LEAFLET + "images/" + n for n in ("layers.png", "layers-2x.png", "marker-icon.png",
+                                                       "marker-icon-2x.png", "marker-shadow.png"))
+BASE_FILES = BASE_STYLESHEETS + BASE_SCRIPTS + MAP_STYLESHEETS + MAP_SCRIPTS + MAP_IMAGES
 BASE_PATH = "base/"         # under the page's prefix
 
 
@@ -97,6 +111,9 @@ def create_app(server, client: api_client.Client, config: PageConfig) -> Dash:
     meta_tags = [{"name": "viewport", "content": "width=device-width, initial-scale=1"}]
     if config.noindex:      # e.g. under construction: keep it out of search engines
         meta_tags.append({"name": "robots", "content": "noindex, nofollow"})
+    with_map = bool(map_token(config))
+    stylesheets = BASE_STYLESHEETS + (MAP_STYLESHEETS if with_map else ())
+    scripts = BASE_SCRIPTS + (MAP_SCRIPTS if with_map else ())
     dash_app = Dash(
         __name__,
         server=server,
@@ -105,8 +122,8 @@ def create_app(server, client: api_client.Client, config: PageConfig) -> Dash:
         requests_pathname_prefix=prefix,
         routes_pathname_prefix=prefix,
         assets_folder=str(ASSETS),
-        external_stylesheets=[base_url(prefix, n) for n in BASE_STYLESHEETS] + list(config.extra_stylesheets),
-        external_scripts=[base_url(prefix, n) for n in BASE_SCRIPTS] + list(config.extra_scripts),
+        external_stylesheets=[base_url(prefix, n) for n in stylesheets] + list(config.extra_stylesheets),
+        external_scripts=[base_url(prefix, n) for n in scripts] + list(config.extra_scripts),
         serve_locally=True,
         meta_tags=meta_tags,
     )

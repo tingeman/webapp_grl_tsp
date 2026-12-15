@@ -82,6 +82,10 @@ Data flow:
    cards/data.py (the loader runs on the new content; it fetches only when the tab's key
    store holds another key).
 
+6. Model -> the station header (PageConfig.station_header; cards/header.py): the model's
+   station, its location and its installations', the catalogue entry from ``masts``; no
+   request. It so shows the loaded station (tsp: the last Load; nuki: the picked one).
+
 With PageConfig.load_button steps 2 (the model), 4 and 5 take the station, logger, period and
 Daily/Full from ``loaded`` instead (above).
 """
@@ -96,8 +100,8 @@ from core.mdb import api_client
 from core.mdb import controls
 
 from . import layout, links, query, tabs, texts
-from .cards import PageContext, compare, data
-from .pageconfig import PageConfig
+from .cards import PageContext, compare, data, header
+from .pageconfig import PageConfig, map_token
 
 logger = logging.getLogger("core.tabpage")
 
@@ -390,6 +394,9 @@ def register(app, client: api_client.Client, config: PageConfig):
         register_load(app, client, config)
     else:
         register_live(app, client, config)
+
+    if config.station_header:       # follows ``model``: the loaded station (cards/header.py)
+        header.register(app, with_map=bool(map_token(config)))
 
     page = PageContext(client=client, url_prefix=config.url_prefix,
                        download_budget_s=config.download_budget_s, config=config)

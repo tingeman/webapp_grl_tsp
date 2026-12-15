@@ -26,6 +26,13 @@ BADGE = "Under construction"
 BANNER_LINK = "Try the V2 layout."
 
 
+def map_token() -> str:
+    """DATAFORSYNINGEN_TOKEN of the settings (the station map; "": no map), read once when the
+    page is made."""
+    import config       # apps/nuki/config.py (top-level module); reads the env file at import
+    return config.settings.dataforsyningen_token
+
+
 def download_budget_s() -> float:
     """DOWNLOAD_TIME_BUDGET_S of the settings, read at each download (as on the v2 page)."""
     import config       # apps/nuki/config.py (top-level module); reads the env file at import
@@ -47,6 +54,8 @@ CONFIG = core.tabpage.PageConfig(
     station_label=v2_texts.MAST,
     station_placeholder=v2_texts.MAST_PLACEHOLDER,
     download_budget_s=download_budget_s,
+    station_header=True,        # the loaded station's name, coordinates and map (PLAN_station-map)
+    map_token=map_token,
 )
 
 

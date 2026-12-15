@@ -30,6 +30,27 @@ LINK_NOT_ON_PAGE = "'{name}' is not shown on this page."
 LINK_MISMATCH = ("The installation '{installation}' is at station '{station}', not '{asked}': "
                  "showing {station}.")
 
+# ---- station header (PageConfig.station_header, PLAN_station-map T3, T4) ---------------------
+# the coordinates line under the station name: {lat} and {lon} COORD_LAT / COORD_LON (decimal
+# degrees, 5 decimals), then COORDS_ELEVATION when the elevation is known ({elevation} metres,
+# whole), then COORDS_APPROXIMATE when the position quality is in APPROXIMATE_QUALITIES
+COORD_LAT = "{value:.5f}° {hemisphere}"
+COORD_LON = "{value:.5f}° {hemisphere}"
+HEMISPHERES_LAT = ("N", "S")
+HEMISPHERES_LON = ("E", "W")
+COORDS = "{lat}, {lon} (WGS84)"
+COORDS_ELEVATION = ", {elevation} m a.s.l."
+COORDS_APPROXIMATE = " (approximate position)"
+APPROXIMATE_QUALITIES = ("Approximate", "Unknown")
+# the permanent label of a marker of the loaded station: {station} the station, {installations}
+# the names of the installations at that location joined by MAP_LABEL_SEP (MAP_LABEL_STATION
+# without installation names)
+MAP_LABEL = "{station} / {installations}"
+MAP_LABEL_SEP = ", "
+MAP_LABEL_STATION = "{station}"
+# the map's attribution (as find_artek's)
+MAP_ATTRIBUTION = "&copy; Styrelsen for Dataforsyning og Infrastruktur / Klimadatastyrelsen"
+
 # ---- installation tabs ----------------------------------------------------------------------
 TABS_EMPTY = "Choose a mast to see its installations."
 # the tab label: {label} the installation's name or identifier, {kind} KIND_LABELS[kind]

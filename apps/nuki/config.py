@@ -31,6 +31,9 @@ class ConfigSettings(BaseSettings):
     download_time_budget_s: float = Field(75.0, gt=0, env="DOWNLOAD_TIME_BUDGET_S")
     # Stations whose identifier fully matches this regular expression are shown
     nuki_station_pattern: str = Field(r"^NUKI-SIS-M[0-9]+$", env="NUKI_STATION_PATTERN")
+    # The station map's Dataforsyningen token (v3 page, PLAN_station-map T4): rendered into the
+    # page (the browser fetches the map images with it); empty: no map. Never logged (repr=False).
+    dataforsyningen_token: str = Field("", env="DATAFORSYNINGEN_TOKEN", repr=False)
 
     @field_validator("nuki_station_pattern")
     @classmethod

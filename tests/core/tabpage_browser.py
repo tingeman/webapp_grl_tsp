@@ -30,6 +30,7 @@ The directory of this module (tests/core) is put on sys.path by each suite's
 tests/<suite>/unit/support.py.
 """
 import json
+import re
 import time
 
 from dash import no_update
@@ -38,6 +39,9 @@ from core.tabpage.cards import data
 
 PERIOD_PROPS = ("min_date_allowed", "max_date_allowed", "start_date", "end_date", "initial_visible_month")
 CONTROLS = ("mast.value", "logger.value", "period.start_date", "period.end_date", "resolution.value")
+HEADER_PROPS = ("station-header.hidden", "station-name.children", "station-coords.children",
+                "station-coords.hidden", "station-description.children", "station-description.hidden")
+MAP_PROPS = ("station-map-data.data", "station-map-col.className")
 
 
 def sid(i) -> str:
@@ -106,6 +110,10 @@ def callbacks(load_button: bool) -> list:
              ("model.data",)),
         ]
     out.append(("url_query", ("loaded.data", "tabs.value"), ("url-query.data",), ("model.data",)))
+    # the station header (PageConfig.station_header; core/tabpage/cards/header.py), the map's
+    # outputs only with a map token: run only when the page has it (``Browser.registered``)
+    out.append(("show_header", ("model.data",), HEADER_PROPS, ("masts.data",)))
+    out.append(("show_header", ("model.data",), HEADER_PROPS + MAP_PROPS, ("masts.data",)))
     return out
 
 
@@ -126,11 +134,25 @@ class Browser:
 
     # ---- one server callback ----
 
+    def callback_key(self, name, outputs=None):
+        """The callback_map key of the server callback ``name`` (with exactly these outputs
+        [(id, prop)] when given), or None when the page has no such callback."""
+        want = None if outputs is None else [f"{sid(i)}.{p}" for i, p in outputs]
+        for k, cb in self.dash.callback_map.items():
+            if getattr(cb.get("callback"), "__name__", None) != name:
+                continue
+            if want is None or [re.sub(r"@[0-9a-f]+$", "", o) for o in k.strip(".").split("...")] == want:
+                return k
+        return None
+
+    def registered(self, name, outputs) -> bool:
+        """The page has the server callback ``name`` with these outputs ("id.prop")."""
+        return self.callback_key(name, [tuple(o.rsplit(".", 1)) for o in outputs]) is not None
+
     def post(self, name, outputs, inputs, state=()):
         """POST the server callback named ``name`` with concrete ids: outputs [(id, prop)],
         inputs/state [(id, prop, value)]. Returns the response {id string: {prop: value}}."""
-        key = next(k for k, cb in self.dash.callback_map.items()
-                   if getattr(cb.get("callback"), "__name__", None) == name)
+        key = self.callback_key(name, outputs if name == "show_header" else None)
         payload = {
             "output": key,
             "outputs": ([{"id": i, "property": p} for i, p in outputs] if len(outputs) > 1
@@ -230,6 +252,8 @@ class Browser:
         for name, inputs, outputs, state in callbacks(self.LOAD_BUTTON):
             if not changed & set(inputs):
                 continue
+            if name == "show_header" and not self.registered(name, outputs):
+                continue
             new = self.call_cb(name, outputs, inputs, state)
             if name == "make_stores" and "tab-stores-rev.data" in new:
                 self.key_state, self.stores = {}, {}        # new, empty stores
@@ -281,6 +305,17 @@ class Browser:
 
     def link_note(self):
         return text_of(self.props.get("link-note.children")) or None
+
+    def header(self):
+        """The station header as the page shows it: None while hidden (or without a header),
+        else {"name", "coords" (None while hidden), "map" (the map data; None without a map
+        or while its column is hidden)}."""
+        if self.props.get("station-header.hidden", True):
+            return None
+        col = self.props.get("station-map-col.className") or ""
+        return {"name": self.props.get("station-name.children"),
+                "coords": None if self.props.get("station-coords.hidden") else self.props.get("station-coords.children"),
+                "map": None if "d-none" in col.split() else self.props.get("station-map-data.data")}
 
     def deps(self):
         """The page's callback dependencies (``_dash-dependencies``)."""

@@ -36,6 +36,8 @@ from . import callbacks, layout, texts
 URL_PREFIX = "/app/nuki/"
 OLD_PREFIX = "/app/nuki/v2/"      # served the page before the switch-over; redirects only
 ASSETS = Path(core.__file__).resolve().parent / "assets"      # core/assets/ (shared)
+ASSETS_IGNORE = r"^stationmap\.js$"                         # file names in core/assets/
+ASSETS_PATH_IGNORE = [r"^vendor$"]                          # its folders
 REVIEW_URL = URL_PREFIX + "v0p1-review/"
 V3_URL = URL_PREFIX + "v3/"         # the v3 page (apps/nuki/v3/, core/tabpage/), linked from the banner
 REVIEW_DIR = Path(__file__).resolve().parent / "v0p1_review"
@@ -104,6 +106,10 @@ def create_app(server, client: api_client.Client | None = None) -> Dash:
         requests_pathname_prefix=URL_PREFIX,
         routes_pathname_prefix=URL_PREFIX,
         assets_folder=str(ASSETS),
+        # the tab page's station map (core/assets/vendor/, stationmap.js) is not this page's:
+        # Dash would link every .js and .css of the folder
+        assets_ignore=ASSETS_IGNORE,
+        assets_path_ignore=ASSETS_PATH_IGNORE,
         serve_locally=True,
         meta_tags=[{"name": "viewport", "content": "width=device-width, initial-scale=1"}],
     )

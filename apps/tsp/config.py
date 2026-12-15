@@ -13,7 +13,7 @@ with the reason in the container log.
 """
 import datetime
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from urllib.parse import urlsplit
 
 
@@ -37,6 +37,9 @@ class Settings:
     mdb_api_max_retries: int = 2
     tsp_default_years: int = 10
     tsp_earliest: datetime.date = datetime.date(1960, 8, 1)
+    # the station map's Dataforsyningen token (PLAN_station-map T4): rendered into the page (the
+    # browser fetches the map images with it); "": no map. Never logged (repr=False)
+    dataforsyningen_token: str = field(default="", repr=False)
 
 
 def _url(value):
@@ -86,6 +89,17 @@ def _date(value):
         raise ValueError("must be a date YYYY-MM-DD") from None
 
 
+def _token(value):
+    """A token: any text without spaces (never part of an error message: see ``load``)."""
+    value = value.strip()
+    if any(c.isspace() for c in value):
+        raise ValueError("must not contain spaces")
+    return value
+
+
+SECRET = ("DATAFORSYNINGEN_TOKEN",)     # an error names the variable, never its value
+
+
 # environment variable -> (field, parser); MDB_API_BASE_URL is the only required one
 _FIELDS = {
     "MDB_API_BASE_URL": ("mdb_api_base_url", _url),
@@ -96,6 +110,7 @@ _FIELDS = {
     "MDB_API_MAX_RETRIES": ("mdb_api_max_retries", _non_negative_int),
     "TSP_DEFAULT_YEARS": ("tsp_default_years", _positive_int),
     "TSP_EARLIEST": ("tsp_earliest", _date),
+    "DATAFORSYNINGEN_TOKEN": ("dataforsyningen_token", _token),
 }
 REQUIRED = ("MDB_API_BASE_URL",)
 
@@ -113,7 +128,7 @@ def load(environ=None):
         try:
             values[field] = parse(raw)
         except ValueError as e:
-            problems.append(f"{var}={raw!r} {e}")
+            problems.append(f"{var} {e}" if var in SECRET else f"{var}={raw!r} {e}")
     if problems:
         raise ConfigError("; ".join(problems))
     return Settings(**values)

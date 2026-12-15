@@ -16,6 +16,27 @@
 .nuki-v3-tab-content { min-height: 4rem; }
 .nuki-v3-placeholder { color: var(--nuki-muted, #6c757d); font-style: italic; }
 
+/* the station header at the top of the tabs' box (PLAN_station-map; core/tabpage/cards/header.py):
+   the station's name and coordinates left, its map right (col-md-4, below the text on narrow
+   screens), 3:2, rounded as the cards */
+.nuki-v3-station-header {
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid var(--nuki-border, #e3e7eb);
+}
+.nuki-v3-station-name { font-size: 1.75rem; font-weight: 600; margin-bottom: 0.25rem; }
+.nuki-v3-station-coords { margin-bottom: 0.25rem; font-variant-numeric: tabular-nums; }
+.nuki-v3-station-description { margin-bottom: 0; }
+.nuki-v3-station-map {
+  width: 100%;
+  aspect-ratio: 3 / 2;
+  border: 1px solid var(--nuki-card-border, #b9c1ca);
+  border-radius: var(--nuki-radius, 0.6rem);
+  overflow: hidden;
+  background: #dfe5ea;      /* where no map image is drawn */
+  z-index: 0;               /* Leaflet's panes stay below the page's dropdowns */
+  position: relative;
+}
+
 /* the time series cards' header: the title, then the "Compare with…" picker (T8) */
 .nuki-v3-card-header {
   display: flex;

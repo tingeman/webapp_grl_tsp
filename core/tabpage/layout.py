@@ -38,6 +38,10 @@ Component ids (string ids are the page's; the cards' ids are dicts, see cards/__
                      the query (one history entry)
     load-note        above the tabs (PageConfig.load_button only): the controls differ from
                      the loaded state (texts.SETTINGS_CHANGED)
+    station-header   at the top of the tabs' box (PageConfig.station_header only): the loaded
+                     station's name, coordinates, description slot and, with a map token, its
+                     map (station-name, station-coords, station-description, station-map-col,
+                     station-map and the map's stores: cards/header.py)
     tabs             dcc.Tabs: one tab per installation, then Recording devices (value: the
                      tab's scope, tabs.py); children only labels, the content is tab-content
     tabs-note        why some tabs are greyed out (a single logger is selected)
@@ -55,6 +59,8 @@ from core.mdb import layout as mdb_layout
 
 from . import tabs, texts
 from .cards import data
+from .cards import header as header_card
+from .pageconfig import map_token
 
 
 def banner(config):
@@ -65,9 +71,12 @@ def banner(config):
     return mdb_layout.banner(link_text, url)
 
 
-def tab_section(empty: str = texts.TABS_EMPTY, load_button: bool = False):
+def tab_section(empty: str = texts.TABS_EMPTY, load_button: bool = False, station_header=None):
+    """The tabs' box: ``station_header`` (the station header, cards/header.py; left out when
+    None), the settings note (load_button), the tabs and the tab content."""
     note = [html.Div(id="load-note", className="nuki-info mb-2")] if load_button else []
-    return dbc.Card(dbc.CardBody(note + [
+    top = [station_header] if station_header is not None else []
+    return dbc.Card(dbc.CardBody(top + note + [
         dcc.Tabs(id="tabs", value=None, children=[], className="nuki-v3-tabs"),
         html.Div(id="tabs-note", className="nuki-info mt-2"),
         # the spinner for building the tab content only: Dash's Loading also reacts to its
@@ -180,7 +189,8 @@ def build(config):
             html.Div(id="masts-message"),
             html.Div(id="link-note"),
             mdb_layout.controls(config.station_label, config.station_placeholder, config.load_button),
-            tab_section(config.tabs_empty, config.load_button),
+            tab_section(config.tabs_empty, config.load_button,
+                        header_card.layout(map_token(config)) if config.station_header else None),
             station_cards(),
             footer(config),
         ], fluid="xl", className="nuki-main"),

@@ -8,7 +8,7 @@ apps/nuki/v3/__init__.py ``CONFIG``).
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Callable
 
 from core.mdb import download as mdb_download
@@ -25,6 +25,15 @@ def client_masts(client) -> list:
 def client_mast(client, name):
     """The default ``PageConfig.entry``: one entry with its loggers (``Client.mast``)."""
     return client.mast(name)
+
+
+def map_token(config) -> str:
+    """The map token of a PageConfig (``map_token``, a string or a function giving it),
+    stripped; "" without a station header (no map then)."""
+    if not config.station_header:
+        return ""
+    token = config.map_token() if callable(config.map_token) else config.map_token
+    return (token or "").strip()
 
 
 @dataclass(frozen=True)
@@ -74,6 +83,16 @@ class PageConfig:
     choose_station      the alert when the chosen station is gone, or the download has none
     download_wording    the download's file name prefix and workbook texts
                         (core.mdb.download.Wording)
+
+    Added for the station header (PLAN_station-map T3, T4; off by default):
+
+    station_header      a header at the top of the tabs' box: the loaded station's name, its
+                        coordinates, a site description slot and, with a map token, a satellite
+                        map (core/tabpage/cards/header.py)
+    map_token           the Dataforsyningen token of the map (DATAFORSYNINGEN_TOKEN), or a
+                        function giving it (read when the page is made); "" (or a
+                        function giving ""): no map. Rendered into the page, since the
+                        browser fetches the map images with it; never logged (repr=False)
     """
     url_prefix: str
     page_title: str
@@ -100,6 +119,8 @@ class PageConfig:
     loggers_unavailable: str = mdb_texts.LOGGERS_UNAVAILABLE
     choose_station: str = mdb_texts.CHOOSE_FIRST
     download_wording: mdb_download.Wording = mdb_download.NUKI
+    station_header: bool = False
+    map_token: str | Callable = field(default="", repr=False)
 
     def __post_init__(self):
         if not (self.url_prefix.startswith("/") and self.url_prefix.endswith("/")):
