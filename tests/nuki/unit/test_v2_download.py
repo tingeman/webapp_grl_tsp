@@ -60,7 +60,7 @@ def as_time(s: str) -> dt.datetime:
 class DownloadCase(ApiTestCase):
     def setUp(self):
         super().setUp()
-        self.set_settings(backend_api_daily_chunk_years=3)
+        self.set_settings(mdb_api_daily_chunk_years=3)
         self.client = Client(**config.client_args(config.settings), start_thread=ManualThreads())
         self.catalogue = [self.client.mast(m["name"]) for m in self.client.masts()]
         self.server.requests.clear()
@@ -361,8 +361,8 @@ class PageDownloadTest(PageTestCase):
         self.assertEqual(running.get("runningOff", {}).get("download-button.disabled"), False)
 
     def test_callback_too_large(self):
-        """DOWNLOAD_TIME_BUDGET_S used up (slow stub): no file, the "too large" text next to the button"""
-        self.set_settings(download_time_budget_s=0.4)
+        """NUKI_DOWNLOAD_TIME_BUDGET_S used up (slow stub): no file, the "too large" text next to the button"""
+        self.set_settings(nuki_download_time_budget_s=0.4)
         self.server.delay = 0.25
         try:
             r = self.download([TEKBOX_M6, CAMPBELL_M6], 2026, 2026)

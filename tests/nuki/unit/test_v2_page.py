@@ -81,7 +81,7 @@ class PageTestCase(ApiTestCase):
 
     def setUp(self):
         super().setUp()
-        self.set_settings(backend_api_daily_chunk_years=3)
+        self.set_settings(mdb_api_daily_chunk_years=3)
         self.background = ManualThreads()       # the client's background worker runs only when a test says so
         self.client = Client(**config.client_args(config.settings), start_thread=self.background)
         self.dash = v2.create_app(Flask("v2test"), client=self.client)

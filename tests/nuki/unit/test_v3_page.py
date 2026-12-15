@@ -264,7 +264,7 @@ class V3PageCase(ApiTestCase):
 
     def setUp(self):
         super().setUp()
-        self.set_settings(backend_api_daily_chunk_years=3)
+        self.set_settings(mdb_api_daily_chunk_years=3)
         self.client = Client(**config.client_args(config.settings), start_thread=ManualThreads())
         self.dash = v3.create_app(Flask("v3test"), client=self.client)
         self.http = self.dash.server.test_client()

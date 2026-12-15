@@ -23,7 +23,7 @@ with ``loaded``. Without it (nuki v3) the card follows the dropdown, as before.
 Requests: none until the button is clicked; then exactly v2's download (the ticked loggers
 one after the other, /raw then /daily, at most max_parallel chunks in flight, no chunk started
 after the time budget). The budget is ``PageContext.download_budget_s``, else
-a function the page gives (nuki: DOWNLOAD_TIME_BUDGET_S of its settings), read at each
+a function the page gives (nuki: NUKI_DOWNLOAD_TIME_BUDGET_S of its settings), read at each
 download (as v2), else DEFAULT_BUDGET_S.
 
 Parts: from, to, all, loggers, button, message, file.
@@ -43,7 +43,7 @@ from . import PageContext, TabContext, card_id
 
 NAME = "download"
 logger = logging.getLogger("core.tabpage")
-# the time budget when the page gives none (nuki's DOWNLOAD_TIME_BUDGET_S default)
+# the time budget when the page gives none (nuki's NUKI_DOWNLOAD_TIME_BUDGET_S default)
 DEFAULT_BUDGET_S = 75.0
 
 # the trigger names v2's download_ticks expects, by part

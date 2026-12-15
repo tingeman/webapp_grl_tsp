@@ -34,7 +34,7 @@ M9_START, M9_END = "2024-10-01", "2026-10-01"
 class V3ClientCase(ApiTestCase):
     def setUp(self):
         super().setUp()
-        self.set_settings(backend_api_daily_chunk_years=3)
+        self.set_settings(mdb_api_daily_chunk_years=3)
         self.client = Client(**config.client_args(config.settings), start_thread=ManualThreads())
 
     def model(self, station=M9):

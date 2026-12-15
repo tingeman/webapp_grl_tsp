@@ -37,7 +37,7 @@ error shape, an answer that is not the expected JSON, the download time budget u
 raises ``ApiError``: ``str(error)`` is a text of core/mdb/texts.py for the page, ``error.reason`` the
 technical cause. The client has then logged one WARNING with the reason. A 504 (the API's
 statement timeout) and a read timeout fail after one request; only connection errors are
-retried (``max_retries``; nuki: ``BACKEND_API_MAX_RETRIES``), since such a request never reached the API.
+retried (``max_retries``; the apps: ``MDB_API_MAX_RETRIES``), since such a request never reached the API.
 
 Requests: GET <root>/api/v1/metadata, GET <root>/api/v2/metadata?station= (per station), GET <root>/api/v2/measurements/daily
 and .../raw with the logger's selector, ``start`` and ``end`` (no ``calibrated`` or
@@ -47,7 +47,7 @@ logger's selector) and both with ``station``/``installation`` + ``sensor_name__i
 (``installation_raw``) does not send ``installation``: that filter makes the API's /raw slow
 (~9 s instead of ~0.3 s for a year of one logger), so it sends v2's per-logger request set
 (the selected logger, or each logger of the installation whose period overlaps the range)
-and keeps the installation's columns. <root> is ``base_url`` (nuki: BACKEND_API_BASE_URL) without a
+and keeps the installation's columns. <root> is ``base_url`` (the apps: MDB_API_BASE_URL) without a
 trailing "/", "/api/v1" or "/api/v2" (one WARNING when a suffix is stripped).
 
 Chunks: /daily is split at 1 August into requests of ``daily_chunk_years`` hydrological years
@@ -354,8 +354,8 @@ class Client:
                  backoff_factor: float = 0.5, max_parallel: int = 2, daily_chunk_years: int = 3,
                  raw_chunk_years: int = 1, station_pattern: str = r"^NUKI-SIS-M[0-9]+$",
                  clock=time.monotonic, start_thread=None, base_url_name: str = "base URL"):
-        # base_url_name: the app's name of the setting, for the warning below (nuki:
-        # BACKEND_API_BASE_URL, from config.client_args)
+        # base_url_name: the app's name of the setting, for the warning below (the apps:
+        # MDB_API_BASE_URL, from config.client_args; their settings strip the suffix already)
         self.base_url, stripped = root_url(base_url)
         if stripped:
             logger.warning("%s %s ends with an API version; using the root %s "

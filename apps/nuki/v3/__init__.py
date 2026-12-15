@@ -29,14 +29,14 @@ BANNER_LINK = "Try the V2 layout."
 def map_token() -> str:
     """DATAFORSYNINGEN_TOKEN of the settings (the station map; "": no map), read once when the
     page is made."""
-    import config       # apps/nuki/config.py (top-level module); reads the env file at import
+    import config       # apps/nuki/config.py (top-level module)
     return config.settings.dataforsyningen_token
 
 
 def download_budget_s() -> float:
-    """DOWNLOAD_TIME_BUDGET_S of the settings, read at each download (as on the v2 page)."""
-    import config       # apps/nuki/config.py (top-level module); reads the env file at import
-    return config.settings.download_time_budget_s
+    """NUKI_DOWNLOAD_TIME_BUDGET_S of the settings, read at each download (as on the v2 page)."""
+    import config       # apps/nuki/config.py (top-level module)
+    return config.settings.nuki_download_time_budget_s
 
 
 CONFIG = core.tabpage.PageConfig(
@@ -63,6 +63,6 @@ def create_app(server, client: api_client.Client | None = None) -> Dash:
     """The v3 Dash app on the given Flask server, under URL_PREFIX. ``client``: the API client
     (default: one from config.settings; app.py passes v2's)."""
     if client is None:
-        import config       # apps/nuki/config.py (top-level module); reads the env file at import
+        import config       # apps/nuki/config.py (top-level module)
         client = api_client.Client(**config.client_args(config.settings))
     return core.tabpage.create_app(server, client, CONFIG)

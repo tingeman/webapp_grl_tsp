@@ -6,14 +6,12 @@ tests/nuki/fixtures/make_fixtures.py. Each test's docstring is its name in the t
 ("unit: v2_api_client: <docstring>")."""
 import ast
 import datetime as dt
-import os
 import threading
 import time
 import unittest
 from unittest import mock
 
 import numpy as np
-import pydantic
 
 from support import APP_DIR, CORE_MDB_DIR, ApiTestCase, ManualThreads, closed_port, config, fake_api, silent_port
 from core import trumpet
@@ -42,7 +40,7 @@ class ClientTestCase(ApiTestCase):
 
     def setUp(self):
         super().setUp()
-        self.set_settings(backend_api_daily_chunk_years=3)
+        self.set_settings(mdb_api_daily_chunk_years=3)
         self.background = ManualThreads()       # the background worker runs only when a test says so
         self.client = Client(**config.client_args(config.settings), start_thread=self.background)
 
@@ -79,20 +77,20 @@ class ClientTestCase(ApiTestCase):
 
 class ConfigTest(unittest.TestCase):
     def test_defaults(self):
-        """BACKEND_API_DAILY_CHUNK_YEARS defaults to 3 and DOWNLOAD_TIME_BUDGET_S to 75"""
-        fields = config.ConfigSettings.model_fields
-        self.assertEqual(fields["backend_api_daily_chunk_years"].default, 3)
-        self.assertEqual(fields["download_time_budget_s"].default, 75.0)
+        """MDB_API_DAILY_CHUNK_YEARS defaults to 3 and NUKI_DOWNLOAD_TIME_BUDGET_S to 75"""
+        s = config.load({"MDB_API_BASE_URL": "http://mdb.example/mdb"})
+        self.assertEqual((s.mdb_api_daily_chunk_years, s.nuki_download_time_budget_s), (3, 75.0))
 
     def test_env_values(self):
-        """BACKEND_API_DAILY_CHUNK_YEARS and DOWNLOAD_TIME_BUDGET_S are read from env; 0 fails"""
-        with mock.patch.dict(os.environ, {"BACKEND_API_DAILY_CHUNK_YEARS": "2", "DOWNLOAD_TIME_BUDGET_S": "25.5"}):
-            s = config.ConfigSettings()
-        self.assertEqual((s.backend_api_daily_chunk_years, s.download_time_budget_s), (2, 25.5))
-        for name in ("BACKEND_API_DAILY_CHUNK_YEARS", "DOWNLOAD_TIME_BUDGET_S"):
-            with self.subTest(name=name), mock.patch.dict(os.environ, {name: "0"}):
-                with self.assertRaises(pydantic.ValidationError):
-                    config.ConfigSettings()
+        """MDB_API_DAILY_CHUNK_YEARS and NUKI_DOWNLOAD_TIME_BUDGET_S are read from env; 0 fails"""
+        env = {"MDB_API_BASE_URL": "http://mdb.example/mdb"}
+        s = config.load({**env, "MDB_API_DAILY_CHUNK_YEARS": "2", "NUKI_DOWNLOAD_TIME_BUDGET_S": "25.5"})
+        self.assertEqual((s.mdb_api_daily_chunk_years, s.nuki_download_time_budget_s), (2, 25.5))
+        for name in ("MDB_API_DAILY_CHUNK_YEARS", "NUKI_DOWNLOAD_TIME_BUDGET_S"):
+            with self.subTest(name=name):
+                with self.assertRaises(config.ConfigError) as cm:
+                    config.load({**env, name: "0"})
+                self.assertIn(name, str(cm.exception))
 
     def test_no_db_connector_import(self):
         """no module of apps/nuki/v2/ or core/mdb/ imports db_connector (or the phase 1 app)"""
@@ -112,22 +110,22 @@ class ConfigTest(unittest.TestCase):
 
 class FromSettingsTest(ClientTestCase):
     def test_client_args(self):
-        """config.client_args gives the client the root URL, timeout, retries, parallelism, chunk years and the station pattern"""
-        self.set_settings(backend_api_max_parallel=3, backend_api_raw_chunk_years=2,
-                          backend_api_daily_chunk_years=4, backend_api_max_retries=5,
+        """config.client_args gives the client the root URL, timeout, retries, backoff, parallelism, chunk years and the station pattern"""
+        self.set_settings(mdb_api_max_parallel=3, mdb_api_raw_chunk_years=2,
+                          mdb_api_daily_chunk_years=4, mdb_api_max_retries=5, mdb_api_backoff_s=0.25,
                           nuki_station_pattern="QAA.*")
         c = Client(**config.client_args(config.settings))
-        self.assertEqual((c.base_url, c.timeout_s, c.max_retries, c.max_parallel, c.raw_chunk_years,
-                          c.daily_chunk_years), (self.root_url, 5.0, 5, 3, 2, 4))
+        self.assertEqual((c.base_url, c.timeout_s, c.max_retries, c.backoff_factor, c.max_parallel,
+                          c.raw_chunk_years, c.daily_chunk_years), (self.root_url, 5.0, 5, 0.25, 3, 2, 4))
         self.assertTrue(c.station_regex.fullmatch("QAA2017-01"))
         self.assertEqual(self.server.requests, [])     # nothing is fetched at construction
 
     def test_client_args_warning(self):
-        """with config.client_args the warning about a stripped /api/v1 names BACKEND_API_BASE_URL"""
-        self.set_settings(backend_api_base_url=self.v1_url)
+        """with config.client_args the client's warning about a stripped /api/v1 names MDB_API_BASE_URL (settings set without config.load, which strips it already)"""
+        self.set_settings(mdb_api_base_url=self.v1_url)
         with self.assertLogs("nuki.v2.api", level="WARNING") as logs:
             Client(**config.client_args(config.settings))
-        self.assertIn(f"BACKEND_API_BASE_URL {self.v1_url} ends with an API version", logs.output[0])
+        self.assertIn(f"MDB_API_BASE_URL {self.v1_url} ends with an API version", logs.output[0])
 
 
 # ---- root URL and transport -------------------------------------------------------------------
@@ -608,7 +606,7 @@ class ChunkTest(ClientTestCase):
             ("2025-08-01T00:00:00Z", "2025-08-01T23:59:59Z")])
 
     def test_daily_requests(self):
-        """daily() sends the chunk bounds of BACKEND_API_DAILY_CHUNK_YEARS (1 request for a logger's life)"""
+        """daily() sends the chunk bounds of MDB_API_DAILY_CHUNK_YEARS (1 request for a logger's life)"""
         self.client.daily(TEKBOX_M9, "2024-10-14", "2026-10-05", now=NOW)
         self.assertEqual(self.api_requests("measurements/daily"),
                          [{"deveui": "feedbeefcafe0001", "start": "2024-10-14T00:00:00Z", "end": "2026-10-05T23:59:59Z"}])
@@ -619,7 +617,7 @@ class ChunkTest(ClientTestCase):
             ("2026-08-01T00:00:00Z", "2026-10-05T23:59:59Z")])
 
     def test_raw_chunks_from_start(self):
-        """raw chunks are BACKEND_API_RAW_CHUNK_YEARS years counted from the start, not from 1 August"""
+        """raw chunks are MDB_API_RAW_CHUNK_YEARS years counted from the start, not from 1 August"""
         self.client.raw(TEKBOX_M9, "2024-10-01", "2026-03-31", now=NOW)
         self.assertEqual(sorted(self.bounds("measurements/raw")), [
             ("2024-10-01T00:00:00Z", "2025-09-30T23:59:59Z"),

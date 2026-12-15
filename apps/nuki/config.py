@@ -1,92 +1,72 @@
+"""Settings of the app, read only from environment variables (documented in
+webapp_nuki.env.example), with the shared loader core/settings.py (as tsp's config.py):
+
+    settings = config.load()          # from os.environ; raises ConfigError
+    settings = config.load(mapping)   # from any mapping (tests)
+    config.settings                   # the process's settings: config.load() on first use
+    client_args(settings)             # the arguments of core.mdb.api_client.Client
+
+The variables both apps read (MDB_API_*, DATAFORSYNINGEN_TOKEN, LOG_LEVEL) are declared in
+core/settings.py; this module adds nuki's own (NUKI_*) and its defaults. No file is read.
+
+``config.settings`` is loaded when first used, not at import (so importing a page module never
+fails): app.py uses it first and stops the process on a ConfigError; the pages read it at
+request time (the download budget) or when they are made (the map token, a default client).
+Tests replace it with ``mock.patch.object(config, "settings", ...)``.
+"""
 import re
+from dataclasses import dataclass
 
-from pydantic_settings import BaseSettings
-from pydantic import Field, field_validator
-from dotenv import load_dotenv
-from pathlib import Path
-import os
-
-# set up logging to console
-import logging
-logging.basicConfig(level=logging.INFO)
-logger = logging.getLogger(__name__)
+import core.settings
+from core.settings import ConfigError  # noqa: F401  (config.ConfigError for app.py and tests)
 
 
-class ConfigSettings(BaseSettings):
-    DEBUG: bool = Field(..., env="DEBUG")
-
-    # Root of the monitoring_db API (a trailing /api/v1 or /api/v2 is stripped by core/mdb/api_client.py)
-    backend_api_base_url: str = Field("http://host.docker.internal:8099", env="BACKEND_API_BASE_URL")
-    backend_api_timeout_seconds: float = Field(30.0, env="BACKEND_API_TIMEOUT_SECONDS")
-    # Retries of connection errors only (a 504 or a read timeout is never retried)
-    backend_api_max_retries: int = Field(2, env="BACKEND_API_MAX_RETRIES")
-    backend_api_backoff_factor: float = Field(0.5, env="BACKEND_API_BACKOFF_FACTOR")
-    # Most /raw requests in flight at once per data call, and the years per /raw request
-    backend_api_max_parallel: int = Field(2, gt=0, env="BACKEND_API_MAX_PARALLEL")
-    backend_api_raw_chunk_years: int = Field(1, gt=0, env="BACKEND_API_RAW_CHUNK_YEARS")
-    # Phase 2 page (app/v2/): hydrological years (from 1 August) per /daily request
-    backend_api_daily_chunk_years: int = Field(3, gt=0, env="BACKEND_API_DAILY_CHUNK_YEARS")
-    # Phase 2 download: no new API request is started after this many seconds (must stay
-    # below nginx's proxy_read_timeout minus BACKEND_API_TIMEOUT_SECONDS and the build time)
-    download_time_budget_s: float = Field(75.0, gt=0, env="DOWNLOAD_TIME_BUDGET_S")
+@dataclass(frozen=True)
+class Settings(core.settings.ApiSettings):
+    # nuki's default (tsp: 4): most /raw and /daily requests in flight at once per data call
+    mdb_api_max_parallel: int = 2
     # Stations whose identifier fully matches this regular expression are shown
-    nuki_station_pattern: str = Field(r"^NUKI-SIS-M[0-9]+$", env="NUKI_STATION_PATTERN")
-    # The station map's Dataforsyningen token (v3 page, PLAN_station-map T4): rendered into the
-    # page (the browser fetches the map images with it); empty: no map. Never logged (repr=False).
-    dataforsyningen_token: str = Field("", env="DATAFORSYNINGEN_TOKEN", repr=False)
+    nuki_station_pattern: str = r"^NUKI-SIS-M[0-9]+$"
+    # Download: no new API request is started after this many seconds (must stay below nginx's
+    # proxy_read_timeout minus MDB_API_TIMEOUT_S and the build time)
+    nuki_download_time_budget_s: float = 75.0
 
-    @field_validator("nuki_station_pattern")
-    @classmethod
-    def _check_station_pattern(cls, value):
-        try:
-            re.compile(value)
-        except re.error as exc:
-            raise ValueError(f"NUKI_STATION_PATTERN is not a valid regular expression ({exc}): {value!r}") from None
+
+def _station_pattern(value):
+    value = value.strip()
+    try:
+        re.compile(value)
+    except re.error as exc:
+        raise ValueError(f"is not a valid regular expression ({exc})") from None
+    return value
+
+
+# environment variable -> (field, parser); MDB_API_BASE_URL is the only required one
+VARIABLES = {
+    **core.settings.SHARED,
+    "NUKI_STATION_PATTERN": ("nuki_station_pattern", _station_pattern),
+    "NUKI_DOWNLOAD_TIME_BUDGET_S": ("nuki_download_time_budget_s", core.settings.positive_float),
+}
+
+
+def load(environ=None) -> Settings:
+    """Settings from environ (default os.environ). An empty value counts as not set."""
+    return core.settings.load(Settings, VARIABLES, environ)
+
+
+def __getattr__(name):
+    # config.settings: loaded on first use and kept (module attribute from then on)
+    if name == "settings":
+        globals()["settings"] = value = load()
         return value
-
-    @property
-    def station_regex(self):
-        """nuki_station_pattern compiled (use with fullmatch)."""
-        return re.compile(self.nuki_station_pattern)
-
-    class Config:
-        env_file = ".env"
-        # An env file may still set keys that are no longer fields (e.g. INFLUXDB_*): ignore them
-        extra = "ignore"
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
-def load_environment():
-    env = os.getenv('APP_ENV', 'development')
-    env_file = f".env.{env}"
-
-    # get the path of this module, independently of the current working directory, using pathlib
-    module_path = Path(__file__).parent
-
-    logger.debug(f"Loading environment from {env_file} file...")
-    
-    if not (module_path / 'secrets' / env_file).exists():
-        if (module_path / ".env.example").exists():
-            logger.warning(f"No {env_file} file found. Creating one from .env.example...")
-            with open(module_path / ".env.example") as f:
-                example_content = f.read()
-            with open(module_path / 'secrets' / env_file, 'w') as f:
-                f.write(example_content)
-            logger.warning(f"Please update the {env_file} file with your configuration.")
-        else:
-            raise FileNotFoundError(f"No {env_file} or .env.example file found. Please create one.")
-
-    load_dotenv(module_path / 'secrets' / env_file, override=True)
-
-
-def client_args(s: ConfigSettings) -> dict:
+def client_args(s: Settings) -> dict:
     """The arguments of core.mdb.api_client.Client from nuki's settings (the client takes plain
     arguments; this maps nuki's setting names to them): ``Client(**client_args(settings))``."""
-    return dict(base_url=s.backend_api_base_url, timeout_s=s.backend_api_timeout_seconds,
-                max_retries=s.backend_api_max_retries, backoff_factor=s.backend_api_backoff_factor,
-                max_parallel=s.backend_api_max_parallel, daily_chunk_years=s.backend_api_daily_chunk_years,
-                raw_chunk_years=s.backend_api_raw_chunk_years, station_pattern=s.nuki_station_pattern,
-                base_url_name="BACKEND_API_BASE_URL")
-
-
-load_environment()
-settings = ConfigSettings()
+    return dict(base_url=s.mdb_api_base_url, timeout_s=s.mdb_api_timeout_s,
+                max_retries=s.mdb_api_max_retries, backoff_factor=s.mdb_api_backoff_s,
+                max_parallel=s.mdb_api_max_parallel, daily_chunk_years=s.mdb_api_daily_chunk_years,
+                raw_chunk_years=s.mdb_api_raw_chunk_years, station_pattern=s.nuki_station_pattern,
+                base_url_name="MDB_API_BASE_URL")

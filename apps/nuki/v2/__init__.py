@@ -96,7 +96,7 @@ def create_app(server, client: api_client.Client | None = None) -> Dash:
     """The phase 2 Dash app on the given Flask server, under URL_PREFIX. ``client``: the API
     client (default: one from config.settings)."""
     if client is None:
-        import config       # app/config.py (top-level module); reads the env file at import
+        import config       # apps/nuki/config.py (top-level module)
         client = api_client.Client(**config.client_args(config.settings))
     dash_app = Dash(
         __name__,

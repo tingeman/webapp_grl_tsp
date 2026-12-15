@@ -23,7 +23,7 @@ CAMPBELL_M9 = "serial:NUKI-SIS-M9:12215"       # device 30, NUKI-SIS-M9, 2026-09
 class StubJoinCase(ApiTestCase):
     def setUp(self):
         super().setUp()
-        self.set_settings(backend_api_daily_chunk_years=3)
+        self.set_settings(mdb_api_daily_chunk_years=3)
         self.client = Client(**config.client_args(config.settings), start_thread=ManualThreads())
         self.masts = {m["name"]: self.client.mast(m["name"]) for m in self.client.masts()}
 

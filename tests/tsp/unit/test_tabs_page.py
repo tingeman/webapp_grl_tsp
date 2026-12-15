@@ -183,7 +183,7 @@ class ConfigTest(unittest.TestCase):
     def test_client_settings(self):
         """the tab page's client takes the MDB_API_* settings (MDB_API_MAX_RETRIES default 2) and uses tsp's metadata cache for the station list and the links"""
         s = config.load({"MDB_API_BASE_URL": "http://x.invalid/mdb/", "MDB_API_TIMEOUT_S": "7",
-                         "MDB_API_MAX_PARALLEL": "3", "MDB_API_CHUNK_YEARS": "2", "MDB_API_RAW_CHUNK_YEARS": "1"})
+                         "MDB_API_MAX_PARALLEL": "3", "MDB_API_DAILY_CHUNK_YEARS": "2", "MDB_API_RAW_CHUNK_YEARS": "1"})
         c = mdb_api.Client(**config.client_args(s))
         self.assertEqual((c.base_url, c.timeout_s, c.max_retries, c.max_parallel, c.daily_chunk_years,
                           c.raw_chunk_years), ("http://x.invalid/mdb", 7.0, 2, 3, 2, 1))

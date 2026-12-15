@@ -2,9 +2,9 @@
 
 The unit tests run inside the built image, as the app user webapp (uid 30000), in one
 container with --network none (see run_unit.py and tests/run.sh). The app is imported from
-/app/apps/nuki (NUKI_APP_DIR overrides it); tests/run.sh puts a dummy env file at
-/app/secrets/.env.production (apps/nuki/secrets links there in the image) and sets
-APP_ENV=production, because config.py needs one at import time. With APP_SRC set,
+/app/apps/nuki (NUKI_APP_DIR overrides it); tests/run.sh sets nuki's MDB_API_* variables
+in the container environment (config.settings is loaded from it on first use; each test
+replaces it with settings pointed at its stub API, see ApiTestCase). With APP_SRC set,
 tests/run.sh copies the checkout's apps/ and core/ over /app first, so the checkout's code
 is tested without a rebuild.
 
@@ -13,6 +13,7 @@ backend settings of the app pointed at it (root URL form, .../mdb; self.v1_url i
 production form .../mdb/api/v1), with no retries and no backoff unless a test sets them. No
 test depends on another.
 """
+import dataclasses
 import os
 import socket
 import sys
@@ -50,20 +51,25 @@ class ApiTestCase(unittest.TestCase):
         self.root_url = f"http://127.0.0.1:{self.server.server_port}/mdb"
         self.v1_url = self.root_url + "/api/v1"
         self.base_url = self.root_url
-        self.set_settings(
-            backend_api_base_url=self.base_url,
-            backend_api_timeout_seconds=5.0,
-            backend_api_max_retries=0,
-            backend_api_backoff_factor=0.0,
-            backend_api_max_parallel=2,
-            backend_api_raw_chunk_years=1,
-        )
+        self.use_settings(config.load({
+            "MDB_API_BASE_URL": self.base_url,
+            "MDB_API_TIMEOUT_S": "5",
+            "MDB_API_MAX_RETRIES": "0",
+            "MDB_API_BACKOFF_S": "0",
+            "MDB_API_MAX_PARALLEL": "2",
+            "MDB_API_RAW_CHUNK_YEARS": "1",
+        }))
+
+    def use_settings(self, settings):
+        """config.settings is ``settings`` until the end of the test."""
+        patcher = mock.patch.object(config, "settings", settings)
+        patcher.start()
+        self.addCleanup(patcher.stop)
 
     def set_settings(self, **values):
-        for key, value in values.items():
-            patcher = mock.patch.object(config.settings, key, value)
-            patcher.start()
-            self.addCleanup(patcher.stop)
+        """config.settings with these fields changed (a copy: the settings are frozen), until
+        the end of the test."""
+        self.use_settings(dataclasses.replace(config.settings, **values))
 
     def api_requests(self, endpoint):
         """Query parameters of the requests to <endpoint>, a path suffix ("metadata": v1 and

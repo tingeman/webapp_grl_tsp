@@ -20,7 +20,7 @@ Data flow (requests per action in the plan, "Phase 2 design"):
 4. Logger, period or Daily/Full (``resolution``) -> ``load``: Daily is one /daily request
    set for the period (one line of daily means per series). Full is /raw for the period, at
    most one year (a longer period loads the year up to its end date, 365 or 366 days, and the
-   info line says so; with BACKEND_API_RAW_CHUNK_YEARS=1 that is always one /raw request),
+   info line says so; with MDB_API_RAW_CHUNK_YEARS=1 that is always one /raw request),
    thinned to about figures.MAX_POINTS points per series. The ``view`` store keeps what the
    figure shows: {"logger", "mode", "range": [lo, hi] ISO datetimes, "keys": the API column
    key of each trace (All loggers: the join key), "rows": figures.row_layout (the row titles,
@@ -69,7 +69,7 @@ Data flow (requests per action in the plan, "Phase 2 design"):
    default: their first..last year with data; reset on every change of the ticks). The
    button -> download.export: per ticked logger with data in the years, one after the other,
    /raw (its chunks at most max_parallel at once) then /daily of those days, under the time
-   budget DOWNLOAD_TIME_BUDGET_S; the .xlsx goes to dcc.Download (dcc.send_bytes). The
+   budget NUKI_DOWNLOAD_TIME_BUDGET_S; the .xlsx goes to dcc.Download (dcc.send_bytes). The
    button is disabled while the download runs (``running=``). Problems (ApiError, also the
    used-up budget, or nothing to export) are shown next to the button.
 
@@ -476,14 +476,14 @@ def profile_setup(store):
 
 def register(app, client: api_client.Client, download_budget_s: float | None = None):
     """Register the page's callbacks on ``app`` (the v2 Dash instance), using ``client``.
-    ``download_budget_s``: the download's time budget (default: DOWNLOAD_TIME_BUDGET_S of
+    ``download_budget_s``: the download's time budget (default: NUKI_DOWNLOAD_TIME_BUDGET_S of
     config.settings, read at each download)."""
 
     def budget() -> float:
         if download_budget_s is not None:
             return download_budget_s
-        import config       # app/config.py (top-level module)
-        return config.settings.download_time_budget_s
+        import config       # apps/nuki/config.py (top-level module)
+        return config.settings.nuki_download_time_budget_s
 
     @app.callback(
         Output("masts", "data"),

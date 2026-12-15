@@ -81,7 +81,7 @@ class PageContext:
     """What a card's callbacks need from the page, given to ``register`` once:
     ``client`` the process's api_client.Client, ``url_prefix`` the page's prefix,
     ``download_budget_s`` the download's time budget in seconds, or a function giving it
-    (read at each download; nuki: DOWNLOAD_TIME_BUDGET_S of its settings, as on the v2 page);
+    (read at each download; nuki: NUKI_DOWNLOAD_TIME_BUDGET_S of its settings, as on the v2 page);
     None: ``download.DEFAULT_BUDGET_S``; ``config`` the page's PageConfig (None in tests that
     make a context by hand)."""
     client: object

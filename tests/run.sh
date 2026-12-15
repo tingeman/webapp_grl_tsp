@@ -18,7 +18,7 @@
 #   the image (--network none, as the image's user) through tests/<app>/unit/run_unit.py,
 #   which prints one PASS/FAIL line per test ("unit: ..."; this script adds the app prefix).
 #   nuki: the pages (apps/nuki/v2/, v3/) against the stub API tests/nuki/fake_api.py
-#   (fixtures in tests/nuki/fixtures/), with a dummy env file at /app/secrets/.env.production.
+#   (fixtures in tests/nuki/fixtures/), its MDB_API_* settings set with -e (no env file).
 #   tsp: its modules and callbacks against tests/tsp/fake_api.py (driven through
 #   tests/tsp/dash_page.py), MDB_API_BASE_URL set to an unreachable dummy.
 #   core ("core:unit: ..."): the shared package core/ (imported as core.<module> from /app),
@@ -41,8 +41,9 @@
 #   container): nuki /app/nuki/, /app/nuki/v3/, the redirects from /app/nuki/v2/, the
 #   callbacks and the Excel download; tsp: the previous version /app/tsp/v1/ (its page, the
 #   redirect from /app/tsp/v1, the Load and raw-mode callbacks, concurrent Loads), the tab page
-#   /app/tsp/ (the page, a ?n= link through its load callback). tsp also: a container without
-#   MDB_API_BASE_URL stops with a one-line configuration error.
+#   /app/tsp/ (the page, a ?n= link through its load callback). Also per app: a container
+#   with a bad configuration (tsp: no MDB_API_BASE_URL; nuki: only the old name
+#   BACKEND_API_BASE_URL) stops with a one-line configuration error.
 #
 # Nothing leaves the workstation: no real API or secrets are used. All containers have
 # names starting with a unique prefix and are removed at the end, together with the
@@ -134,14 +135,10 @@ trap cleanup EXIT
 trap 'exit 130' INT TERM
 
 # ---- the apps' settings ----------------------------------------------------------------
-# nuki: the dummy env file (config.py reads <apps/nuki>/secrets/.env.$APP_ENV at import,
-# linked to /app/secrets in the image, where the deployment mounts it). No real values: the
-# backend is the stub API in the production URL form.
-ENV_FILE="$T/env.production"
-printf '%s\n' 'DEBUG=False' 'BACKEND_API_BASE_URL=http://mdb-api:8099/mdb/api/v1' \
-  'BACKEND_API_TIMEOUT_SECONDS=10' 'BACKEND_API_MAX_RETRIES=0' > "$ENV_FILE"
-chmod 0644 "$ENV_FILE"   # read by uid 30000 in the container
-NUKI_ENV=(-e APP_ENV=production -v "$(hp "$ENV_FILE"):/app/secrets/.env.production:ro")
+# nuki: its settings in the environment (config.py, core/settings.py), as compose's env_file:
+# passes them in production. No real values: the backend is the stub API (alias mdb-api) in
+# the production URL form (the root, without /api/v1).
+NUKI_ENV=(-e MDB_API_BASE_URL=http://mdb-api:8099/mdb -e MDB_API_TIMEOUT_S=10 -e MDB_API_MAX_RETRIES=0)
 # tsp: an API that does not exist (".invalid" never resolves), in the production URL form,
 # for the unit and image containers (the tests that call an API use the fake one); the smoke
 # app uses the fake API container (alias mdb-api).
@@ -399,8 +396,9 @@ t_bad_app() {   # t_bad_app <value of APP, "-" for none> <expected message>
 # ---- smoke tests ---------------------------------------------------------------------
 # Per app: its stub API ("mdb-api" on a private --internal network, run with the image's
 # python) and one app container with the image's own command, APP=<app> and its
-# healthcheck. Facts in F[app_<app>.*]. tsp: also one container without MDB_API_BASE_URL
-# (--network none, facts in F[noconf_tsp.*]); it has stopped by the time the app is healthy.
+# healthcheck. Facts in F[app_<app>.*]. Also one container per app with a bad configuration
+# (--network none, facts in F[noconf_<app>.*]; it has stopped by the time the app is healthy):
+# tsp without MDB_API_BASE_URL, nuki with only the old name BACKEND_API_BASE_URL.
 
 SMOKE_CHECKS_nuki="index v3index redirects v2callback v2download"
 SMOKE_CHECKS_tsp="index callback callback_raw concurrency tabs_index link"
@@ -420,10 +418,10 @@ smoke_setup() {   # smoke_setup <app>
       || echo "api.out could not start the stub API"
     # the image's own command (also behind the APP_SRC copy)
     if [ -n "$APP_SRC" ]; then mapfile -t cmd < <(inspect '{{range .Config.Cmd}}{{println .}}{{end}}' | sed '/^$/d'); fi
-    if [ "$app" = tsp ]; then
-      docker run -d --network none --name "$noconf" -e APP=tsp "${SRC_MOUNT[@]}" "$IMAGE" "${SRC_WRAP[@]}" "${cmd[@]}" >/dev/null \
-        || echo "noconf.out could not start"
-    fi
+    noconf_env=()
+    if [ "$app" = nuki ]; then noconf_env=(-e BACKEND_API_BASE_URL=http://mdb-api:8099/mdb/api/v1); fi
+    docker run -d --network none --name "$noconf" -e APP="$app" "${noconf_env[@]}" "${SRC_MOUNT[@]}" "$IMAGE" \
+      "${SRC_WRAP[@]}" "${cmd[@]}" >/dev/null || echo "noconf.out could not start"
     wait_until 40 sh -c "docker logs '$api' 2>&1 | grep -q 'listening'" \
       || echo "api.out stub API did not start: $(docker logs "$api" 2>&1 | tail -n 3)"
     docker run -d --network "$net" --name "$ctr" -e APP="$app" "${env[@]}" -v "$(hp "$TESTS_DIR"):/tests:ro" \
@@ -436,14 +434,12 @@ smoke_setup() {   # smoke_setup <app>
     docker exec "$ctr" sh -c "$script" 2>&1 || true
     docker logs "$ctr" 2>&1 | sed 's/^/log.out /'
   ) 2>&1)"
-  if [ "$app" = tsp ]; then
-    facts "noconf_$app" "$( (
-      wait_until 60 sh -c "docker inspect -f '{{.State.Running}}' '$noconf' | grep -qx false" || true
-      echo "running.out $(docker inspect -f '{{.State.Running}}' "$noconf")"
-      echo "exit.out $(docker inspect -f '{{.State.ExitCode}}' "$noconf")"
-      docker logs "$noconf" 2>&1 | sed 's/^/log.out /'
-    ) 2>&1)"
-  fi
+  facts "noconf_$app" "$( (
+    wait_until 60 sh -c "docker inspect -f '{{.State.Running}}' '$noconf' | grep -qx false" || true
+    echo "running.out $(docker inspect -f '{{.State.Running}}' "$noconf")"
+    echo "exit.out $(docker inspect -f '{{.State.ExitCode}}' "$noconf")"
+    docker logs "$noconf" 2>&1 | sed 's/^/log.out /'
+  ) 2>&1)"
 }
 smoke_nuki_setup() { smoke_setup nuki; }
 smoke_tsp_setup() { smoke_setup tsp; }
@@ -482,12 +478,15 @@ t_smoke_log_tsp() {
   lacks "app log" "${F[app_tsp.log.out]:-}" "ERROR"
 }
 
-t_smoke_noconf() {
-  [ -n "${F[noconf_tsp.running.out]:-}" ] || fail_t "the container without settings did not run: ${F[noconf_tsp]:-}"
-  expect "still running after 30 s (log: $(printf '%s\n' "${F[noconf_tsp.log.out]:-}" | tail -n 3))" "${F[noconf_tsp.running.out]}" "false"
-  [ "${F[noconf_tsp.exit.out]:-0}" != 0 ] || fail_t "exit code 0"
-  contains "log" "${F[noconf_tsp.log.out]:-}" "Configuration error: MDB_API_BASE_URL is not set"
-  lacks "log" "${F[noconf_tsp.log.out]:-}" "Traceback"
+NOCONF_tsp="Configuration error: MDB_API_BASE_URL is not set"
+NOCONF_nuki="Configuration error: BACKEND_API_BASE_URL is no longer read: use MDB_API_BASE_URL (the root, without /api/v1); MDB_API_BASE_URL is not set"
+t_smoke_noconf() {   # t_smoke_noconf <app>
+  local want="NOCONF_$1" log="${F[noconf_$1.log.out]:-}"
+  [ -n "${F[noconf_$1.running.out]:-}" ] || fail_t "the container with the bad configuration did not run: ${F[noconf_$1]:-}"
+  expect "still running after 30 s (log: $(printf '%s\n' "$log" | tail -n 3))" "${F[noconf_$1.running.out]}" "false"
+  [ "${F[noconf_$1.exit.out]:-0}" != 0 ] || fail_t "exit code 0"
+  contains "log" "$log" "${!want}"
+  lacks "log" "$log" "Traceback"
 }
 
 # ---- run -----------------------------------------------------------------------------
@@ -533,7 +532,7 @@ add_test "nuki:image: lacks the dev tools IPython and ipdb" t_no_dev_tools nuki
 add_test "nuki:image: the app user cannot use sudo" t_no_sudo nuki
 add_test "nuki:image: lacks the removed influxdb_client package" t_no_influx nuki
 add_test "nuki:image: start.sh runs gunicorn on :8050 with 4 workers, timeout 120, without --reload" t_start nuki
-add_test "nuki:image: start.sh --check-api without network fails with the metadata URL from the env file, no traceback" t_check_api_down nuki
+add_test "nuki:image: start.sh --check-api without network fails with the metadata URL from MDB_API_BASE_URL, no traceback" t_check_api_down nuki
 
 needs img_tsp
 add_test "tsp:image: runs as webapp, uid and gid 30000" t_user tsp
@@ -546,7 +545,7 @@ add_test "tsp:image: start.sh runs gunicorn on :8050 with 2 gthread workers x 4 
 add_test "tsp:image: start.sh --check-api without network fails with the metadata URL from MDB_API_BASE_URL, no traceback" t_check_api_down tsp
 
 needs smoke_nuki
-add_test --slow "nuki:smoke: app starts with the dummy env file and becomes healthy" t_smoke_healthy nuki
+add_test --slow "nuki:smoke: app starts with its settings in the environment and becomes healthy" t_smoke_healthy nuki
 add_test --slow "nuki:smoke: gunicorn is PID 1 as uid 30000, with the nuki settings, without --reload" t_smoke_process nuki
 add_test --slow "nuki:smoke: GET /app/nuki/ returns 200 with the Dash page" t_smoke_check nuki index
 add_test --slow "nuki:smoke: GET /app/nuki/v3/ returns 200 with the v3 Dash page" t_smoke_check nuki v3index
@@ -555,6 +554,7 @@ add_test --slow "nuki:smoke: page callbacks return the masts, loggers, period, D
 add_test --slow "nuki:smoke: download of Mast 6, All loggers, returns an xlsx that opens with the Info, full and daily sheets" t_smoke_check nuki v2download
 add_test --slow "nuki:smoke: start.sh --check-api (the deploy post-check) gets 200 from the stub API's metadata" t_smoke_check_api nuki
 add_test --slow "nuki:smoke: app log has no traceback or data error" t_smoke_log_nuki
+add_test --slow "nuki:smoke: with only the old BACKEND_API_BASE_URL the app stops with a one-line configuration error naming both variables" t_smoke_noconf nuki
 
 needs smoke_tsp
 add_test --slow "tsp:smoke: app with the fake API starts and becomes healthy" t_smoke_healthy tsp
@@ -567,7 +567,7 @@ add_test --slow "tsp:smoke: GET /app/tsp/ returns 200 with the tab page (noindex
 add_test --slow "tsp:smoke: GET /app/tsp/?n=qaa2017-03 returns 200 and its load callback selects and loads QAA2017-03" t_smoke_check tsp link
 add_test --slow "tsp:smoke: start.sh --check-api (the deploy post-check) gets 200 from the stub API's metadata" t_smoke_check_api tsp
 add_test --slow "tsp:smoke: app log has no traceback or error" t_smoke_log_tsp
-add_test --slow "tsp:smoke: without MDB_API_BASE_URL the app stops with a one-line configuration error" t_smoke_noconf
+add_test --slow "tsp:smoke: without MDB_API_BASE_URL the app stops with a one-line configuration error" t_smoke_noconf tsp
 
 # Selection: one grep over all names (line numbers of the matching names)
 SELECTED=() SKIPPED=0

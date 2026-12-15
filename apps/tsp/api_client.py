@@ -206,7 +206,7 @@ class Client:
     @classmethod
     def from_settings(cls, settings) -> "Client":
         return cls(settings.mdb_api_base_url, settings.mdb_api_timeout_s,
-                   settings.mdb_api_max_parallel, settings.mdb_api_chunk_years,
+                   settings.mdb_api_max_parallel, settings.mdb_api_daily_chunk_years,
                    settings.mdb_api_raw_chunk_years)
 
     def clear_cache(self):

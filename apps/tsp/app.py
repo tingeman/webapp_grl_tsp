@@ -18,9 +18,10 @@ alone would match only that catch-all, so a Flask rule redirects it
 (core.tabpage.add_slash_redirect). nginx's ``location /app/tsp/`` (dtu_sus_web_server, basic
 auth) covers both pages.
 
-The settings come from the environment (config.py, webapp_grl_tsp.env.example). If one is
-missing or invalid, the error is logged in one line and the process stops with exit code 4.
-The production command uses gunicorn --preload, so this happens in the gunicorn master
+The settings come only from the environment (config.py on core/settings.py,
+webapp_grl_tsp.env.example); LOG_LEVEL sets the level of the root logger. If one is missing or
+invalid, or an old variable name is set, the error is logged in one line and the process
+stops with exit code 4. The production command uses gunicorn --preload, so this happens in the gunicorn master
 before any worker starts: the container stops, never becomes healthy and never serves a
 broken page (without --preload, gunicorn's "App failed to load" does the same, but logs a
 traceback of its own when several workers fail at once).
@@ -97,11 +98,13 @@ except config.ConfigError as e:
                     "(see webapp_grl_tsp.env.example). The app does not start.", e)
     sys.exit(4)
 
+logging.getLogger().setLevel(settings.log_level)     # LOG_LEVEL (default INFO)
+
 server, v1_app, tabs_app = create_server(settings)
 
-logger.info("app.py loaded (monitoring_db API: %s, chunks of %d years, %d in parallel, "
+logger.info("app.py loaded (monitoring_db API: %s, daily chunks of %d years, %d in parallel, "
             "timeout %g s, %d retries on the tab page; pages %s and %s)", settings.mdb_api_base_url,
-            settings.mdb_api_chunk_years, settings.mdb_api_max_parallel, settings.mdb_api_timeout_s,
+            settings.mdb_api_daily_chunk_years, settings.mdb_api_max_parallel, settings.mdb_api_timeout_s,
             settings.mdb_api_max_retries, URL_PREFIX, V1_PREFIX)
 
 if __name__ == "__main__":

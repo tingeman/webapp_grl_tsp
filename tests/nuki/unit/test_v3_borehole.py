@@ -41,7 +41,7 @@ class BoreholeCase(Browser, ApiTestCase):
 
     def setUp(self):
         super().setUp()
-        self.set_settings(backend_api_daily_chunk_years=3)
+        self.set_settings(mdb_api_daily_chunk_years=3)
         self.client = Client(**config.client_args(config.settings), start_thread=ManualThreads())
         self.api = self.server      # the stub API
         self.prefix = v3.URL_PREFIX

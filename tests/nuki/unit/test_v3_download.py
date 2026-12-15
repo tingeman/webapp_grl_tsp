@@ -143,12 +143,12 @@ class LayoutTest(DownloadCardCase):
         self.assertIn(part_id("button"), ids)
 
     def test_budget(self):
-        """the budget: PageContext.download_budget_s when a number; nuki's (a function) is DOWNLOAD_TIME_BUDGET_S of the settings, read at each download; none: the default"""
+        """the budget: PageContext.download_budget_s when a number; nuki's (a function) is NUKI_DOWNLOAD_TIME_BUDGET_S of the settings, read at each download; none: the default"""
         self.assertEqual(download.budget(PageContext(client=None, url_prefix="", download_budget_s=3.0)), 3.0)
         page = PageContext(client=None, url_prefix="", download_budget_s=v3.CONFIG.download_budget_s)
-        self.set_settings(download_time_budget_s=12.5)
+        self.set_settings(nuki_download_time_budget_s=12.5)
         self.assertEqual(download.budget(page), 12.5)
-        self.set_settings(download_time_budget_s=7.0)
+        self.set_settings(nuki_download_time_budget_s=7.0)
         self.assertEqual(download.budget(page), 7.0)
         self.assertEqual(download.budget(PageContext(client=None, url_prefix="")), download.DEFAULT_BUDGET_S)
 
@@ -215,8 +215,8 @@ class ExportTest(DownloadCardCase):
         self.assertEqual(self.server.max_in_flight, 1)
 
     def test_too_large(self):
-        """DOWNLOAD_TIME_BUDGET_S used up (slow stub): no file, the "too large" text, no request after the budget"""
-        self.set_settings(download_time_budget_s=0.4)
+        """NUKI_DOWNLOAD_TIME_BUDGET_S used up (slow stub): no file, the "too large" text, no request after the budget"""
+        self.set_settings(nuki_download_time_budget_s=0.4)
         self.server.delay = 0.25
         try:
             r = self.download([TEKBOX_M6, CAMPBELL_M6], 2026, 2026)

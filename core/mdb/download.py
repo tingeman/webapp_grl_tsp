@@ -20,7 +20,7 @@ requests in flight); per logger /raw for the selected calendar years (UTC) clipp
 logger's period (its catalogue first..last day), in raw_chunk_years chunks, at most
 max_parallel in flight (api_client.Client.raw), then /daily for the same days. A logger whose
 period does not overlap the years is not asked. One deadline (``client.deadline_in(budget_s)``,
-nuki: DOWNLOAD_TIME_BUDGET_S) is passed to every call: after it no chunk is started, and the
+nuki: NUKI_DOWNLOAD_TIME_BUDGET_S) is passed to every call: after it no chunk is started, and the
 download fails with ApiError(texts.DOWNLOAD_TOO_LARGE). Nothing is cached.
 
 The workbook (openpyxl, write-only, built in memory):
