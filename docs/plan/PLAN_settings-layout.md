@@ -1,6 +1,6 @@
 # Plan: one settings scheme and one folder layout for both apps
 
-Status: **draft (2026-12-15)**. Roadmap: R31 (new), the env-name part of R20, R27, R26 (a) and (b). Branch: `agent-settings-layout` (from `agent-station-map`; released together with PLAN_tsp-tabs and PLAN_station-map).
+Status: **approved (2026-12-16)**. Roadmap: R31 (new), the env-name part of R20, R27, R26 (a) and (b). Branch: `agent-settings-layout` (from `agent-station-map`; released together with PLAN_tsp-tabs and PLAN_station-map).
 
 ## Goal
 

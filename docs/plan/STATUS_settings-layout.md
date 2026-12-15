@@ -1,9 +1,9 @@
 # Status: one settings scheme and one folder layout for both apps
 
-Plan: [PLAN_settings-layout.md](PLAN_settings-layout.md). Branch: `agent-settings-layout` (from `agent-station-map`, created on approval).
+Plan: [PLAN_settings-layout.md](PLAN_settings-layout.md). Branch: `agent-settings-layout` (from `agent-station-map`).
 
 ## Now
-Plan written (2026-12-15), waiting for approval. Then T1 (implementer).
+T1 (implementer): core/settings.py and both apps on it.
 
 ## Done
 
