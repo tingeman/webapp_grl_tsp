@@ -4,9 +4,11 @@ Plan: [PLAN_tsp-tabs.md](PLAN_tsp-tabs.md). Branch: `agent-tsp-tabs` (from `agen
 
 ## Now
 
-T7 review (me), then T8 your checks: tsp dev against the production API. Decision needed: the trumpet card's whole-record fetch (Open questions).
+T8: your browser check of tsp (and nuki v3) in dev against the production API (both dev apps running, `compose.develop.prodapi.yml`); then the release (your permission for the fast-forward of `develop/main`). Open questions below.
 
 ## Done
+
+- T7 2026-12-15: review: full suite 768 on a rebuilt image; deploy post-checks look at status codes only (no dtu_sus_web_server change; `MDB_API_MAX_RETRIES` optional); tsp dev on production: 44 stations, routes 200/301; CLAUDE.md and README updated
 
 - T6b 2026-12-15: `compose.develop.prodapi.yml` (dev apps on the production API over the VPN); your env file made; nuki v3 checked by you against production: looks and behaves as expected (`f49c669`)
 - T5, T6 2026-12-15 (one run, one commit: same files): tsp tab page at `/app/tsp/`, v1 at `/app/tsp/v1/`; new PageConfig fields (default_period, footer_links, station wording, download_wording; nuki defaults); `Client.station_entry`; tsp fake API reuses nuki's; fixtures trimmed from the production metadata (7 stations); 768 tests pass (`24480b5`)
@@ -22,6 +24,8 @@ T7 review (me), then T8 your checks: tsp dev against the production API. Decisio
 ## Open questions
 
 - The trumpet card (nuki v3's, now also tsp's) fetches the installation's whole daily record (first measurement to today) on each Load of a borehole tab: for KAN-OBO-B (from 1967) about 20 `/daily` requests (3-year chunks, at most 4 in flight). Not in the plan's "Effect on the API". Keep, or limit (e.g. to the loaded period, or a separate button)?
+- Fixtures trimmed from production metadata (7 stations, serials and sensors, no measurements) in the repository: fine, given R24 (publish the code)?
+- Shared browser-emulation test module for nuki and tsp: now, or roadmap?
 
 ## Notes for the next session
 
