@@ -46,10 +46,16 @@ class TrumpetCase(CompareCase):
         return min(dt.date.fromisoformat(d["firsts"][scope][:10]) for d in model["devices"]
                    if scope in d.get("installations") or [])
 
+    def last_day(self, model, scope=BH) -> dt.date:
+        """The installation's last measurement: the latest last measurement there of its
+        loggers (the devices' "lasts")."""
+        return max(dt.date.fromisoformat(d["lasts"][scope][:10]) for d in model["devices"]
+                   if scope in d.get("installations") or [])
+
 
 class LoadTest(TrumpetCase):
     def test_after_tab_load(self):
-        """the trumpet waits for the tab's own load (the new content's gate: "wait", no request), then, on the tab store's change, one /daily request set with installation= from the installation's first measurement to today, after the tab's requests"""
+        """the trumpet waits for the tab's own load (the new content's gate: "wait", no request), then, on the tab store's change, one /daily request set with installation= from the installation's first measurement to its last (T9), after the tab's requests"""
         model = self.model()
         req = self.request_of(self.show(model, BH), BH)
         self.assertEqual(self.trumpet_revisit(BH, req), ("wait", None))     # no tab data yet
@@ -63,14 +69,15 @@ class LoadTest(TrumpetCase):
                          {"key": [BH, ALL_M9], "scope": BH, "logger": ALL_M9, "station": model["station"]})
         self.assertEqual(set(go["devices"][0]), set(trumpet.DEVICE_FIELDS))
         self.run_trumpet(go, BH)
-        first = self.first_day(model)
-        self.assertEqual(first, dt.date(2024, 10, 14))
+        first, last = self.first_day(model), self.last_day(model)
+        self.assertEqual((first, last), (dt.date(2024, 10, 14), dt.date(2024, 10, 18)))
         own = self.measurements()[n_tab:]                                    # after the tab's requests
         self.assertEqual(own, self.trumpet_made)
-        chunks = api_client.daily_chunks(first, today(), 3)
+        chunks = api_client.daily_chunks(first, last, 3)
+        self.assertEqual(len(chunks), 1)
         self.assertEqual([p["start"] for p in own], [c[0] for c in chunks])
         self.assertEqual(own[0]["start"], "2024-10-14T00:00:00Z")
-        self.assertEqual(own[-1]["end"][:10], today().isoformat())
+        self.assertEqual(own[-1]["end"][:10], last.isoformat())             # not today (T9)
         self.assertTrue(all(p["installation"] == BH and "deveui" not in p and "serial" not in p for p in own))
         self.assertEqual([path.rsplit("/", 1)[-1] for path, _ in self.server.requests
                           if "/measurements/" in path][n_tab:], ["daily"] * len(chunks))
@@ -82,10 +89,11 @@ class LoadTest(TrumpetCase):
         self.open_trumpet(model, BH, period=TEKBOX_DAYS, mode="full")
         kinds = [path.rsplit("/", 1)[-1] for path, _ in self.server.requests if "/measurements/" in path]
         self.assertEqual(kinds[:2], ["raw", "daily"])
-        self.assertEqual(kinds[2:], ["daily"] * len(api_client.daily_chunks(self.first_day(model), today(), 3)))
+        self.assertEqual(kinds[2:], ["daily"] * len(api_client.daily_chunks(self.first_day(model),
+                                                                            self.last_day(model), 3)))
         self.assertEqual(self.measurements()[2:], self.trumpet_made)
         self.assertEqual(self.trumpet_made[-1]["installation"], BH)
-        self.assertEqual(self.trumpet_made[-1]["end"][:10], today().isoformat())
+        self.assertEqual(self.trumpet_made[-1]["end"][:10], self.last_day(model).isoformat())
 
     def test_part(self):
         """the card's part: every hydrological year with data (here 2024, 5 days: incomplete), the default the latest, the slider's marks (greyed), figures, labels and tables of both modes, no "needs a whole year" note"""
@@ -189,7 +197,67 @@ class LoadTest(TrumpetCase):
         self.assertEqual(next(d for d in go["devices"] if d["value"] == TEKBOX_M9)["firsts"], tekbox["firsts"])
         self.run_trumpet(go, BH)
         self.assertEqual(self.trumpet_made[0]["start"], "2024-10-14T00:00:00Z")
-        self.assertEqual(len(self.trumpet_made), len(api_client.daily_chunks(dt.date(2024, 10, 14), today(), 3)))
+        self.assertEqual(len(self.trumpet_made), len(api_client.daily_chunks(dt.date(2024, 10, 14),
+                                                                             self.last_day(model), 3)))
+
+    def test_last_day(self):
+        """last_day (T9): a logger's last measurement at the installation (its "lasts" entry), else its device-wide "last"; the latest of the loggers with a first day; only the selected logger when one is selected; unknown (None) when one of those loggers has no last day"""
+        def dev(value, first, last, lasts=None, installations=(BH,)):
+            d = {"value": value, "first": first, "last": last, "installations": list(installations)}
+            return d if lasts is None else dict(d, lasts=lasts)
+        a = dev("a", "2020-05-01T00:00:00Z", "2026-01-01T00:00:00Z",
+                {BH: "2023-09-10T06:00:00Z", "OTHER": "2026-01-01T00:00:00Z"}, (BH, "OTHER"))
+        b = dev("b", "2024-02-01T00:00:00Z", "2024-06-30T23:00:00Z")
+        no_last = dev("n", "2021-01-01T00:00:00Z", None)
+        no_first = dev("c", None, None)                 # left out (as by first_day)
+        other = dev("o", "2019-01-01T00:00:00Z", None, {"OTHER": "2030-01-01T00:00:00Z"}, ("OTHER",))
+        src = {"scope": BH, "devices": [a, b, no_first, other]}
+        self.assertEqual(trumpet.last_day(src, None), dt.date(2024, 6, 30))
+        self.assertEqual(trumpet.last_day(src, "a"), dt.date(2023, 9, 10))     # its "lasts" entry for BH
+        self.assertEqual(trumpet.last_day(src, "b"), dt.date(2024, 6, 30))     # device-wide "last"
+        self.assertIsNone(trumpet.last_day(src, "c"))
+        self.assertIsNone(trumpet.last_day({"scope": BH, "devices": [a, b, no_last]}, None))
+        self.assertEqual(trumpet.last_day({"scope": BH, "devices": [a, b, no_last]}, "b"), dt.date(2024, 6, 30))
+
+    def fetched(self, devices, logger=ALL_M9, today_=dt.date(2026, 12, 15), scope=BH):
+        """The /daily requests (params) of fetch_part for devices of ``scope`` (records mostly
+        where the stub has none: SIS2024-03's data is 2024-10-14..18)."""
+        n = len(self.server.requests)
+        _, result = trumpet.fetch_part(self.client, {"key": [scope, logger], "scope": scope, "station": "S",
+                                                        "logger": logger, "devices": devices}, today=today_)
+        self.assertIsNotNone(result)
+        made = [(path, p) for path, p in self.server.requests[n:] if "/measurements/" in path]
+        self.assertTrue(all(path.endswith("/daily") for path, _ in made))
+        return sorted((p for _, p in made), key=lambda p: p["start"])      # (chunks run in parallel)
+
+    def test_fetch_to_last_day(self):
+        """fetch_part (T9): the /daily requests end at the installation's last measurement, not today; to today when one of its loggers has no last time; with a single logger selected, at that logger's own last day; never before the first day, never after today"""
+        def dev(value, first, last, scope=BH):
+            return {"id": value, "value": value, "first": first, "last": last, "installations": [scope],
+                    "firsts": {scope: first} if first else {}, "lasts": {scope: last} if last else {}}
+        a = dev(TEKBOX_M9, "2015-03-01T00:00:00Z", "2016-05-10T12:00:00Z")
+        b = dev("b", "2016-06-01T00:00:00Z", "2019-02-02T00:00:00Z")
+        made = self.fetched([a, b])
+        self.assertEqual((made[0]["start"], made[-1]["end"][:10]), ("2015-03-01T00:00:00Z", "2019-02-02"))
+        made = self.fetched([a, b], logger=TEKBOX_M9)
+        self.assertEqual((made[0]["start"], made[-1]["end"][:10]), ("2015-03-01T00:00:00Z", "2016-05-10"))
+        self.assertTrue(all(p.get("installation") == BH for p in made))
+        made = self.fetched([a, b, dev("n", "2017-01-01T00:00:00Z", None)])
+        self.assertEqual(made[-1]["end"][:10], "2026-12-15")                    # unknown: to today
+        made = self.fetched([dev("x", "2015-01-01T00:00:00Z", "2017-03-01T00:00:00Z")], today_=dt.date(2016, 1, 1))
+        self.assertEqual(made[-1]["end"][:10], "2016-01-01")                    # not after today
+        made = self.fetched([dev("y", "2016-06-01T00:00:00Z", "2016-05-01T00:00:00Z")])
+        self.assertEqual([(p["start"], p["end"][:10]) for p in made], [("2016-06-01T00:00:00Z", "2016-06-01")])
+
+    def test_old_record(self):
+        """a record that ended long ago, as KAN-OBO-B's (data 1967-09-06 to 1970-08-18): the trumpet requests 1967..1970 only, two 3-year chunks, not about 20 to today"""
+        device = {"id": 1, "value": "kan", "first": "1967-09-06T00:00:00Z", "last": "1970-08-18T00:00:00Z",
+                  "installations": [BH], "firsts": {BH: "1967-09-06T00:00:00Z"},
+                  "lasts": {BH: "1970-08-18T00:00:00Z"}}       # (the stub's installation: no data then)
+        made = self.fetched([device])
+        self.assertEqual([(p["start"][:10], p["end"][:10]) for p in made],
+                         [("1967-09-06", "1970-07-31"), ("1970-08-01", "1970-08-18")])
+        self.assertGreater(len(api_client.daily_chunks(dt.date(1967, 9, 6), dt.date(2026, 12, 15), 3)), 15)
 
     def test_answer_lands_elsewhere(self):
         """the tab's load lands while another tab is shown: the gate and the loader use only the stores outside the tab content and the page's model, so the trumpet still loads"""

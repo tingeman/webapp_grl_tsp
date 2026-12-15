@@ -13,10 +13,15 @@ measurement (``first_day``: the earliest first day of the loggers that recorded 
 ``data.installation_loggers`` of the station model's devices: a device's first measurement at
 that installation, its "firsts" entry (``api_client.station_model``: from the time series
 times of its sensors there), else its device-wide "first"; a logger with neither is left
-out, and without any such day the card shows the no-data note, no request) to today (UTC),
-in the client's usual daily chunks; with All loggers the joined record (``join.join``, as the
-tab's), so the trumpet covers a logger change. It does not use the tab's data (no ``store_part``, no
-``NEEDS_DAILY``).
+out, and without any such day the card shows the no-data note, no request) to its last
+measurement (``last_day``: the latest last day of the same loggers, their "lasts" entry for the
+installation, else their device-wide "last"; PLAN_tsp-tabs.md T9), not after today (UTC); if
+one of those loggers has no last day, to today, in the client's usual daily chunks (a record
+that ended long ago, e.g. 1967-1970, costs one or two requests, not one per 3 years up to
+today); with All loggers the joined record (``join.join``, as the tab's), so the trumpet covers
+a logger change. The metadata's last times are cached and may lag the data a little (a station
+still recording may miss its newest days until the cache refreshes, as Full mode's window).
+It does not use the tab's data (no ``store_part``, no ``NEEDS_DAILY``).
 
 Its key is (scope, logger choice) (``trumpet_key``, the first two elements of the tab's key):
 a revisit of the tab, another period, Daily/Full, a zoom or a comparison pick make no request;
@@ -202,7 +207,8 @@ MAX_YEAR_LABELS = 12                # slider labels (webapp_grl_tsp callbacks.MA
 INCOMPLETE_MARK = {"color": "#adb5bd", "fontStyle": "italic"}      # an incomplete year's mark
 TABLE_HEAD = [texts.TRUMPET_TABLE_DEPTH, texts.TRUMPET_TABLE_MAX, texts.TRUMPET_TABLE_MIN,
               texts.TRUMPET_TABLE_MEAN, texts.TRUMPET_TABLE_DAYS]
-DEVICE_FIELDS = ("id", "value", "label", "display_name", "station", "first", "last", "installations", "firsts")
+DEVICE_FIELDS = ("id", "value", "label", "display_name", "station", "first", "last", "installations", "firsts",
+                 "lasts")
 
 
 def store_id(scope) -> dict:
@@ -456,6 +462,24 @@ def first_day(source: dict, single: str | None) -> dt.date | None:
     return min(days) if days else None
 
 
+def last_day(source: dict, single: str | None) -> dt.date | None:
+    """The installation's last measurement: the latest last day of the loggers that recorded
+    it (as ``first_day``: ``data.installation_loggers``, the ``single`` logger only when one is
+    selected; those without a first day are left out). A logger's last day: its last
+    measurement at the installation (its "lasts" entry, ``api_client.station_model``), else its
+    device-wide "last". None (unknown: the fetch runs to today) if one of those loggers has
+    no last day, or none has a first day."""
+    scope = source.get("scope")
+    loggers = data.installation_loggers(source)
+    if single:
+        loggers = [d for d in loggers if d.get("value") == single]
+    loggers = [lg for lg in loggers if _day((lg.get("firsts") or {}).get(scope) or lg.get("first"))]
+    days = [_day((lg.get("lasts") or {}).get(scope) or lg.get("last")) for lg in loggers]
+    if not days or any(d is None for d in days):
+        return None
+    return max(days)
+
+
 def trumpet_part(selected: list, hole: str, depth_max: float | None = None, source: str | None = None) -> dict:
     """The part (see the module docstring) of ground temperature ``api_client.Selected`` with
     a DailySeries each; ``hole`` names the borehole in the legend; the depth axis reaches the
@@ -484,8 +508,9 @@ def trumpet_part(selected: list, hole: str, depth_max: float | None = None, sour
 
 def fetch_part(client, req: dict, today: dt.date | None = None):
     """(part, DailyResult or None) of a trumpet request: /daily of the installation from
-    ``first_day`` to ``today`` (default: today, UTC), joined; no request (None) without a
-    first day. Raises ApiError."""
+    ``first_day`` to ``last_day``, but not after ``today`` (default: today, UTC), nor before
+    ``first_day``; to ``today`` when ``last_day`` is unknown; joined. No request (None)
+    without a first day. Raises ApiError."""
     scope, value = req["scope"], req.get("logger")
     single = None if controls.is_all(value) else value
     devices = [d for d in req.get("devices") or [] if isinstance(d, dict)]
@@ -493,7 +518,9 @@ def fetch_part(client, req: dict, today: dt.date | None = None):
     if first is None:
         return {"note": texts.TRUMPET_NO_DATA}, None
     today = today or dt.datetime.now(dt.timezone.utc).date()
-    result = client.installation_daily(scope, first, max(first, today), logger_value=single)
+    last = last_day({"scope": scope, "devices": devices}, single)
+    end = today if last is None else min(today, last)
+    result = client.installation_daily(scope, first, max(first, end), logger_value=single)
     model = {"station": req.get("station"), "devices": devices}
     joined = join.join(api_client.split_by_logger(result.series, model))
     return trumpet_part(api_client.ground_temperature(joined.series), scope, req.get("depth_max"),
