@@ -7,7 +7,7 @@ Planned work for the apps. Each item says where it came from. Items up to R18 co
 | Plan | Items | State |
 |---|---|---|
 | tsp page with installation tabs ([PLAN](plan/PLAN_tsp-tabs.md), [STATUS](plan/STATUS_tsp-tabs.md)) | R28; a step of R20 (API client and v3 framework into `core/`) | approved 2026-12-15, branch `agent-tsp-tabs` |
-| Station header with a satellite map ([PLAN](plan/PLAN_station-map.md), [STATUS](plan/STATUS_station-map.md)) | R6, R30 | draft 2026-12-15, released with PLAN_tsp-tabs |
+| Station header with a satellite map ([PLAN](plan/PLAN_station-map.md), [STATUS](plan/STATUS_station-map.md)) | R6, R30 | approved 2026-12-15, branch `agent-station-map`, released with PLAN_tsp-tabs |
 
 In production since 2026-12-13: 2027.1, nuki and tsp from this repository and one image (R19), on monitoring_db 2026.10.1. Open: R4, R6, R7, R8, R10, R11, R14 (v3 side: monitoring_db 2026.10.1 is now live), R15, R16, R17, R18, R20-R26.
 
