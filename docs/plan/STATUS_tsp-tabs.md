@@ -4,10 +4,12 @@ Plan: [PLAN_tsp-tabs.md](PLAN_tsp-tabs.md). Branch: `agent-tsp-tabs` (from `agen
 
 ## Now
 
-Shared browser-emulation test module (implementer, running), then T9 (trumpet fetch ends at the last measurement). Then T8: your browser check of tsp (and nuki v3) in dev against the production API (both dev apps running, `compose.develop.prodapi.yml`); then the release (your permission for the fast-forward of `develop/main`). Open questions below.
+T8: your browser check of tsp (and nuki v3) in dev against the production API (both dev apps running, `compose.develop.prodapi.yml`); then the release (your permission for the fast-forward of `develop/main`). Open questions below.
 
 ## Done
 
+- T9 2026-12-15: the trumpet fetch ends at the installation's last measurement (KAN-OBO-B: 2 requests, was ~20); `lasts` added to the trumpet request's device fields; 771 tests pass (`7570db8`)
+- Follow-up 2026-12-15: one browser emulation for nuki's and tsp's tab page tests, `tests/core/tabpage_browser.py`; 768 tests pass (`be5ea56`). Left: small copies of `text_of`/`components`/callback posting in nuki's test_v3_page, test_v3_download, test_v2_page, test_pages and core's test_tabpage_page
 - T7 2026-12-15: review: full suite 768 on a rebuilt image; deploy post-checks look at status codes only (no dtu_sus_web_server change; `MDB_API_MAX_RETRIES` optional); tsp dev on production: 44 stations, routes 200/301; CLAUDE.md and README updated
 
 - T6b 2026-12-15: `compose.develop.prodapi.yml` (dev apps on the production API over the VPN); your env file made; nuki v3 checked by you against production: looks and behaves as expected (`f49c669`)
@@ -26,7 +28,7 @@ Shared browser-emulation test module (implementer, running), then T9 (trumpet fe
 Answered 2026-12-15:
 - Trumpet whole-record fetch: left as is (the trumpet must cover the whole record; KAN-OBO-B has data 1967-1970 only, but the fetch runs to today, so 19 of its ~20 chunks are empty); where to compute it (monitoring_db or page backend) is roadmap R29.
 - Production metadata fixtures: kept for now; noted under R24 (check before publishing).
-- Shared browser-emulation test module: now (in progress, after T7; implementer).
+- Shared browser-emulation test module: now (done, `be5ea56`).
 
 ## Notes for the next session
 
