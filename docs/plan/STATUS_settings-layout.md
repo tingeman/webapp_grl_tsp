@@ -3,7 +3,7 @@
 Plan: [PLAN_settings-layout.md](PLAN_settings-layout.md). Branch: `agent-settings-layout` (from `agent-station-map`).
 
 ## Now
-T5 (docs: docs/development.md, README, CLAUDE.md, agents). Then T6 (yours). Dev containers need T6 step 1 first (new names in the dev env files, `secrets/webapp_grl_tsp.dev.env` now required).
+T6 (yours): dev env files with the new names, delete the leftovers, check the four URLs (and the map, PLAN_station-map T6). Then the releases (T7). Roadmap items (R20 env part, R26 a/b, R27, R31) are marked done at the plan's finish. Dev containers need T6 step 1 first (new names in the dev env files, `secrets/webapp_grl_tsp.dev.env` now required).
 
 ## Done
 - T1 2026-12-16: `core/settings.py`; both apps from the environment only, new names, old names an error, start.sh checks the settings before gunicorn (both exit 3 on a config error; tsp used to exit 4); 842 tests (`44d5018`)
@@ -11,6 +11,7 @@ T5 (docs: docs/development.md, README, CLAUDE.md, agents). Then T6 (yours). Dev 
 - T3 2026-12-16: image without /app/secrets and the link; `env_file:` (required) for both dev apps and the dev container; prodapi override sets only `MDB_API_BASE_URL`; `compose.prod.yml` removed; dotenv/pydantic/pydantic-settings no longer direct (still transitive via dash); image checks for no secrets folder; 869 tests (`ee44acd`)
 - T4 2026-12-16: `apps/<app>/{app,config,tabpage}.py`, nuki `v2/` and tsp `v1/` packages (git mv), R26 (b) stale paths; 869 tests (`665694d`)
 - T4b 2026-12-16: tsp's tab page without v1 imports (`apps/tsp/stations.py`, `apps/tsp/texts.py`); AST test; 875 tests (`25a4edd`)
+- T5 2026-12-16: `docs/development.md`; `CROSS_REPO_DEV_README.md` removed; README, CLAUDE.md, templates, agents updated; 830 unit tests (`c2cc904`)
 
 ## Open questions
 
