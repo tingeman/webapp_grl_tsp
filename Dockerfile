@@ -1,6 +1,9 @@
 # One image for the apps in apps/ (nuki: /app/nuki/, tsp: /app/tsp/). The env variable APP
 # (nuki or tsp, no default) selects the app a container runs: /app/start.sh starts gunicorn in
 # /app/apps/$APP with that app's settings, and the HEALTHCHECK requests /app/$APP/.
+# The apps read their settings only from environment variables (MDB_API_*, NUKI_*, TSP_*,
+# LOG_LEVEL; templates webapp_nuki.env.example, webapp_grl_tsp.env.example); the image holds
+# no env file and no secrets folder.
 #
 # Base image: python 3.13.18-slim, pinned by digest (index digest, multi-arch), as of
 # 2026-11-09. build_image.sh builds without --build-arg, so this default is what releases
@@ -53,12 +56,11 @@ RUN sed -i -e 's/# en_US.UTF-8 UTF-8/en_US.UTF-8 UTF-8/' /etc/locale.gen && \
 
 # No sudo in the release image: the app user cannot become root (the dev stage adds it).
 
-# Create project directories and set permissions
-RUN mkdir -p /app /app/logs /app/secrets \
-    && chown $USER_UID:$USER_GID /app /app/logs /app/secrets \
-    && chmod -R 755 /app /app/logs \
-    && chmod -R 511 /app/secrets
-# The secrets folder must have 511 permissions to allow dockeruser to access the files
+# Project directories. No secrets folder: the apps read their settings (API token included)
+# only from the environment (core/settings.py), which the deployment sets with env_file.
+RUN mkdir -p /app /app/logs \
+    && chown $USER_UID:$USER_GID /app /app/logs \
+    && chmod -R 755 /app /app/logs
 
 # /app on the path: the shared package core imports from both apps (each app's own modules
 # import from its directory, the working directory of gunicorn). Unbuffered: log lines and
@@ -80,9 +82,7 @@ WORKDIR /app
 COPY --chown=$USER_UID:$USER_GID ./core /app/core/
 COPY --chown=$USER_UID:$USER_GID ./apps /app/apps/
 COPY --chown=$USER_UID:$USER_GID ./scripts/start.sh /app/start.sh
-# nuki's config.py reads <its directory>/secrets/.env.$APP_ENV; the deployment mounts the env
-# file at /app/secrets/.env.production (the path before the merge), which this link keeps.
-RUN chmod 755 /app/start.sh && ln -s /app/secrets /app/apps/nuki/secrets
+RUN chmod 755 /app/start.sh
 
 # Set up entrypoint etc
 EXPOSE 8050

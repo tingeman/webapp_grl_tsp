@@ -9,18 +9,15 @@
 # The production API is shared by the live apps (4 workers): browse and click as a user
 # would; avoid repeated Full-mode loads of long periods and large downloads.
 #
-# nuki: its env file overrides the container environment (apps/nuki/config.py,
-# load_dotenv(override=True)), so it reads another local env file here:
-# secrets/webapp_nuki.dev-prodapi.env (gitignored, like secrets/webapp_nuki.dev.env; make it
-# as a copy of that file with BACKEND_API_BASE_URL=http://192.38.87.126/mdb).
-# tsp: MDB_API_BASE_URL below.
-#
-# Uses the IP address: data02's API answers 400 to its host name (Django ALLOWED_HOSTS).
-# When monitoring_db requires API tokens (roadmap R27), the apps need theirs here too.
+# Only MDB_API_BASE_URL changes: `environment:` wins over the same variable in the apps' dev
+# env files (secrets/webapp_nuki.dev.env, secrets/webapp_grl_tsp.dev.env), which keep the
+# rest of the settings. Uses the IP address: data02's API answers 400 to its host name
+# (Django ALLOWED_HOSTS). When monitoring_db requires API tokens (roadmap R27), the apps'
+# MDB_API_TOKEN in their env files must be valid for the production API.
 services:
   webapp_nuki:
-    volumes:
-      - ./secrets/webapp_nuki.dev-prodapi.env:/app/apps/nuki/secrets/.env.development:ro
+    environment:
+      MDB_API_BASE_URL: http://192.38.87.126/mdb
   webapp_grl_tsp:
     environment:
       MDB_API_BASE_URL: http://192.38.87.126/mdb

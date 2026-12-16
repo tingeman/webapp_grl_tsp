@@ -14,13 +14,17 @@
 # Data: the monitoring_db dev stack's read API on the workstation (localhost:8099, started
 # from the monitoring_db repository), reached from the containers as host.docker.internal.
 #
-# Env: APP (nuki|tsp) selects the app (scripts/start.sh). nuki reads
-# apps/nuki/secrets/.env.$APP_ENV: the local file secrets/webapp_nuki.dev.env (gitignored,
-# template webapp_nuki.env.example) is mounted there; docker creates the mount point
-# apps/nuki/secrets/ in the checkout (ignored by .gitignore and .dockerignore). tsp reads
-# its settings from the environment below (template webapp_grl_tsp.env.example), plus the
-# optional local file secrets/webapp_grl_tsp.dev.env (gitignored) for the map's
-# DATAFORSYNINGEN_TOKEN.
+# Env: APP (nuki|tsp) selects the app (scripts/start.sh). Both apps read their settings only
+# from the environment (MDB_API_*, NUKI_*, TSP_*, LOG_LEVEL, DATAFORSYNINGEN_TOKEN), which
+# docker compose fills from a local env file per app (env_file, required: copy the template
+# and fill it in; secrets/ is gitignored):
+#   nuki: webapp_nuki.env.example    -> secrets/webapp_nuki.dev.env
+#   tsp:  webapp_grl_tsp.env.example -> secrets/webapp_grl_tsp.dev.env
+# For the local monitoring_db dev stack: MDB_API_BASE_URL=http://host.docker.internal:8099.
+# A variable under `environment:` wins over the same one in the env file (the override
+# compose.develop.prodapi.yml sets MDB_API_BASE_URL that way). After editing an env file:
+# docker compose -f compose.develop.yml up -d <service> (recreates the container; a restart
+# does not reread it).
 #
 # nginx_nuki (ports 80/443, certificates in secrets/nginx/) is started only when named:
 #   docker compose -f compose.develop.yml up -d --build nginx_nuki webapp_nuki
@@ -56,15 +60,15 @@ services:
     <<: *webapp
     container_name: webapp-nuki   # nginx/nginx.conf proxies to this name
     volumes:
-      # The code. Not :ro, as the env file below is mounted inside ./apps.
       - ./apps:/app/apps
       - ./core:/app/core
-      - ./secrets/webapp_nuki.dev.env:/app/apps/nuki/secrets/.env.development:ro
     ports:
       - "8050:8050"
+    env_file:   # gitignored; template webapp_nuki.env.example. `environment` wins
+      - path: ./secrets/webapp_nuki.dev.env
+        required: true
     environment:
       APP: nuki
-      APP_ENV: development
       DASH_ASYNC_SUPPORT: "0"
       PYTHONDONTWRITEBYTECODE: "1"   # no __pycache__ in the mounted ./apps
 
@@ -76,10 +80,9 @@ services:
       - ./core:/app/core
     ports:
       - "8052:8050"
-    env_file:   # optional, gitignored: e.g. DATAFORSYNINGEN_TOKEN=... (the map); `environment` wins
+    env_file:   # gitignored; template webapp_grl_tsp.env.example. `environment` wins
       - path: ./secrets/webapp_grl_tsp.dev.env
-        required: false
+        required: true
     environment:
       APP: tsp
-      MDB_API_BASE_URL: http://host.docker.internal:8099
       PYTHONDONTWRITEBYTECODE: "1"

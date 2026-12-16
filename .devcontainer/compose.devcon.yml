@@ -1,8 +1,11 @@
 # Dev container (VS Code "Reopen in Container", see devcontainer.json): the Dockerfile's dev
 # stage with a shell instead of gunicorn. The checkout is at /workspace; ./apps and ./core
 # are also mounted over the image's /app/apps and /app/core, so code run from /app (the
-# image's layout, PYTHONPATH=/app) is the checkout's. Set up for nuki (APP=nuki, its dev env
-# file); for tsp, set APP=tsp and MDB_API_BASE_URL. Start an app inside the container with
+# image's layout, PYTHONPATH=/app) is the checkout's. Set up for nuki: APP=nuki and its dev
+# env file (settings from the environment only; copy webapp_nuki.env.example to
+# secrets/webapp_nuki.dev.env and fill it in). For tsp: APP=tsp below and the env file
+# ../secrets/webapp_grl_tsp.dev.env (template webapp_grl_tsp.env.example) under env_file.
+# Start an app inside the container with
 #   /app/start.sh --dev           (gunicorn --reload on port 8050, mapped to host port 8040)
 
 services:
@@ -17,9 +20,9 @@ services:
       - ..:/workspace
       - ../apps:/app/apps
       - ../core:/app/core
-      # nuki reads apps/nuki/secrets/.env.$APP_ENV (gitignored local file, template
-      # webapp_nuki.env.example)
-      - ../secrets/webapp_nuki.dev.env:/app/apps/nuki/secrets/.env.development:ro
+    env_file:   # gitignored local file, relative to this file; `environment` wins
+      - path: ../secrets/webapp_nuki.dev.env
+        required: true
     ports:
       - "8040:8050"
     extra_hosts:
@@ -30,5 +33,4 @@ services:
     command: /bin/bash
     environment:
       APP: nuki
-      APP_ENV: development
       PYTHONDONTWRITEBYTECODE: "1"

@@ -1,6 +1,6 @@
-# Not in the build context: env files and mount points with secrets (a dev compose file may
-# create apps/<app>/secrets as a mount point; the image links apps/nuki/secrets to
-# /app/secrets), and byte code.
+# Not in the build context: env files and folders with secrets (the image reads its settings
+# from the environment only; a leftover apps/nuki/secrets of an old dev setup stays out too;
+# compose.pins.env holds no secrets and is kept), and byte code.
 secrets
 **/secrets
 **/*.env

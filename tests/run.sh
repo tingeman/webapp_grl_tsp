@@ -154,8 +154,9 @@ app_env() {   # app_env <app> [smoke]: prints the docker run options, one per li
 }
 
 # With APP_SRC: mount it and copy its apps/ and core/ over /app (as the image's user, who
-# owns /app) first. secrets/ is left out: a dev compose file may create it in the checkout as
-# a mount point, and the image's apps/nuki/secrets is the link to /app/secrets.
+# owns /app) first. secrets/ is left out: older dev compose files created apps/nuki/secrets
+# in the checkout as a mount point (root-owned, may hold an env file), which can still be
+# there; the image has no secrets folder.
 SRC_MOUNT=() SRC_WRAP=()
 if [ -n "$APP_SRC" ]; then
   SRC_MOUNT=(-v "$(hp "$APP_SRC"):/appsrc:ro")
@@ -258,7 +259,7 @@ run_unit() {   # run_unit <suite> <name without the suite prefix>...
 # so they run at the same time); img_setup waits for it and reads its output.
 
 declare -A IMG_PID=()
-IMPORTS_nuki="dash, dash_bootstrap_components, dash_ag_grid, plotly, pandas, flask, werkzeug, gunicorn, asgiref, pydantic, pydantic_settings, dotenv, requests, matplotlib, kaleido, openpyxl"
+IMPORTS_nuki="dash, dash_bootstrap_components, dash_ag_grid, plotly, pandas, flask, werkzeug, gunicorn, asgiref, requests, matplotlib, kaleido, openpyxl"
 IMPORTS_tsp="dash, dash_bootstrap_components, plotly, pandas, numpy, flask, requests, gunicorn"
 img_start() {   # img_start <app>
   local app="$1" imports env=()
@@ -280,6 +281,7 @@ img_start() {   # img_start <app>
     emit influx python -c "import influxdb_client"
     emit sudo sh -c "sudo -n true"
     emit groups id -Gn
+    emit secdirs sh -c "for p in /app/secrets /app/apps/nuki/secrets; do if [ -e \$p ] || [ -L \$p ]; then echo \$p; fi; done"
   ' > "$T/img_$app.out" 2>&1 &
   IMG_PID[$app]=$!
 }
@@ -319,6 +321,11 @@ t_no_sudo() {
   need_img "$1"
   [ "${F[img_$1.sudo.rc]:-}" != 0 ] || fail_t "the app user can run sudo without a password"
   case " ${F[img_$1.groups.out]:-} " in *" sudo "*) fail_t "the app user is in the group sudo: ${F[img_$1.groups.out]:-}" ;; esac
+}
+t_no_secret_dirs() {   # settings come from the environment only: no secrets folder, no link
+  need_img "$1"
+  expect "secrets folders in the image (exit code ${F[img_$1.secdirs.rc]:-})" "${F[img_$1.secdirs.out]:-}" ""
+  expect "exit code of the secrets folder check" "${F[img_$1.secdirs.rc]:-}" "0"
 }
 t_no_influx() { need_img "$1"; [ "${F[img_$1.influx.rc]:-}" != 0 ] || fail_t "influxdb_client is installed"; }
 
@@ -531,6 +538,7 @@ add_test "nuki:image: app module imports from /app/apps/nuki and exposes the Fla
 add_test "nuki:image: lacks the dev tools IPython and ipdb" t_no_dev_tools nuki
 add_test "nuki:image: the app user cannot use sudo" t_no_sudo nuki
 add_test "nuki:image: lacks the removed influxdb_client package" t_no_influx nuki
+add_test "nuki:image: has no /app/secrets and no /app/apps/nuki/secrets" t_no_secret_dirs nuki
 add_test "nuki:image: start.sh runs gunicorn on :8050 with 4 workers, timeout 120, without --reload" t_start nuki
 add_test "nuki:image: start.sh --check-api without network fails with the metadata URL from MDB_API_BASE_URL, no traceback" t_check_api_down nuki
 
@@ -541,6 +549,7 @@ add_test "tsp:image: python packages import" t_imports tsp
 add_test "tsp:image: app module imports from /app/apps/tsp and exposes the Flask server, core imports" t_app_import tsp
 add_test "tsp:image: lacks the dev tools IPython and ipdb" t_no_dev_tools tsp
 add_test "tsp:image: the app user cannot use sudo" t_no_sudo tsp
+add_test "tsp:image: has no /app/secrets and no /app/apps/nuki/secrets" t_no_secret_dirs tsp
 add_test "tsp:image: start.sh runs gunicorn on :8050 with 2 gthread workers x 4 threads, timeout 120, --preload, without --reload" t_start tsp
 add_test "tsp:image: start.sh --check-api without network fails with the metadata URL from MDB_API_BASE_URL, no traceback" t_check_api_down tsp
 
