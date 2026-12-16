@@ -18,7 +18,7 @@ from support import TabPage
 from tabpage_browser import Browser, components
 
 import config
-import tabs_page
+import tabpage
 import core.tabpage
 from core.mdb import api_client as mdb_api
 from core.tabpage.cards import header
@@ -48,7 +48,7 @@ class Plain(Browser):
     def __init__(self, api, **changes):
         self.api = api
         self.prefix = P
-        cfg = dataclasses.replace(tabs_page.make_config(support.settings(support.api_url(api))), **changes)
+        cfg = dataclasses.replace(tabpage.make_config(support.settings(support.api_url(api))), **changes)
         client = mdb_api.Client(**config.client_args(support.settings(support.api_url(api))))
         self.dash = core.tabpage.create_app(Flask("tsp_header_plain"), client, cfg)
         self.http = self.dash.server.test_client()
@@ -59,10 +59,10 @@ class ConfigTest(unittest.TestCase):
     def test_page_config(self):
         """tsp's PageConfig: the station header on, the map token from DATAFORSYNINGEN_TOKEN (default empty)"""
         base = {"MDB_API_BASE_URL": "http://x.invalid/mdb"}
-        cfg = tabs_page.make_config(config.load(base))
+        cfg = tabpage.make_config(config.load(base))
         self.assertTrue(cfg.station_header)
         self.assertEqual(cfg.map_token, "")
-        cfg = tabs_page.make_config(config.load(dict(base, DATAFORSYNINGEN_TOKEN=f" {TOKEN} ")))
+        cfg = tabpage.make_config(config.load(dict(base, DATAFORSYNINGEN_TOKEN=f" {TOKEN} ")))
         self.assertEqual(core.tabpage.pageconfig.map_token(cfg), TOKEN)
 
     def test_token_setting(self):

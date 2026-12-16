@@ -1,13 +1,13 @@
 """GRL TSP (thermal state of permafrost): one Flask server with two Dash pages (PLAN_tsp-tabs T5):
 
-- /app/tsp/: the tab page (tabs_page.py: the shared tab page core/tabpage/ with tsp's
+- /app/tsp/: the tab page (tabpage.py: the shared tab page core/tabpage/ with tsp's
   configuration; its own API client, core.mdb.api_client);
-- /app/tsp/v1/: the previous version of the page (the v1 modules: layout.py, callbacks.py,
+- /app/tsp/v1/: the previous version of the page (the package v1/: layout.py, callbacks.py,
   figures.py, api_client.py, ...; unchanged apart from the prefix and a link to the tab
   page); /app/tsp/v1 (no slash) redirects there (301).
 
-gunicorn runs it as app:server (working directory /app/apps/tsp, its modules imported as
-top-level modules). ``create_server(settings)`` builds the server with both pages (the tests
+gunicorn runs it as app:server (working directory /app/apps/tsp, the import root: config,
+tabpage and v1 are imported as top-level modules). ``create_server(settings)`` builds the server with both pages (the tests
 build their own, pointed at a fake API); this module builds the production one from the
 environment.
 
@@ -29,66 +29,35 @@ traceback of its own when several workers fail at once).
 Nothing here opens a connection or starts a thread (--preload forks after the import): the
 API client creates its thread pool per load and fetches the metadata on first use.
 
-Static files: v1: apps/tsp/assets/ (Bootstrap 5.3.8 CSS, vendored, and style.css), served by
+Static files: v1: apps/tsp/v1/assets/ (Bootstrap 5.3.8 CSS, vendored, and style.css), served by
 Dash under /app/tsp/v1/assets/; the tab page: core/tabpage/__init__.py (under /app/tsp/assets/
 and /app/tsp/base/). plotly.js and the Dash renderer come from the installed packages
 (serve_locally): the pages load nothing from a third-party server.
 """
-import functools
 import logging
 import sys
-from pathlib import Path
 
-from dash import Dash
 from flask import Flask
 
-import core.tabpage
-
-import api_client
-import callbacks
 import config
-import layout
-import tabs_page
-import texts
+import tabpage
+import v1
 
-URL_PREFIX = tabs_page.URL_PREFIX     # "/app/tsp/": the tab page
-V1_PREFIX = "/app/tsp/v1/"            # the previous version
-ASSETS = Path(__file__).resolve().parent / "assets"
+URL_PREFIX = tabpage.URL_PREFIX     # "/app/tsp/": the tab page
+V1_PREFIX = v1.URL_PREFIX           # "/app/tsp/v1/": the previous version
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 logger = logging.getLogger("tsp")
 
 
-def create_v1(server, settings, client=None) -> Dash:
-    """The previous version of the page on ``server`` under V1_PREFIX, for these settings (and
-    API client, default one from the settings); /app/tsp/v1 redirects to it."""
-    client = client or api_client.Client.from_settings(settings)
-    dash_app = Dash(
-        __name__,
-        server=server,
-        title=texts.V1_PAGE_TITLE,
-        update_title=None,
-        requests_pathname_prefix=V1_PREFIX,
-        routes_pathname_prefix=V1_PREFIX,
-        assets_folder=str(ASSETS),
-        serve_locally=True,
-        meta_tags=[{"name": "viewport", "content": "width=device-width, initial-scale=1"},
-                   {"name": "description", "content": texts.SUBTITLE}],
-    )
-    core.tabpage.add_slash_redirect(server, V1_PREFIX)
-    dash_app.layout = functools.partial(layout.build, settings)
-    callbacks.register(dash_app, client, settings)
-    return dash_app
-
-
 def create_server(settings, client=None, tabs_client=None):
     """(Flask server, v1 Dash app, tab page Dash app) for these settings; ``client`` v1's API
-    client (api_client.Client), ``tabs_client`` the tab page's (core.mdb.api_client.Client),
+    client (v1.api_client.Client), ``tabs_client`` the tab page's (core.mdb.api_client.Client),
     each by default one from the settings."""
     server = Flask(__name__)
-    v1 = create_v1(server, settings, client)
-    tabs = tabs_page.create_app(server, settings, tabs_client)
-    return server, v1, tabs
+    v1_app = v1.create_app(server, settings, client)
+    tabs = tabpage.create_app(server, settings, tabs_client)
+    return server, v1_app, tabs
 
 
 try:

@@ -1,6 +1,6 @@
 """Entry point of webapp_nuki (``gunicorn app:server``): the Flask server, the Dash page
 (apps/nuki/v2/) mounted on it at /app/nuki/, and the v3 page under construction (the shared tab
-page core/tabpage/ with nuki's configuration, apps/nuki/v3/) at /app/nuki/v3/. Both pages share one API client (one metadata cache and one parallel cap per
+page core/tabpage/ with nuki's configuration, apps/nuki/tabpage.py) at /app/nuki/v3/. Both pages share one API client (one metadata cache and one parallel cap per
 process).
 
 The settings come only from the environment (config.py on core/settings.py,
@@ -36,12 +36,12 @@ logger.info(f"DASH_ASYNC_SUPPORT: {os.environ.get('DASH_ASYNC_SUPPORT', 'Not set
 server = Flask(__name__)
 
 import v2  # noqa: E402
-import v3  # noqa: E402
+import tabpage  # noqa: E402
 from core.mdb import api_client  # noqa: E402
 
 client = api_client.Client(**config.client_args(settings))
 v2_app = v2.create_app(server, client=client)
-v3_app = v3.create_app(server, client=client)     # after v2 (see v3/__init__.py, "Routing")
+v3_app = tabpage.create_app(server, client=client)     # after v2 (see tabpage.py, "Routing")
 
 
 if __name__ == "__main__":

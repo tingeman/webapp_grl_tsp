@@ -1,4 +1,4 @@
-"""Unit tests of the trumpet card (apps/nuki/v3/cards/trumpet.py): its own data (PLAN_v3-trumpet.md T1:
+"""Unit tests of the trumpet card (core/tabpage/cards/trumpet.py): its own data (PLAN_v3-trumpet.md T1:
 the installation's whole daily record per logger choice, requested after the tab's own load,
 none for a period, Daily/Full, zoom or pick change or a revisit) and its controls (T2: the
 year slider with greyed incomplete years, the info line (T6: source, record, year), the Means / Daily extremes switch, the
@@ -475,7 +475,7 @@ def trumpet_dict(year=2024, complete=True, valid_days=(365, 300), mode="means") 
 
 class ControlsTest(TrumpetCase):
     def test_year_marks(self):
-        """year_marks (webapp_grl_tsp's): a mark per year with data, labels thinned to at most MAX_YEAR_LABELS (the last always labelled), the years incomplete in "means" mode grey and italic whatever the mode shown"""
+        """year_marks (tsp v1's): a mark per year with data, labels thinned to at most MAX_YEAR_LABELS (the last always labelled), the years incomplete in "means" mode grey and italic whatever the mode shown"""
         years = list(range(2000, 2030))           # 30 years: every 3rd labelled
         t = {"years": years, "means": {str(y): {"complete": y % 2 == 0} for y in years},
              "extremes": {str(y): {"complete": True} for y in years}}
@@ -536,7 +536,7 @@ class ControlsTest(TrumpetCase):
         self.assertEqual(profile_source, f"Borehole SIS2024-03 · {name}")      # the same wording
 
     def test_year_table(self):
-        """the table (webapp_grl_tsp's): depth, max, min, mean (2 decimals, blank for none), valid days; the title the period and the mode; a year without values: no rows (the browser shows TRUMPET_TABLE_EMPTY)"""
+        """the table (tsp v1's): depth, max, min, mean (2 decimals, blank for none), valid days; the title the period and the mode; a year without values: no rows (the browser shows TRUMPET_TABLE_EMPTY)"""
         t = trumpet.year_table(trumpet_dict(), "means")
         self.assertEqual(t, {"title": "2024–2025 · Daily means",
                              "rows": [["0.5", "3.46", "-12.00", "-4.50", "365"], ["10", "-1.00", "-2.00", "", "300"]]})

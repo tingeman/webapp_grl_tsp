@@ -1,6 +1,6 @@
 /* GRL TSP page style, on top of Bootstrap 5.3.8 (bootstrap.min.css in this folder, vendored
    unchanged; version, source and hash in the README, "Third-party files"). Dash includes
-   every .css file of app/assets/ in alphabetical order, so Bootstrap loads first.
+   every .css file of this folder (apps/tsp/v1/assets/) in alphabetical order, so Bootstrap loads first.
 
    Palette: neutral greys and one accent colour (--tsp-accent). The plot colours follow the
    pypf conventions and are set in figures.py, not here. */

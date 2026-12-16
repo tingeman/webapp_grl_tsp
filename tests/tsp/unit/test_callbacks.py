@@ -8,9 +8,9 @@ from unittest import mock
 
 import support
 
-import callbacks
+from v1 import callbacks
 import dash_page
-import texts
+from v1 import texts
 
 EARLIEST = "1960-08-01"
 

@@ -1,4 +1,4 @@
-"""Client.raw of the monitoring_db API client (apps/tsp/api_client.py) against the fake API
+"""Client.raw of the monitoring_db API client (apps/tsp/v1/api_client.py) against the fake API
 (tests/tsp/fake_api.py): the requests it makes (chunks, datetimes, parameters), what it returns and
 the messages it gives when the API fails or answers in an unexpected shape."""
 import datetime as dt
@@ -7,8 +7,8 @@ import unittest
 
 import support
 
-import api_client
-import texts
+from v1 import api_client
+from v1 import texts
 
 QAA = {"station": "QAA2017-03", "serial": "A522C4"}
 NOW = dt.datetime(2026, 11, 10, 9, 30, 15, tzinfo=dt.timezone.utc)

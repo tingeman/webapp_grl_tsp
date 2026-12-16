@@ -1,4 +1,4 @@
-"""tsp's tab page at /app/tsp/ (apps/tsp/tabs_page.py, PLAN_tsp-tabs T5/T6) and the routing of the
+"""tsp's tab page at /app/tsp/ (apps/tsp/tabpage.py, PLAN_tsp-tabs T5/T6) and the routing of the
 tsp server (apps/tsp/app.py: the tab page at /app/tsp/, the previous version at /app/tsp/v1/),
 against the fake API (tests/tsp/fake_api.py), counting its requests. The page's flows run in
 the browser emulation of tests/core/tabpage_browser.py (support.TabPage: the server callbacks in
@@ -8,7 +8,7 @@ Fixture (tests/tsp/fixtures/README.md): the metadata of 7 stations trimmed from 
 (QAA2017-03, GIOS-ITI, KAN-OBO-B, ILU16013T, KAN2005-01, NUKI-SIS-M9, GIOS-SIS), every one a
 borehole by tsp's rules; daily data of QAA2017-03 (2021-08-01..2022-08-01, logger A522C4),
 GIOS-ITI (2023) and KAN-OBO-B (1968). Each test's docstring is its name in the test output
-("unit: tabs_page: <docstring>")."""
+("unit: tabpage: <docstring>")."""
 import datetime as dt
 import json
 import re
@@ -21,8 +21,8 @@ from tabpage_browser import components, text_of
 
 import app as app_module
 import config
-import tabs_page
-import texts
+import tabpage
+from v1 import texts
 from core.mdb import api_client as mdb_api
 from core.mdb import download as mdb_download
 from core.tabpage import query, tabs
@@ -43,7 +43,7 @@ BOREHOLES = ["GIOS-ITI", "GIOS-SIS", "ILU16013T", "KAN-OBO-B", "KAN2005-01", "NU
 
 def period():
     """The page's default period: the last 10 hydrological years up to today (UTC)."""
-    start, end = tabs_page.default_period(10)
+    start, end = tabpage.default_period(10)
     return start.isoformat(), end.isoformat()
 
 
@@ -163,7 +163,7 @@ class ConfigTest(unittest.TestCase):
 
     def test_page_config(self):
         """tsp's PageConfig: Load button, nothing preselected, noindex, the default period of TSP_DEFAULT_YEARS hydrological years, the download as tsp_<station>_<years>.xlsx"""
-        cfg = tabs_page.make_config(config.load({"MDB_API_BASE_URL": "http://x.invalid/mdb", "TSP_DEFAULT_YEARS": "3"}))
+        cfg = tabpage.make_config(config.load({"MDB_API_BASE_URL": "http://x.invalid/mdb", "TSP_DEFAULT_YEARS": "3"}))
         self.assertEqual(cfg.url_prefix, P)
         self.assertTrue(cfg.load_button)
         self.assertFalse(cfg.preselect_station)
@@ -174,8 +174,8 @@ class ConfigTest(unittest.TestCase):
         today = dt.datetime.now(dt.timezone.utc).date()
         self.assertEqual(end, today)
         self.assertEqual(start, dt.date((today.year if today.month >= 8 else today.year - 1) - 2, 8, 1))
-        self.assertEqual(tabs_page.default_period(10, dt.date(2026, 12, 15)), (dt.date(2017, 8, 1), dt.date(2026, 12, 15)))
-        self.assertEqual(tabs_page.default_period(10, dt.date(2026, 7, 31)), (dt.date(2016, 8, 1), dt.date(2026, 7, 31)))
+        self.assertEqual(tabpage.default_period(10, dt.date(2026, 12, 15)), (dt.date(2017, 8, 1), dt.date(2026, 12, 15)))
+        self.assertEqual(tabpage.default_period(10, dt.date(2026, 7, 31)), (dt.date(2016, 8, 1), dt.date(2026, 7, 31)))
         w = cfg.download_wording
         self.assertEqual(mdb_download.filename(QAA, 2021, 2022, w.prefix), "tsp_QAA2017-03_2021-2022.xlsx")
         self.assertEqual((w.title, w.station), (texts.TABS_XLSX_TITLE, texts.TABS_XLSX_STATION))
@@ -189,12 +189,12 @@ class ConfigTest(unittest.TestCase):
                           c.raw_chunk_years), ("http://x.invalid/mdb", 7.0, 2, 3, 2, 1))
         api = support.api()
         c = mdb_api.Client(**config.client_args(support.settings(support.api_url(api))))
-        entries = tabs_page.catalogue(c)
+        entries = tabpage.catalogue(c)
         self.assertEqual([e["name"] for e in entries], BOREHOLES)
         self.assertEqual(entries[-1], {"name": QAA, "label": QAA, "station_identifiers": [QAA], "location": QAA_LOC})
         self.assertIs(c.metadata_v1(), c.metadata_v1())
         self.assertEqual(len(support.requests_to(api, "metadata")), 1)
-        entry = tabs_page.entry(c, M9)
+        entry = tabpage.entry(c, M9)
         self.assertEqual(entry["name"], M9)
         self.assertEqual([lg["value"] for lg in entry["loggers"]],
                          ["deveui:feedbeefcafe0001", "serial:NUKI-SIS-M9:12215"])     # by first measurement
@@ -204,12 +204,12 @@ class ConfigTest(unittest.TestCase):
         """the catalogue carries each station's location (None for ILU16013T), the entry and the model M9's and its installations' (own or the station's); no extra request"""
         api = support.api()
         c = mdb_api.Client(**config.client_args(support.settings(support.api_url(api))))
-        locs = {e["name"]: e["location"] for e in tabs_page.catalogue(c)}
+        locs = {e["name"]: e["location"] for e in tabpage.catalogue(c)}
         self.assertEqual(locs[QAA], QAA_LOC)
         self.assertEqual(locs[M9], M9_LOC)
         self.assertIsNone(locs["ILU16013T"])
         self.assertEqual(sum(loc is not None for loc in locs.values()), len(BOREHOLES) - 1)
-        self.assertEqual(tabs_page.entry(c, M9)["location"], M9_LOC)
+        self.assertEqual(tabpage.entry(c, M9)["location"], M9_LOC)
         model = c.station_model(M9)
         self.assertEqual(model["location"], M9_LOC)
         self.assertEqual({i["identifier"]: i["location"] for i in model["installations"]},

@@ -1,6 +1,6 @@
 """Unit tests of the Recording devices tab of the v3 page (docs/archive/PLAN_v3-layout_COMPLETE.md, T7): the
-devices card (apps/nuki/v3/cards/devices.py: picker, line panels) and the "devices" fetcher of the
-shared tab loading (apps/nuki/v3/cards/data.py: one filtered request per chunk of the picked
+devices card (core/tabpage/cards/devices.py: picker, line panels) and the "devices" fetcher of the
+shared tab loading (core/tabpage/cards/data.py: one filtered request per chunk of the picked
 device's device sensors), driven over HTTP with Flask's test client against the stub
 monitoring_db API (tests/nuki/fake_api.py), as test_v3_borehole.py does. Fixture (make_fixtures.py):
 Mast 9 has the Tekbox (deveui feedbeefcafe0001, 2024-10-14..18) and the Campbell CR300_M9

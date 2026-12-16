@@ -1,4 +1,4 @@
-"""Unit tests of the v3 download card (apps/nuki/v3/cards/download.py; docs/archive/PLAN_v3-layout_COMPLETE.md,
+"""Unit tests of the v3 download card (core/tabpage/cards/download.py; docs/archive/PLAN_v3-layout_COMPLETE.md,
 T9): the station-level card below the tabs, with v2's form and behaviour. A fresh v3 app per
 test with the card registered (``tabs.MODULES["download"]``, patched for the test until
 tabs.py registers it), its callbacks driven over HTTP (pattern-matching ids, scope
@@ -17,7 +17,7 @@ from test_v2_download import M6_SHEETS, open_xlsx, selector
 from test_v2_page import CAMPBELL_M6, TEKBOX_M6
 from test_v3_page import TEKBOX_M9, CAMPBELL_M9, V3PageCase, components, ids_of, text_of
 
-import v3  # noqa: E402
+import tabpage  # noqa: E402  (apps/nuki/tabpage.py: nuki's PageConfig, the page at /app/nuki/v3/)
 from core.mdb import controls  # noqa: E402
 from v2 import texts as v2_texts  # noqa: E402
 from core.tabpage import layout, tabs, texts  # noqa: E402
@@ -38,7 +38,7 @@ class DownloadCardCase(V3PageCase):
     def setUp(self):
         with mock.patch.dict(tabs.MODULES, {"download": download}):
             super().setUp()
-            self.layout = self.http.get(v3.URL_PREFIX + "_dash-layout").get_json()
+            self.layout = self.http.get(tabpage.URL_PREFIX + "_dash-layout").get_json()
         self.catalogue = self.catalogue_store()
         self.server.requests.clear()
         self.server.max_in_flight = 0
@@ -79,7 +79,7 @@ class DownloadCardCase(V3PageCase):
                                           f".{inputs[0][1]}"],
             "state": [{"id": resolve(i), "property": p, "value": v} for i, p, v in state],
         }
-        r = self.http.post(v3.URL_PREFIX + "_dash-update-component", json=payload)
+        r = self.http.post(tabpage.URL_PREFIX + "_dash-update-component", json=payload)
         if r.status_code == 204:
             return {}
         self.assertEqual(r.status_code, 200, r.get_data(as_text=True)[:500])
@@ -145,7 +145,7 @@ class LayoutTest(DownloadCardCase):
     def test_budget(self):
         """the budget: PageContext.download_budget_s when a number; nuki's (a function) is NUKI_DOWNLOAD_TIME_BUDGET_S of the settings, read at each download; none: the default"""
         self.assertEqual(download.budget(PageContext(client=None, url_prefix="", download_budget_s=3.0)), 3.0)
-        page = PageContext(client=None, url_prefix="", download_budget_s=v3.CONFIG.download_budget_s)
+        page = PageContext(client=None, url_prefix="", download_budget_s=tabpage.CONFIG.download_budget_s)
         self.set_settings(nuki_download_time_budget_s=12.5)
         self.assertEqual(download.budget(page), 12.5)
         self.set_settings(nuki_download_time_budget_s=7.0)
@@ -235,7 +235,7 @@ class ExportTest(DownloadCardCase):
 
     def test_running(self):
         """the download callback disables the button while it runs (running=)"""
-        deps = self.http.get(v3.URL_PREFIX + "_dash-dependencies").get_json()
+        deps = self.http.get(tabpage.URL_PREFIX + "_dash-dependencies").get_json()
         cb = next(d for d in deps if '"part":"file"' in d["output"])
         button = json.dumps({"card": "download", "part": "button", "scope": ["MATCH"]}, separators=(",", ":"))
         running = cb.get("running") or {}

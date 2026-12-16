@@ -20,11 +20,11 @@ from tabpage_browser import components  # noqa: E402
 
 import config  # noqa: E402
 import core.tabpage  # noqa: E402
-import v3  # noqa: E402
+import tabpage  # noqa: E402  (apps/nuki/tabpage.py: nuki's PageConfig, the page at /app/nuki/v3/)
 from core.mdb.api_client import Client  # noqa: E402
 from core.tabpage.cards import header  # noqa: E402
 
-P = v3.URL_PREFIX
+P = tabpage.URL_PREFIX
 M6 = "NUKI-SIS-M6"
 M12 = "NUKI-SIS-M12"
 M13 = "NUKI-SIS-M13"
@@ -42,7 +42,7 @@ class Page(BoreholeCase):
         super().setUp()
         if self.TOKEN is not None:
             self.set_settings(dataforsyningen_token=self.TOKEN)
-            self.dash = v3.create_app(Flask("v3headertest"), client=self.client)
+            self.dash = tabpage.create_app(Flask("v3headertest"), client=self.client)
             self.http = self.dash.server.test_client()
             self.reset_browser()
 
@@ -57,9 +57,9 @@ class Page(BoreholeCase):
 class HeaderTest(Page):
     def test_config(self):
         """nuki's v3 PageConfig: the station header on, the map token read from the settings (default empty: no map)"""
-        self.assertTrue(v3.CONFIG.station_header)
+        self.assertTrue(tabpage.CONFIG.station_header)
         self.assertEqual(config.settings.dataforsyningen_token, "")
-        self.assertEqual(core.tabpage.pageconfig.map_token(v3.CONFIG), "")
+        self.assertEqual(core.tabpage.pageconfig.map_token(tabpage.CONFIG), "")
         self.assertNotIn("dataforsyningen_token=", repr(config.settings))
         ids = self.ids()
         self.assertTrue(ids["station-header"]["props"]["hidden"])
@@ -129,7 +129,7 @@ class MapTest(Page):
         root.addHandler(handler)
         root.setLevel(logging.DEBUG)
         try:
-            self.dash = v3.create_app(Flask("v3headerlog"), client=self.client)
+            self.dash = tabpage.create_app(Flask("v3headerlog"), client=self.client)
             self.http = self.dash.server.test_client()
             self.reset_browser()
             self.http.get(P)
@@ -156,7 +156,7 @@ class MapTest(Page):
         self.server.requests = []
         self.client = Client(**config.client_args(config.settings), start_thread=ManualThreads())    # empty cache
         self.dash = core.tabpage.create_app(Flask("v3noheader"), self.client,
-                                            dataclasses.replace(v3.CONFIG, station_header=False))
+                                            dataclasses.replace(tabpage.CONFIG, station_header=False))
         self.http = self.dash.server.test_client()
         without = flow()
         self.assertIsNone(self.header())

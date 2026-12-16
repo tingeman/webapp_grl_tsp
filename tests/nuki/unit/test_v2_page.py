@@ -314,7 +314,7 @@ class AssetsTest(unittest.TestCase):
         return r.status_code, r.get_data()
 
     def test_bootstrap_file(self):
-        """core/assets/bootstrap.min.css (the v2 page's assets folder) is byte-identical to apps/tsp/assets/bootstrap.min.css (sha256) and Bootstrap 5.3.8"""
+        """core/assets/bootstrap.min.css (the v2 page's assets folder) is byte-identical to apps/tsp/v1/assets/bootstrap.min.css (sha256) and Bootstrap 5.3.8"""
         data = (v2.ASSETS / "bootstrap.min.css").read_bytes()
         self.assertEqual(hashlib.sha256(data).hexdigest(), BOOTSTRAP_SHA256)
         self.assertIn(b"Bootstrap  v5.3.8", data[:200])

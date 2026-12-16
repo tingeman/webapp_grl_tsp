@@ -1,5 +1,5 @@
 """Unit tests of the borehole tab of the v3 page (docs/archive/PLAN_v3-layout_COMPLETE.md, T5): the shared
-tab data loading (apps/nuki/v3/cards/data.py: request, loader, key store, Full zoom) and the cards
+tab data loading (core/tabpage/cards/data.py: request, loader, key store, Full zoom) and the cards
 gt_timeseries, gt_profile and trumpet, driven over HTTP with Flask's test client against the
 stub monitoring_db API (tests/nuki/fake_api.py), as test_v3_page.py does. The clientside callbacks
 (the cards drawing from the tab store) run in the browser only: here their registration and
@@ -19,7 +19,7 @@ from flask import Flask
 from support import ApiTestCase, ManualThreads, config
 from tabpage_browser import Browser, sid  # noqa: F401  (sid: also for the other v3 test modules)
 
-import v3  # noqa: E402
+import tabpage  # noqa: E402  (apps/nuki/tabpage.py: nuki's PageConfig, the page at /app/nuki/v3/)
 from core.mdb import api_client  # noqa: E402
 from core.mdb.api_client import Client  # noqa: E402
 from v2 import texts as v2_texts  # noqa: E402
@@ -44,8 +44,8 @@ class BoreholeCase(Browser, ApiTestCase):
         self.set_settings(mdb_api_daily_chunk_years=3)
         self.client = Client(**config.client_args(config.settings), start_thread=ManualThreads())
         self.api = self.server      # the stub API
-        self.prefix = v3.URL_PREFIX
-        self.dash = v3.create_app(Flask("v3test"), client=self.client)
+        self.prefix = tabpage.URL_PREFIX
+        self.dash = tabpage.create_app(Flask("v3test"), client=self.client)
         self.http = self.dash.server.test_client()
         self.reset_browser()
         self.trumpet_keys = {}      # scope -> the trumpet key store's data
@@ -59,7 +59,7 @@ class BoreholeCase(Browser, ApiTestCase):
         masts = self.post("load_masts", [("masts", "data"), ("mast", "options"), ("mast", "value"),
                                          ("masts-message", "children"), ("loaded", "data"), ("resolution", "value"),
                                          ("link-note", "children")],
-                          [("url", "pathname", v3.URL_PREFIX), ("url", "search", "")])["masts"]["data"]
+                          [("url", "pathname", tabpage.URL_PREFIX), ("url", "search", "")])["masts"]["data"]
         r = self.post("fill_mast", [("masts", "data"), ("model", "data"), ("logger", "options"), ("logger", "value"),
                                     ("masts-message", "children")],
                       [("mast", "value", M9)], state=[("masts", "data", masts), ("loaded", "data", None)])
@@ -259,7 +259,7 @@ class LoadTest(BoreholeCase):
 
     def test_gate_registered(self):
         """the gate is a clientside callback (request store -> load store, key store); the loader runs on the load store, without an initial call"""
-        deps = self.http.get(v3.URL_PREFIX + "_dash-dependencies").get_json()
+        deps = self.http.get(tabpage.URL_PREFIX + "_dash-dependencies").get_json()
         gates = [d for d in deps if d.get("clientside_function") and '"card":"tab-load"' in d["output"]]
         self.assertEqual(len(gates), 1)
         self.assertEqual([i["id"] for i in gates[0]["inputs"]], ['{"card":"tab-request","scope":["MATCH"]}'])
@@ -479,7 +479,7 @@ class CardsTest(BoreholeCase):
                      texts.PROFILE_TABLE_EMPTY):
             self.assertIn(json.dumps(text), js)
         self.assertIn('kinds.indexOf("annual-max") >= 0', js)       # as profile.js decides
-        deps = self.http.get(v3.URL_PREFIX + "_dash-dependencies").get_json()
+        deps = self.http.get(tabpage.URL_PREFIX + "_dash-dependencies").get_json()
         draw = [d for d in deps if d.get("clientside_function") and '"part":"day"' in " ".join(i["id"] for i in d["inputs"])
                 and d["output"].startswith('..{"card":"gt_profile","part":"graph"')]
         self.assertEqual(len(draw), 1)
@@ -529,7 +529,7 @@ class CardsTest(BoreholeCase):
         self.assertIn(gt_profile.STEP_FN, gt_profile.STEP_JS)
         self.assertIn(gt_profile.DISABLED_FN, gt_profile.DISABLED_JS)
         self.assertIn(json.dumps(gt_profile.STEPS), gt_profile.STEP_JS)
-        deps = self.http.get(v3.URL_PREFIX + "_dash-dependencies").get_json()
+        deps = self.http.get(tabpage.URL_PREFIX + "_dash-dependencies").get_json()
         cid = lambda part: json.dumps({"card": "gt_profile", "part": part, "scope": ["MATCH"]}, separators=(",", ":"))  # noqa: E731
         step = [d for d in deps if d.get("clientside_function") and any(i["id"] == cid("back30") for i in d["inputs"])]
         self.assertEqual(len(step), 1)
@@ -645,7 +645,7 @@ class CardsTest(BoreholeCase):
         for name in (gt_timeseries.NAME, gt_profile.NAME, trumpet.NAME):
             self.assertIs(tabs.card(name), {"gt_timeseries": gt_timeseries, "gt_profile": gt_profile,
                                             "trumpet": trumpet}[name])
-        deps = self.http.get(v3.URL_PREFIX + "_dash-dependencies").get_json()
+        deps = self.http.get(tabpage.URL_PREFIX + "_dash-dependencies").get_json()
         clientside = [d for d in deps if d.get("clientside_function")]
         inputs = [" ".join(i["id"] for i in d["inputs"]) for d in clientside]
         copies = [d["output"] for d, i in zip(clientside, inputs) if "tab-store" in i]
@@ -665,7 +665,7 @@ class CardsTest(BoreholeCase):
         marks = [d["output"] for d, i in zip(clientside, inputs) if '"part":"day"' in i and '"part":"year"' in i]
         self.assertEqual(len(marks), 1)
         self.assertTrue(marks[0].startswith('{"card":"gt_timeseries","part":"graph","scope":["MATCH"]}.figure@'))
-        body = self.http.get(v3.URL_PREFIX).get_data(as_text=True)
+        body = self.http.get(tabpage.URL_PREFIX).get_data(as_text=True)
         self.assertRegex(body, r'src="/app/nuki/v3/base/profile\.js\?m=\d+"')     # core/assets/profile.js
         self.assertIn("nuki.profile", gt_profile.DRAW_JS)
 

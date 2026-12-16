@@ -1,6 +1,6 @@
 """Unit tests of the mast tab of the v3 page (docs/archive/PLAN_v3-layout_COMPLETE.md, T6): the
 generic_lines card (every time series of the installation, one panel per unit group) on the
-"installation" fetcher of the shared tab data loading (apps/nuki/v3/cards/data.py), driven over
+"installation" fetcher of the shared tab data loading (core/tabpage/cards/data.py), driven over
 HTTP with Flask's test client against the stub monitoring_db API (tests/nuki/fake_api.py), as
 test_v3_borehole.py does (its helpers are reused). The fixture data is described in
 tests/nuki/fixtures/make_fixtures.py (Mast 9's mast NUKI-SIS-M9-MAST: weather and inclination

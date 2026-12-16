@@ -4,7 +4,7 @@ the page from it; the cards, tabs, loading, download and comparison are the same
 every app.
 
 A plain frozen dataclass, no Dash and no HTTP: the app makes one at import time (nuki:
-apps/nuki/v3/__init__.py ``CONFIG``).
+apps/nuki/tabpage.py ``CONFIG``; tsp: apps/tsp/tabpage.py ``make_config``).
 """
 from __future__ import annotations
 

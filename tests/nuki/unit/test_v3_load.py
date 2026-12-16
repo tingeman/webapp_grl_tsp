@@ -28,10 +28,10 @@ from test_v3_page import ALL_M9, CAMPBELL_M9, M9, MAST_M9, TEKBOX_M9  # noqa: E4
 from tabpage_browser import components, text_of  # noqa: E402
 
 import core.tabpage  # noqa: E402
-import v3  # noqa: E402
+import tabpage  # noqa: E402  (apps/nuki/tabpage.py: nuki's PageConfig, the page at /app/nuki/v3/)
 from core.tabpage import callbacks, query, tabs, texts  # noqa: E402
 
-P = v3.URL_PREFIX
+P = tabpage.URL_PREFIX
 M6 = "NUKI-SIS-M6"
 PERIOD = ("2024-10-14", "2026-09-23")       # All loggers of Mast 9
 LOAD_M9 = "?st=NUKI-SIS-M9&logger=all:NUKI-SIS-M9&from=2024-10-14&to=2026-09-23&res=daily"
@@ -47,10 +47,10 @@ class Page(BoreholeCase):
     def setUp(self):
         super().setUp()
         if self.LOAD_BUTTON:
-            cfg = dataclasses.replace(v3.CONFIG, load_button=True, preselect_station=False)
+            cfg = dataclasses.replace(tabpage.CONFIG, load_button=True, preselect_station=False)
             self.dash = core.tabpage.create_app(Flask("v3loadtest"), self.client, cfg)
         else:
-            self.dash = v3.create_app(Flask("v3livetest"), client=self.client)
+            self.dash = tabpage.create_app(Flask("v3livetest"), client=self.client)
         self.http = self.dash.server.test_client()
         self.reset_browser()
 
@@ -68,7 +68,7 @@ class LoadButtonTest(Page):
         for cid in ("loaded", "url-query", "url-written"):
             self.assertEqual(by_id[cid]["type"], "Store")
         self.assertIs(by_id["url"]["props"]["refresh"], False)
-        nuki = v3.create_app(Flask("v3plain"), client=self.client)
+        nuki = tabpage.create_app(Flask("v3plain"), client=self.client)
         tree = json.loads(nuki.server.test_client().get(P + "_dash-layout").get_data(as_text=True))
         ids = {c["props"].get("id") for c in components(tree) if isinstance(c["props"].get("id"), str)}
         self.assertNotIn("load", ids)

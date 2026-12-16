@@ -46,7 +46,7 @@ from dataclasses import dataclass
 
 import requests
 
-import texts
+from . import texts
 
 logger = logging.getLogger("tsp.api")
 

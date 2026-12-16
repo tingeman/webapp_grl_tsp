@@ -50,7 +50,7 @@ Inside the card (``card_id(NAME, scope, part)``): "note", "body", "year" (dcc.Sl
 (the info line under the plot), "mode" (RadioItems), "graph", "table" (the "Show values"
 fold's content, core/tabpage/cards/values.py), "drawn" (dcc.Store: the trumpet store "rev" drawn).
 
-How the callbacks resolve (the renderer's rules: core/tabpage/cards/data.py, tests/unit/test_v3_wiring.py)
+How the callbacks resolve (the renderer's rules: core/tabpage/cards/data.py, tests/nuki/unit/test_v3_wiring.py)
 -------------------------------------------------------------------------------------------------
 The stores are made in one chunk with the tab stores, for every borehole tab, while no tab
 content (request store, cards) may exist for them. A callback with one of these stores as an
@@ -127,7 +127,7 @@ when its year and mode equal the last ones; State the trumpet store and the requ
 figure, the info line under the plot and the table of that year and mode, all from the part,
 and the view store {"rev", "year", "mode"}.
 
-The slider (webapp_grl_tsp's): every year with data as a mark (``year_marks``: labels thinned
+The slider (tsp v1's): every year with data as a mark (``year_marks``: labels thinned
 to ``MAX_YEAR_LABELS``, the years incomplete in "means" mode grey and italic, ``step=None``:
 only the marks can be picked), ``included=False``, ``updatemode="mouseup"``. The info line
 under the plot (``year_label``, T6), as the profile's: the data used (``source_text``: the

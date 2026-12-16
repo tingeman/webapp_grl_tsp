@@ -121,10 +121,10 @@ class PagesTest(unittest.TestCase):
                           if "callback" in cb}, {"v2.callbacks"})
 
     def test_no_global_callback_decorator(self):
-        """app.py, apps/nuki/v2/, apps/nuki/v3/, core/mdb/ and core/tabpage/ register callbacks with app.callback, never the global dash.callback"""
+        """app.py, apps/nuki/v2/, apps/nuki/tabpage.py, core/mdb/ and core/tabpage/ register callbacks with app.callback, never the global dash.callback"""
         tabpage = support.CORE_MDB_DIR.parent / "tabpage"
         files = ([support.APP_DIR / "app.py"] + sorted((support.APP_DIR / "v2").glob("*.py"))
-                 + sorted((support.APP_DIR / "v3").rglob("*.py"))
+                 + [support.APP_DIR / "tabpage.py"]
                  + sorted(support.CORE_MDB_DIR.glob("*.py")) + sorted(tabpage.rglob("*.py")))
         self.assertTrue(any(p.parent == support.CORE_MDB_DIR for p in files), support.CORE_MDB_DIR)
         self.assertTrue(any(p.parent == tabpage / "cards" for p in files), tabpage)

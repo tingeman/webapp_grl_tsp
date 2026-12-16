@@ -1,8 +1,8 @@
 """Shared helpers of the unit tests (tests/tsp/unit/test_*.py).
 
 The unit tests run inside the built image, as the app user webapp (uid 30000), in one
-container with --network none (see run_unit.py and tests/run.sh). The app's modules are
-imported from /app/apps/tsp as top-level modules, as gunicorn does (TSP_APP_DIR overrides
+container with --network none (see run_unit.py and tests/run.sh). The app's modules (app,
+config, tabpage, the package v1) are imported from /app/apps/tsp, the import root, as gunicorn does (TSP_APP_DIR overrides
 the directory). tests/run.sh sets MDB_API_BASE_URL to an unreachable dummy in that container,
 so importing app.py works. With APP_SRC set, tests/run.sh copies the checkout's apps/ and
 core/ over /app first, so the checkout's code is tested without a rebuild.
@@ -103,7 +103,7 @@ def open_page(base_url: str, **env):
 
 
 class TabPage(tabpage_browser.Browser):
-    """tsp's tab page at /app/tsp/ (apps/tsp/tabs_page.py) in the browser emulation of
+    """tsp's tab page at /app/tsp/ (apps/tsp/tabpage.py) in the browser emulation of
     tests/core/tabpage_browser.py: a new server (app.create_server) for these settings on the
     fake API ``server``, nothing loaded yet. ``self.server`` is the Flask server, ``self.api``
     the fake API."""

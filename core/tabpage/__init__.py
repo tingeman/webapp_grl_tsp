@@ -2,7 +2,8 @@
 apps (PLAN_tsp-tabs T2; built in docs/archive/PLAN_v3-layout_COMPLETE.md as apps/nuki/v3/).
 An app makes its page with ``create_app(server, client, config)``; everything the app has of
 its own is in ``config`` (``PageConfig``, pageconfig.py): prefix, texts, banner, the station
-list. nuki's v3 page at /app/nuki/v3/ is ``v3.create_app`` (apps/nuki/v3/__init__.py).
+list. nuki's v3 page at /app/nuki/v3/ is ``tabpage.create_app`` (apps/nuki/tabpage.py), tsp's
+page at /app/tsp/ ``tabpage.create_app`` (apps/tsp/tabpage.py).
 
 ``create_app`` makes one Dash app on the given Flask server, with its own prefix, layout and
 callbacks, so its component ids never clash with another Dash app's on that server (nuki's

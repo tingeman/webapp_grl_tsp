@@ -1,5 +1,5 @@
 """The API token (R27, PLAN_settings-layout T2) in tsp: the v1 page's own client
-(apps/tsp/api_client.py) and the tab page's shared client (core/mdb/api_client.py via
+(apps/tsp/v1/api_client.py) and the tab page's shared client (core/mdb/api_client.py via
 config.client_args), against the fake API (tests/tsp/fake_api.py, which records the request
 headers and can require a token): the Authorization header with MDB_API_TOKEN and without
 it, a 401/403 as the normal API error with the "refused access" text on both pages, and the
@@ -14,9 +14,9 @@ import support
 from support import TabPage
 from tabpage_browser import text_of
 
-import api_client
+from v1 import api_client
 import config
-import texts
+from v1 import texts
 from core.mdb import api_client as mdb_api
 from core.mdb import texts as mdb_texts
 

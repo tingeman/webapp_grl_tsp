@@ -1,4 +1,4 @@
-"""Unit tests of the v3 page skeleton (apps/nuki/v3/; docs/archive/PLAN_v3-layout_COMPLETE.md, T3): the page at
+"""Unit tests of the v3 page skeleton (apps/nuki/tabpage.py; docs/archive/PLAN_v3-layout_COMPLETE.md, T3): the page at
 /app/nuki/v3/ on the production Flask server next to the v2 page (routing: the v2 catch-all
 does not shadow it, the v2 URLs and redirects are unchanged), its layout (banner, controls,
 tabs, the station-level placeholder card), and its callbacks driven over HTTP with Flask's
@@ -18,7 +18,7 @@ from support import APP_DIR, CORE_MDB_DIR, ApiTestCase, ManualThreads, config
 
 import app  # noqa: E402  (the production server)
 import v2  # noqa: E402
-import v3  # noqa: E402
+import tabpage  # noqa: E402  (apps/nuki/tabpage.py: nuki's PageConfig, the page at /app/nuki/v3/)
 from core.mdb import api_client  # noqa: E402
 from core.mdb.api_client import Client  # noqa: E402
 from core.tabpage import callbacks, tabs, texts  # noqa: E402
@@ -82,8 +82,8 @@ class RoutingTest(unittest.TestCase):
         status, body = self.get("/app/nuki/v3/")
         self.assertEqual(status, 200, body[:300])
         self.assertEqual(dash_config(body).get("requests_pathname_prefix"), "/app/nuki/v3/")
-        self.assertIn(f"<title>{v3.PAGE_TITLE}</title>", body)
-        self.assertEqual(v3.URL_PREFIX, "/app/nuki/v3/")
+        self.assertIn(f"<title>{tabpage.PAGE_TITLE}</title>", body)
+        self.assertEqual(tabpage.URL_PREFIX, "/app/nuki/v3/")
         self.assertIs(app.v3_app.server, app.server)
 
     def test_noindex(self):
@@ -235,9 +235,9 @@ class RoutingTest(unittest.TestCase):
                          {"v2.callbacks"})
 
     def test_no_global_callback_decorator(self):
-        """apps/nuki/v3/ and core/tabpage/ register callbacks with app.callback, never the global dash.callback"""
+        """apps/nuki/tabpage.py and core/tabpage/ register callbacks with app.callback, never the global dash.callback"""
         pattern = re.compile(r"^\s*@(dash\.)?callback\b|^\s*from dash import .*\bcallback\b", re.M)
-        paths = sorted((APP_DIR / "v3").rglob("*.py")) + sorted(TABPAGE_DIR.rglob("*.py"))
+        paths = [APP_DIR / "tabpage.py"] + sorted(TABPAGE_DIR.rglob("*.py"))
         self.assertIn(TABPAGE_DIR / "cards" / "data.py", paths)
         for path in paths:
             self.assertIsNone(pattern.search(path.read_text(encoding="utf-8")), path)
@@ -266,7 +266,7 @@ class V3PageCase(ApiTestCase):
         super().setUp()
         self.set_settings(mdb_api_daily_chunk_years=3)
         self.client = Client(**config.client_args(config.settings), start_thread=ManualThreads())
-        self.dash = v3.create_app(Flask("v3test"), client=self.client)
+        self.dash = tabpage.create_app(Flask("v3test"), client=self.client)
         self.http = self.dash.server.test_client()
 
     def call(self, outputs, inputs, state=(), changed=None):
@@ -284,7 +284,7 @@ class V3PageCase(ApiTestCase):
             "changedPropIds": [changed or f"{inputs[0][0]}.{inputs[0][1]}"],
             "state": [{"id": i, "property": p, "value": v} for i, p, v in state],
         }
-        r = self.http.post(v3.URL_PREFIX + "_dash-update-component", json=payload)
+        r = self.http.post(tabpage.URL_PREFIX + "_dash-update-component", json=payload)
         if r.status_code == 204:
             return {}
         self.assertEqual(r.status_code, 200, r.get_data(as_text=True)[:500])
@@ -293,7 +293,7 @@ class V3PageCase(ApiTestCase):
     def masts(self):
         return self.call([("masts", "data"), ("mast", "options"), ("mast", "value"), ("masts-message", "children"),
                           ("loaded", "data"), ("resolution", "value"), ("link-note", "children")],
-                         [("url", "pathname", v3.URL_PREFIX), ("url", "search", "")])["masts"]["data"]
+                         [("url", "pathname", tabpage.URL_PREFIX), ("url", "search", "")])["masts"]["data"]
 
     def fill(self, mast, masts):
         return self.call([("masts", "data"), ("model", "data"), ("logger", "options"), ("logger", "value"),
@@ -369,14 +369,14 @@ class ControlsTest(V3PageCase):
         self.server.token = "tok-v3"
         r = self.call([("masts", "data"), ("mast", "options"), ("mast", "value"), ("masts-message", "children"),
                        ("loaded", "data"), ("resolution", "value"), ("link-note", "children")],
-                      [("url", "pathname", v3.URL_PREFIX), ("url", "search", "")])
+                      [("url", "pathname", tabpage.URL_PREFIX), ("url", "search", "")])
         self.assertEqual(r["mast"]["options"], [])
         message = text_of(r["masts-message"]["children"])
         self.assertIn(v2.texts.API_REFUSED, message)
         self.assertNotIn("tok-v3", json.dumps(r))
         self.set_settings(mdb_api_token="tok-v3")
         self.client = Client(**config.client_args(config.settings), start_thread=ManualThreads())
-        self.dash = v3.create_app(Flask("v3test-token"), client=self.client)
+        self.dash = tabpage.create_app(Flask("v3test-token"), client=self.client)
         self.http = self.dash.server.test_client()
         self.assertIn(M9, [m["name"] for m in self.masts()])
 

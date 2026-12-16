@@ -7,9 +7,10 @@ with ``app.callback`` on this instance only (see callbacks.py), never with the g
 The old URLs under /app/nuki/v2/ (the page was served there until the switch-over) answer 301
 to the new ones (add_legacy_redirects).
 
-The package is imported as ``v2`` (app/ is the module root: WORKDIR /app in the image, /app on
-sys.path in the unit tests). Its modules import each other relatively, so their names
-(layout, callbacks, texts) cannot collide with top-level modules of app/. The API client,
+The package is imported as ``v2`` (apps/nuki/ is the import root: the working directory of
+gunicorn, /app/apps/nuki in the image, on sys.path in the unit tests). Its modules import each
+other relatively, so their names (layout, callbacks, texts) cannot collide with top-level
+modules of apps/nuki/. The API client,
 figures, join, profile, download and the plain callback helpers are in the shared package
 core/mdb/ (PLAN_tsp-tabs T1).
 
@@ -39,13 +40,13 @@ ASSETS = Path(core.__file__).resolve().parent / "assets"      # core/assets/ (sh
 ASSETS_IGNORE = r"^stationmap\.js$"                         # file names in core/assets/
 ASSETS_PATH_IGNORE = [r"^vendor$"]                          # its folders
 REVIEW_URL = URL_PREFIX + "v0p1-review/"
-V3_URL = URL_PREFIX + "v3/"         # the v3 page (apps/nuki/v3/, core/tabpage/), linked from the banner
+V3_URL = URL_PREFIX + "v3/"         # the v3 page (apps/nuki/tabpage.py, core/tabpage/), linked from the banner
 REVIEW_DIR = Path(__file__).resolve().parent / "v0p1_review"
 REVIEW_FILES = ("index.html", "data.json", "plotly.min.js")   # exactly what is served
 
 
 def add_review_page(server):
-    """Serve the static review page of the V0.1 corrections (app/v2/v0p1_review/, see its
+    """Serve the static review page of the V0.1 corrections (apps/nuki/v2/v0p1_review/, see its
     README.txt) on ``server``: REVIEW_URL -> index.html, REVIEW_URL<file> for the files in
     REVIEW_FILES only (404 for anything else). The path without the trailing slash redirects
     (relative Location, so it is right behind a TLS-terminating proxy), so the page's relative

@@ -1,5 +1,5 @@
 """The shared packages core/mdb/ (PLAN_tsp-tabs T1) and core/tabpage/ (T2) stand on their own: no
-module imports from an app (apps/, or an app's top-level modules config, app, v2, v3), and every
+module imports from an app (apps/, or an app's top-level modules app, config, tabpage, v1, v2), and every
 module imports without app settings."""
 import ast
 import importlib
@@ -10,7 +10,7 @@ import support
 CORE_DIR = support.CORE_PARENT_DIR / "core"
 MDB_DIR = CORE_DIR / "mdb"
 TABPAGE_DIR = CORE_DIR / "tabpage"
-APP_MODULES = {"apps", "app", "config", "v2", "v3"}
+APP_MODULES = {"apps", "app", "config", "tabpage", "v1", "v2"}
 
 
 def module_name(path) -> str:
@@ -34,7 +34,7 @@ def imported_tops(path) -> set:
 
 class ImportsTest(unittest.TestCase):
     def test_no_app_imports(self):
-        """no module of core/mdb/ imports from apps/ or an app's top-level modules (config, app, v2, v3)"""
+        """no module of core/mdb/ imports from apps/ or an app's top-level modules (app, config, tabpage, v1, v2)"""
         paths = sorted(MDB_DIR.glob("*.py"))
         self.assertTrue(paths, MDB_DIR)
         for path in paths:
@@ -50,7 +50,7 @@ class ImportsTest(unittest.TestCase):
                 self.assertEqual(importlib.import_module(name).__name__, name)
 
     def test_tabpage_no_app_imports(self):
-        """no module of core/tabpage/ (with cards/ and plots/) imports from apps/ or an app's top-level modules (config, app, v2, v3), even inside a function"""
+        """no module of core/tabpage/ (with cards/ and plots/) imports from apps/ or an app's top-level modules (app, config, tabpage, v1, v2), even inside a function"""
         paths = sorted(TABPAGE_DIR.rglob("*.py"))
         self.assertIn(TABPAGE_DIR / "cards" / "download.py", paths)
         self.assertIn(TABPAGE_DIR / "plots" / "trumpet.py", paths)

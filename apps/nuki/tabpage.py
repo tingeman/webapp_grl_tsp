@@ -1,7 +1,8 @@
 """nuki's v3 page (installation tabs, modular plot cards), under construction, at /app/nuki/v3/:
 see docs/archive/PLAN_v3-layout_COMPLETE.md. Since PLAN_tsp-tabs T2 the page is the shared tab
-page (core/tabpage/, ``core.tabpage.create_app``); this package holds only nuki's configuration
-of it (``CONFIG``, a ``core.tabpage.PageConfig``) and the ``create_app`` that app.py calls.
+page (core/tabpage/, ``core.tabpage.create_app``); this module (apps/nuki/tabpage.py, until
+PLAN_settings-layout T4 the package v3/) holds only nuki's configuration of it (``CONFIG``, a
+``core.tabpage.PageConfig``) and the ``create_app`` that app.py calls.
 
 ``app.py`` calls ``create_app(server, client)`` once, after ``v2.create_app``, on the same Flask
 server and with the same api_client.Client (one metadata cache and one parallel cap per

@@ -1,5 +1,5 @@
 """Unit tests of the comparison axis of the v3 page (docs/archive/PLAN_v3-layout_COMPLETE.md, T8;
-apps/nuki/v3/cards/compare.py): the "Compare with…" picker of the gt_timeseries and generic_lines
+core/tabpage/cards/compare.py): the "Compare with…" picker of the gt_timeseries and generic_lines
 cards, the comparison overlay (``timeseries.comparison_overlay``, composed in the browser;
 here with its Python reference ``timeseries.compose``), the requests it makes (counted at the
 stub API, tests/nuki/fake_api.py) and how the picks follow the tab, the logger, the mast, Daily/Full

@@ -39,11 +39,7 @@ import uuid
 import dash_bootstrap_components as dbc
 from dash import Input, Output, Patch, State, ctx, html, no_update
 
-import api_client
-import figures
-import layout
-import rawseries
-import texts
+from . import api_client, figures, layout, rawseries, texts
 from core import trumpet
 
 logger = logging.getLogger("tsp")

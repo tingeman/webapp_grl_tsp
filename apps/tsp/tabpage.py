@@ -1,7 +1,7 @@
 """tsp's tab page at /app/tsp/ (PLAN_tsp-tabs T5): the shared tab page (core/tabpage/, nuki's
 v3 layout: one tab per installation of the station, a Recording devices tab, the station
 download) with tsp's configuration. app.py mounts it on the same Flask server as the previous
-version of the page (the v1 modules, /app/tsp/v1/).
+version of the page (the package v1/, /app/tsp/v1/).
 
     config = make_config(settings)          # tsp's core.tabpage.PageConfig
     create_app(server, settings, client=None)   -> the page's Dash app on ``server``
@@ -20,12 +20,12 @@ What is tsp's own (``make_config``):
   v2 metadata (``Client.station_entry``, cached; the request the tabs need anyway);
 - the period: the last TSP_DEFAULT_YEARS hydrological years (1 August .. today), as v1;
 - the station header with its map (``station_header``; the map with DATAFORSYNINGEN_TOKEN);
-- texts (texts.py, "the tab page"), the footer's link to the previous version, the
+- texts (v1/texts.py, "the tab page"), the footer's link to the previous version, the
   download's file name prefix "tsp" and workbook title.
 
 The client is ``core.mdb.api_client.Client`` with tsp's settings (``config.client_args``:
 MDB_API_*), its own metadata cache and parallel cap; v1 keeps its own client
-(api_client.Client). Nothing here opens a connection or starts a thread (gunicorn --preload).
+(v1.api_client.Client). Nothing here opens a connection or starts a thread (gunicorn --preload).
 """
 from __future__ import annotations
 
@@ -38,9 +38,9 @@ from core.mdb import api_client as mdb_api
 from core.mdb import download as mdb_download
 from core.mdb import texts as mdb_texts
 
-import api_client       # v1's client module: the borehole rules (stations)
 import config
-import texts
+from v1 import api_client       # v1's client module: the borehole rules (stations)
+from v1 import texts            # tsp's texts; the tab page's at its end
 
 URL_PREFIX = "/app/tsp/"
 V1_URL = "/app/tsp/v1/"     # the previous version, linked in the footer

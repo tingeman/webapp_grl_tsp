@@ -2,7 +2,8 @@
 nuki's phase 2 page, docs/archive/PLAN_api-v2_COMPLETE.md, T8; moved out of apps/nuki/v2/ in
 PLAN_tsp-tabs T1).
 
-The best of webapp_grl_tsp/app/api_client.py (Client, ApiError, chunked /daily and /raw with
+The best of tsp's v1 client (apps/tsp/v1/api_client.py, then app/api_client.py of the old tsp
+repository; Client, ApiError, chunked /daily and /raw with
 timing) and the phase 1 db_connector.py (root URL, connect-only retries, the mast catalogue,
 the column selection), which this module does not import.
 
@@ -235,7 +236,7 @@ def _pieces(first, last, next_boundary):
 
 def daily_chunks(start, end, years: int, now: dt.datetime | None = None) -> list:
     """(start, end) request parameters covering start..end, split at 1 August into pieces of
-    ``years`` hydrological years (webapp_grl_tsp's rule). Dates: the days start..end (both
+    ``years`` hydrological years (tsp v1's rule). Dates: the days start..end (both
     inclusive); datetimes (UTC if naive): exactly start..end. Consecutive pieces touch without
     overlap (end = next start - 1 s); the last ends at ``end`` or ``now``, whichever is earlier.
     Empty if the period lies after ``now`` or end is before start."""

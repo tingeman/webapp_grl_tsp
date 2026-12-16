@@ -33,10 +33,9 @@ import datetime as dt
 import dash_bootstrap_components as dbc
 from dash import dcc, html
 
-import figures
-import texts
+from . import figures, texts
 
-# the tab page (tabs_page.py), linked from this page, the previous version (PLAN_tsp-tabs T5)
+# the tab page (tabpage.py), linked from this page, the previous version (PLAN_tsp-tabs T5)
 NEW_PAGE_URL = "/app/tsp/"
 
 

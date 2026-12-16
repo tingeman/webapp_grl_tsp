@@ -1,5 +1,5 @@
 """Every text of tsp's pages, in one place (English): the previous version at /app/tsp/v1/
-(the v1 modules) and, at the end, the tab page at /app/tsp/ (tabs_page.py: its own wording;
+(the package v1/) and, at the end, the tab page at /app/tsp/ (tabpage.py: its own wording;
 the rest of that page's wording is the shared tab page's, core/tabpage/texts.py and
 core/mdb/texts.py). A translation is a copy of this module with the same names; nothing else
 in the app holds user-facing wording.
@@ -119,7 +119,7 @@ TIMING_NONE = "–"
 TIMING_DETAILS = "Requests"
 TIMING_REQUEST_LINE = "{start} → {end}: {seconds:.2f} s, {size}"
 
-# ---- the tab page at /app/tsp/ (tabs_page.py, PLAN_tsp-tabs T5) -----------------------------
+# ---- the tab page at /app/tsp/ (tabpage.py, PLAN_tsp-tabs T5) -----------------------------
 # title, subtitle and footer: TITLE, SUBTITLE, FOOTER above
 TABS_PAGE_TITLE = "GRL TSP: thermal state of permafrost"
 TABS_STATION = "Station"

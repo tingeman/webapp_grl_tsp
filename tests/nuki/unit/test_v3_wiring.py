@@ -18,7 +18,7 @@ import unittest
 from test_v3_borehole import BoreholeCase, sid  # noqa: E402
 from test_v3_page import ALL_M9, components  # noqa: E402
 
-import v3  # noqa: E402
+import tabpage  # noqa: E402  (apps/nuki/tabpage.py: nuki's PageConfig, the page at /app/nuki/v3/)
 from core.tabpage import tabs  # noqa: E402
 from core.tabpage.cards import data, trumpet  # noqa: E402
 
@@ -73,7 +73,7 @@ def _instance(pattern, vals):
 
 class WiringTest(BoreholeCase):
     def deps(self):
-        return self.http.get(v3.URL_PREFIX + "_dash-dependencies").get_json()
+        return self.http.get(tabpage.URL_PREFIX + "_dash-dependencies").get_json()
 
     def ids(self, tree) -> set:
         return {_key(c["props"]["id"]) for c in components(tree) if c["props"].get("id") is not None}
@@ -142,7 +142,7 @@ class WiringTest(BoreholeCase):
     def test_every_tab_wiring(self):
         """every tab of Mast 9 (each installation and Recording devices): each pattern-matching callback that its content or the tab stores resolve finds all its MATCH Inputs, States and Outputs (no ReferenceError in the browser)"""
         model = self.model()
-        page = self.ids(json.loads(self.http.get(v3.URL_PREFIX + "_dash-layout").get_data(as_text=True)))
+        page = self.ids(json.loads(self.http.get(tabpage.URL_PREFIX + "_dash-layout").get_data(as_text=True)))
         r = self.post("make_stores", [("tab-stores", "children"), ("tab-stores-rev", "data")],
                       [("model", "data", model)])
         stores = self.ids(r["tab-stores"]["children"])
@@ -158,7 +158,7 @@ class WiringTest(BoreholeCase):
     def test_trumpet_wiring(self):
         """the trumpet's own stores: made with the tab stores, for the borehole tabs only; a change of a borehole's tab store runs the trumpet's gate and a change of its load store the trumpet's loader, with all their parts, whatever tab is shown; a change of its trumpet store runs the copy only while that borehole is shown; a new borehole content runs the revisit gate; the year, the mode and "drawn" run the drawing (with the view store), the year also the time series' marks (T3: the year band; as do the time series' view and the profile's day and store), the view store runs nothing"""
         model = self.model()
-        page = self.ids(json.loads(self.http.get(v3.URL_PREFIX + "_dash-layout").get_data(as_text=True)))
+        page = self.ids(json.loads(self.http.get(tabpage.URL_PREFIX + "_dash-layout").get_data(as_text=True)))
         r = self.post("make_stores", [("tab-stores", "children"), ("tab-stores-rev", "data")],
                       [("model", "data", model)])
         stores = self.ids(r["tab-stores"]["children"])

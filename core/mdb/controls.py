@@ -2,7 +2,7 @@
 (core/mdb/controls.py, shared by the apps). Moved from nuki's apps/nuki/v2/callbacks.py in
 PLAN_tsp-tabs T1: the helpers the v3 page uses and what they need, unchanged. The callback
 registration stays in each page (nuki: apps/nuki/v2/callbacks.py ``register``, which uses
-these too, and apps/nuki/v3/).
+these too, and the tab page, core/tabpage/).
 
 No Dash state: every function takes plain values (the ``masts`` store, a logger value, dates,
 a relayoutData dict, an api_client.Client) and returns plain values or Dash components.

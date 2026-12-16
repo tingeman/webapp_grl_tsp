@@ -29,7 +29,7 @@ v3 only (PLAN_v3-trumpet.md T3): ``time_band(year, lo, hi, y0)``, the band of ``
 as the borehole time series card draws it (core/tabpage/cards/gt_timeseries.py, ``marks``): named
 (``BAND_NAME``, ``BAND_LABEL_NAME``: the card finds them by name, never by index), clipped to
 the x extent of the figure's data (``lo``, ``hi``), so that an autoranged x axis does not
-widen to the band (Plotly counts shapes and annotations in the autorange; webapp_grl_tsp's
+widen to the band (Plotly counts shapes and annotations in the autorange; tsp v1's
 figure has a fixed range), from ``y0`` (paper: the bottom of the ground temperature rows) to
 the top, its label inside the band just below the top edge (``BAND_LABEL_INSIDE``). Data reaching the year's last day (31 July, 00:00 or later: a daily value sits at
 00:00 of its day) reach the year's end: the band then ends on 1 August, as a whole year's

@@ -23,10 +23,10 @@ Instances
 side (T6): their axes boxes must start and end at the same height, so ``PROFILE_STYLE`` and
 ``TRUMPET_STYLE`` are derived from it and keep its ``height``, ``aspect`` and ``margin`` (the
 tests check); only fonts may differ per plot type (the profile's legend is 12 px, v2's; the
-trumpet's 13, webapp_grl_tsp's). The margins are the trumpet's (webapp_grl_tsp): ``t`` holds the
+trumpet's 13, tsp v1's). The margins are the trumpet's (tsp v1): ``t`` holds the
 x axis on top (tick labels and title), ``l`` the depth tick labels and title.
 
-The font sizes are those the figures had before T8 (v2's and webapp_grl_tsp's layout font,
+The font sizes are those the figures had before T8 (v2's and tsp v1's layout font,
 13 px; Plotly draws tick labels in the layout font and axis titles 1.2 times larger, 16 px),
 now set explicitly.
 
@@ -114,9 +114,9 @@ SCALE = 0.75            # T8: the profile and the trumpet at 75 % of T6's size
 
 SQUARE_BASE = PlotStyle(
     height=BASE_HEIGHT, aspect=0.8,                     # 600 x 750 at SCALE 1.0
-    margin=Margin(l=70, r=20, t=70, b=20),              # webapp_grl_tsp's trumpet margin
+    margin=Margin(l=70, r=20, t=70, b=20),              # tsp v1's trumpet margin
     tick_font=13, title_font=16, legend_font=13, legend_title_font=13,
 ).scaled(SCALE)
 
 PROFILE_STYLE = replace(SQUARE_BASE, legend_font=12)    # v2's profile legend
-TRUMPET_STYLE = SQUARE_BASE                             # webapp_grl_tsp's fonts
+TRUMPET_STYLE = SQUARE_BASE                             # tsp v1's fonts

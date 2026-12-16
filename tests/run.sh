@@ -17,7 +17,7 @@
 #   with the standard library's unittest. All of an app's unit tests run in ONE container of
 #   the image (--network none, as the image's user) through tests/<app>/unit/run_unit.py,
 #   which prints one PASS/FAIL line per test ("unit: ..."; this script adds the app prefix).
-#   nuki: the pages (apps/nuki/v2/, v3/) against the stub API tests/nuki/fake_api.py
+#   nuki: the pages (apps/nuki/v2/, tabpage.py) against the stub API tests/nuki/fake_api.py
 #   (fixtures in tests/nuki/fixtures/), its MDB_API_* settings set with -e (no env file).
 #   tsp: its modules and callbacks against tests/tsp/fake_api.py (driven through
 #   tests/tsp/dash_page.py), MDB_API_BASE_URL set to an unreachable dummy.

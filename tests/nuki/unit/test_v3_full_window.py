@@ -1,5 +1,5 @@
 """Unit tests of the Full window per tab of the v3 page (PLAN_v3-trumpet.md T9;
-apps/nuki/v3/cards/data.py: ``installation_range``, ``device_range``, ``full_window``, the Full load,
+core/tabpage/cards/data.py: ``installation_range``, ``device_range``, ``full_window``, the Full load,
 the Full zoom): Full mode loads the last year of the tab's own data in the chosen period, not
 of the period; less than a year of data is drawn on a one-year axis from its first day; no
 data in the period: no request. Driven over HTTP as test_v3_borehole.py does (its helpers are

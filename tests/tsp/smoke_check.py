@@ -18,7 +18,7 @@ The previous version of the page, /app/tsp/v1/ (PLAN_tsp-tabs T5):
              while they are in flight GET /app/tsp/ (the healthcheck's page) must answer
              within 2 s (the gunicorn workers are threaded); all Loads must succeed
 
-The tab page, /app/tsp/ (tabs_page.py):
+The tab page, /app/tsp/ (apps/tsp/tabpage.py):
 
   tabs_index GET /app/tsp/ returns 200 and the Dash page with the /app/tsp/ prefix, the title
              "GRL TSP: thermal state of permafrost", noindex, the stylesheets from /app/tsp/
