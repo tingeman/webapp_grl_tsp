@@ -36,10 +36,9 @@
   z-index: 0;               /* Leaflet's panes stay below the page's dropdowns */
   position: relative;
 }
-/* the loaded station's marker label (core/assets/stationmap.js): the name, and on hover the
-   installations at the marker below it */
-.station-map-current-label { font-weight: 600; }
-.station-map-installations { font-weight: 400; margin-top: 0.15rem; }
+/* the map's markers (core/assets/stationmap.js): a white halo around the black outline, so a
+   marker shows on dark water as on ice */
+.station-map-marker { filter: drop-shadow(0 0 1.5px #fff) drop-shadow(0 0 1px #fff); }
 .nuki-v3-station-map .leaflet-interactive { cursor: pointer; }
 .station-map-center a { font-size: 1.1rem; line-height: 30px; }
 

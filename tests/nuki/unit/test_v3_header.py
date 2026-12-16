@@ -106,9 +106,7 @@ class MapTest(Page):
         self.set("mast.value", M9)
         data = self.header()["map"]
         self.assertEqual(data["station"], M9)
-        self.assertEqual({m["label"] for m in data["current"]}, {M9})
-        self.assertEqual(sorted(i for m in data["current"] for i in m["installations"]),
-                         ["NUKI-SIS-M9-MAST", "SIS2024-03", "SIS2026-02"])
+        self.assertEqual([m["label"] for m in data["current"]], [M9] * 3)
         others = [m["label"] for m in data["others"]]
         self.assertNotIn(M9, others)
         self.assertNotIn(M12, others)

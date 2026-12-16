@@ -132,18 +132,18 @@ class HeaderValuesTest(unittest.TestCase):
 
 class MarkersTest(unittest.TestCase):
     def test_current_grouped(self):
-        """markers: one per distinct installation location, labelled with the station's name, with the installations there (shared ones listed together, in order)"""
+        """markers: one per distinct installation location, labelled with the station's name (installations at one place share a marker, in order)"""
         data = header.markers(model(), MASTS)
         self.assertEqual(data["station"], "ST-A")
         self.assertEqual(data["current"], [
-            {"lat": A["lat"], "lon": A["lon"], "label": "ST-A", "installations": ["BH-1", "Borehole 2"]},
-            {"lat": B["lat"], "lon": B["lon"], "label": "ST-A", "installations": ["MAST-1"]},
+            {"lat": A["lat"], "lon": A["lon"], "label": "ST-A"},
+            {"lat": B["lat"], "lon": B["lon"], "label": "ST-A"},
         ])
 
     def test_station_only(self):
         """markers: the station's own location (labelled with the station) when no installation has one; none without any location"""
         data = header.markers(model(installations=[]), MASTS)
-        self.assertEqual(data["current"], [{"lat": A["lat"], "lon": A["lon"], "label": "ST-A", "installations": []}])
+        self.assertEqual(data["current"], [{"lat": A["lat"], "lon": A["lon"], "label": "ST-A"}])
         data = header.markers(model(location=None, installations=[{"identifier": "X", "label": "X", "location": None}]),
                               MASTS)
         self.assertEqual(data["current"], [])

@@ -100,12 +100,10 @@ def markers(model, masts) -> dict | None:
     core/assets/stationmap.js), or None without a model:
 
         {"station": "<identifier>",
-         "current": [{"lat", "lon", "label", "installations"}, ...],   one per distinct
-                    location of the installations (their effective locations; installations at
-                    one place share a marker); "label" the station's name (the permanent label),
-                    "installations" the names of the installations there, in order (shown below
-                    the name on hover); only the station's own location (no installations) when
-                    no installation has one; [] without any location
+         "current": [{"lat", "lon", "label"}, ...],   one per distinct location of the
+                    installations (their effective locations; installations at one place share
+                    a marker), labelled with the station's name; only the station's own location
+                    when no installation has one; [] without any location
          "others": [{"lat", "lon", "label", "station"}, ...]}    the catalogue's other
                     stations with a location, labelled as their dropdown entries (label, else
                     name); "station" the entry's station (query.station_of), which a click on
@@ -118,20 +116,14 @@ def markers(model, masts) -> dict | None:
         return None
     entry = entry_of(model, masts) or {}
     name = entry.get("name") or station
-    groups: dict = {}
+    places: dict = {}          # one marker per distinct location, in the installations' order
     for inst in model.get("installations") or []:
         loc = inst.get("location")
-        if not loc:
-            continue
-        group = groups.setdefault(_key(loc), {"lat": loc["lat"], "lon": loc["lon"], "names": []})
-        label = inst.get("label") or inst.get("identifier")
-        if label and label not in group["names"]:
-            group["names"].append(label)
-    if not groups and model.get("location"):
-        loc = model["location"]
-        groups[_key(loc)] = {"lat": loc["lat"], "lon": loc["lon"], "names": []}
-    current = [{"lat": g["lat"], "lon": g["lon"], "label": name, "installations": g["names"]}
-               for g in groups.values()]
+        if loc:
+            places.setdefault(_key(loc), loc)
+    if not places and model.get("location"):
+        places[_key(model["location"])] = model["location"]
+    current = [{"lat": loc["lat"], "lon": loc["lon"], "label": name} for loc in places.values()]
     here = {str(s).casefold() for s in entry.get("station_identifiers") or [station]}
     others = []
     for other in masts or []:

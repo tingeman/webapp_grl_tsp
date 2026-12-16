@@ -10,14 +10,14 @@
 
    dash_clientside.nuki.stationMap(data, config): the clientside callback (Input
    station-map-data, State station-map-config). ``data`` (header.markers): {"station",
-   "current": [{lat, lon, label, installations}], "others": [{lat, lon, label, station}]} or null; ``config``: {"token",
+   "current": [{lat, lon, label}], "others": [{lat, lon, label, station}]} or null; ``config``: {"token",
    "attribution"}. The map is made once, on the first call with data (the element
    #station-map stays in the page; Dash never re-renders it), and kept: a new Load replaces
    its two marker groups and moves the view, it does not remake the map. If Dash ever replaced
    the element, the map is made again on it. Markers: L.circleMarker; the loaded station's a
-   red dot with a thin black outline, with a permanent label of the station's name that lists
-   the installations at that marker below the name on hover; the other stations smaller light
-   grey dots with a black outline, their label on hover. The button under the zoom buttons
+   larger red dot, the other stations smaller yellow dots (colours not found in the satellite
+   photo), both with a black outline and a white halo (CSS drop-shadow, v3.css), so they show
+   on dark water as on ice; each one's label (the station's name) on hover. The button under the zoom buttons
    sets the loaded station's view again. A click on another station opens it:
    the page's link ``?st=<station>`` into the dcc.Location "url" (dash_clientside.set_props:
    history.pushState, no reload; the page loads a station from its query, with or without a
@@ -43,10 +43,11 @@
   var FIT_MAX_ZOOM = 15;
   var FIT_PADDING = [30, 30];
   var START_VIEW = {lat: 70.0, lng: -44.0, zoom: 4};   // Greenland, until a station is shown
-  var CURRENT_STYLE = {radius: 7, color: '#000000', weight: 1.5, opacity: 1,
-                       fillColor: '#d7191c', fillOpacity: 1};
-  var OTHER_STYLE = {radius: 5, color: '#000000', weight: 1.5, opacity: 1,
-                     fillColor: '#d3d3d3', fillOpacity: 1};
+  var CURRENT_STYLE = {radius: 8, color: '#000000', weight: 2, opacity: 1,
+                       fillColor: '#e31a1c', fillOpacity: 1, className: 'station-map-marker'};
+  var OTHER_STYLE = {radius: 5.5, color: '#000000', weight: 1.5, opacity: 1,
+                     fillColor: '#ffd400', fillOpacity: 1, className: 'station-map-marker'};
+  var LABEL = {direction: 'top', offset: [0, -8]};
 
   var crs = null;
   var state = {map: null, el: null, current: null, others: null, pending: null, observer: null,
@@ -156,16 +157,6 @@
     return map;
   }
 
-  // the label of a loaded station's marker: the name, and on hover the installations below it
-  function currentLabel(m, open) {
-    var html = escapeHtml(m.label);
-    if (open && m.installations && m.installations.length) {
-      html += '<div class="station-map-installations">' +
-        m.installations.map(escapeHtml).join('<br>') + '</div>';
-    }
-    return html;
-  }
-
   // a click on another station: the page's link to it, as if followed (no reload)
   function openStation(station) {
     var dc = window.dash_clientside;
@@ -182,19 +173,16 @@
     state.current.clearLayers();
     (data.others || []).forEach(function (m) {
       var marker = L.circleMarker([m.lat, m.lon], OTHER_STYLE)
-        .bindTooltip(escapeHtml(m.label), {direction: 'top', offset: [0, -6]});
+        .bindTooltip(escapeHtml(m.label), LABEL);
       if (m.station) {
         marker.on('click', function () { openStation(m.station); });
       }
       marker.addTo(state.others);
     });
     (data.current || []).forEach(function (m) {
-      var marker = L.circleMarker([m.lat, m.lon], CURRENT_STYLE)
-        .bindTooltip(currentLabel(m, false), {permanent: true, direction: 'right', offset: [8, 0],
-                                              className: 'station-map-current-label'});
-      marker.on('mouseover', function () { marker.setTooltipContent(currentLabel(m, true)); });
-      marker.on('mouseout', function () { marker.setTooltipContent(currentLabel(m, false)); });
-      marker.addTo(state.current);
+      L.circleMarker([m.lat, m.lon], CURRENT_STYLE)
+        .bindTooltip(escapeHtml(m.label), LABEL)
+        .addTo(state.current);
     });
   }
 
