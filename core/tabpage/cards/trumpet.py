@@ -15,7 +15,7 @@ that installation, its "firsts" entry (``api_client.station_model``: from the ti
 times of its sensors there), else its device-wide "first"; a logger with neither is left
 out, and without any such day the card shows the no-data note, no request) to its last
 measurement (``last_day``: the latest last day of the same loggers, their "lasts" entry for the
-installation, else their device-wide "last"; PLAN_tsp-tabs.md T9), not after today (UTC); if
+installation, else their device-wide "last"; archive/PLAN_tsp-tabs_COMPLETE.md T9), not after today (UTC); if
 one of those loggers has no last day, to today, in the client's usual daily chunks (a record
 that ended long ago, e.g. 1967-1970, costs one or two requests, not one per 3 years up to
 today); with All loggers the joined record (``join.join``, as the tab's), so the trumpet covers

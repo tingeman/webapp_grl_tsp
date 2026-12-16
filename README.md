@@ -156,7 +156,7 @@ figure builders, with the plot sizes and font sizes in `plots/style.py`; `layout
 `callbacks.py`, `texts.py`; the app's settings are a `PageConfig`, `core/tabpage/pageconfig.py`).
 `apps/nuki/tabpage.py` is nuki's configuration and the `create_app` call. Data access is in
 `core/mdb/api_client.py`. Plans: `docs/archive/PLAN_v3-layout_COMPLETE.md`,
-`docs/archive/PLAN_v3-trumpet_COMPLETE.md`; the tab page's plan: `docs/plan/PLAN_tsp-tabs.md`.
+`docs/archive/PLAN_v3-trumpet_COMPLETE.md`; the tab page's plan: `docs/archive/PLAN_tsp-tabs_COMPLETE.md`.
 
 ## The tsp app (`/app/tsp/`, `/app/tsp/v1/`)
 

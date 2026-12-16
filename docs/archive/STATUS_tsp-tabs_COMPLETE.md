@@ -1,10 +1,9 @@
 # Status: tsp page with installation tabs (the nuki v3 layout)
 
-Plan: [PLAN_tsp-tabs.md](PLAN_tsp-tabs.md). Branch: `agent-tsp-tabs` (from `agent-repo-merge`).
+Plan: [PLAN_tsp-tabs_COMPLETE.md](PLAN_tsp-tabs_COMPLETE.md). Branch: `agent-tsp-tabs` (from `agent-repo-merge`).
 
 ## Now
-
-T8: your browser check of tsp (and nuki v3) in dev against the production API (both dev apps running, `compose.develop.prodapi.yml`); then the release (your permission for the fast-forward of `develop/main`). Open questions below.
+Finished 2026-12-16: released in 2027.2 (tag on `develop/main`, `e7070e4`), deployed and checked on sus-parcweb01 with monitoring_db 2026.12; deferred items are in the roadmap (see its "Finished plans").
 
 ## Done
 

@@ -1,9 +1,9 @@
 # Status: station header with a satellite map on the tab page
 
-Plan: [PLAN_station-map.md](PLAN_station-map.md). Branch: `agent-station-map` (from `agent-tsp-tabs`, created on approval).
+Plan: [PLAN_station-map_COMPLETE.md](PLAN_station-map_COMPLETE.md). Branch: `agent-station-map` (from `agent-tsp-tabs`, created on approval).
 
 ## Now
-The releases (monitoring_db first), together with PLAN_settings-layout (branch `agent-settings-layout` holds this plan's work); see STATUS_settings-layout T7.
+Finished 2026-12-16: released in 2027.2 (tag on `develop/main`, `e7070e4`), deployed and checked on sus-parcweb01 with monitoring_db 2026.12; deferred items are in the roadmap (see its "Finished plans").
 
 ## Done
 - T6 2026-12-16 (you): the map checked in dev on both apps; restyled on your feedback: hover labels (station name only) on all markers, the loaded station a larger red dot, the others yellow, black outline and white halo; a click on another station opens it (`?st=`, no reload); a button to centre on the station (`df25d1b`, `c86fb89`)
