@@ -22,7 +22,8 @@ from tabpage_browser import components, text_of
 import app as app_module
 import config
 import tabpage
-from v1 import texts
+import texts                      # the tab page's texts (apps/tsp/texts.py)
+from v1 import texts as v1_texts   # the previous page's (routing tests)
 from core.mdb import api_client as mdb_api
 from core.mdb import download as mdb_download
 from core.tabpage import query, tabs
@@ -94,7 +95,7 @@ class RoutingTest(unittest.TestCase):
         status, body, _ = self.get(V1)
         self.assertEqual(status, 200)
         self.assertEqual(dash_config(body)["requests_pathname_prefix"], V1)
-        self.assertIn(f"<title>{texts.V1_PAGE_TITLE}</title>", body)
+        self.assertIn(f"<title>{v1_texts.V1_PAGE_TITLE}</title>", body)
         for path in (P + "_dash-layout", V1 + "_dash-layout", P + "_dash-dependencies", V1 + "_dash-dependencies"):
             self.assertEqual(self.get(path)[0], 200, path)
         self.assertEqual(self.api.requests, [])
@@ -135,7 +136,7 @@ class RoutingTest(unittest.TestCase):
         self.assertEqual((text_of(link), link["props"]["href"]), (texts.TABS_V1_LINK, V1))
         v1 = by_id(self.http.get(V1 + "_dash-layout").get_json())
         link = v1["new-page-link"]
-        self.assertEqual((text_of(link), link["props"]["href"]), (texts.V1_NEW_LINK, P))
+        self.assertEqual((text_of(link), link["props"]["href"]), (v1_texts.V1_NEW_LINK, P))
 
 
 # ---- the page's configuration and layout ---------------------------------------------------

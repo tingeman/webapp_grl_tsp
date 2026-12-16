@@ -6,15 +6,17 @@ the tab page (tabpage.py); /app/tsp/v1 (no slash) redirects to /app/tsp/v1/ (301
 
 The package is imported as ``v1`` (apps/tsp/ is the import root: the working directory of
 gunicorn, /app/apps/tsp in the image). Its modules import each other relatively (as nuki's v2
-package), so their names cannot collide with top-level modules of apps/tsp/:
+package), so their names cannot collide with top-level modules of apps/tsp/. They may import
+top-level modules (texts, stations); nothing outside v1/ except app.py imports v1:
 
     layout.py      the page layout (a function layout, no API call)
     callbacks.py   the callbacks (registered on this Dash app only)
     figures.py     the time series and trumpet figures
     api_client.py  v1's own monitoring_db API client (API v1 metadata, v2 daily/raw); the
-                   borehole rules (``stations``) are also used by the tab page's station list
+                   borehole rules (``stations``) are the top-level stations.py, shared with
+                   the tab page
     rawseries.py   raw series parsing and thinning
-    texts.py       every text of tsp's pages (v1's, and at the end the tab page's)
+    texts.py       v1's texts (title, subtitle and footer from the top-level texts.py)
 
 Static files: v1/assets/ (Bootstrap 5.3.8 CSS, vendored, and style.css), served by Dash under
 /app/tsp/v1/assets/. plotly.js and the Dash renderer come from the installed packages

@@ -11,7 +11,7 @@ What is tsp's own (``make_config``):
 - the Load button (``load_button``): nothing is fetched before Load, a link (``?st=``,
   ``?in=``, ``?n=``) loads at once; no station is selected when the page opens;
 - the station list (``catalogue``): tsp's boreholes, by the rules of the v1 page
-  (``api_client.stations``: stations with GroundTemperature sensors at or below the surface,
+  (stations.py, ``stations``: stations with GroundTemperature sensors at or below the surface,
   from the v1 metadata), one entry per station: name = the station identifier, its label as
   on v1 ("<identifier> · <name>" when the name differs) and the station's location; from
   ``client.metadata_v1()`` (cached), the metadata the page's links are resolved with, so a
@@ -20,12 +20,14 @@ What is tsp's own (``make_config``):
   v2 metadata (``Client.station_entry``, cached; the request the tabs need anyway);
 - the period: the last TSP_DEFAULT_YEARS hydrological years (1 August .. today), as v1;
 - the station header with its map (``station_header``; the map with DATAFORSYNINGEN_TOKEN);
-- texts (v1/texts.py, "the tab page"), the footer's link to the previous version, the
+- texts (texts.py), the footer's link to the previous version, the
   download's file name prefix "tsp" and workbook title.
 
 The client is ``core.mdb.api_client.Client`` with tsp's settings (``config.client_args``:
 MDB_API_*), its own metadata cache and parallel cap; v1 keeps its own client
 (v1.api_client.Client). Nothing here opens a connection or starts a thread (gunicorn --preload).
+Nothing here imports the package v1 (PLAN_settings-layout T4b): retiring v1 (deleting v1/ and
+its mount in app.py) leaves this page working (then remove the footer link, V1_URL).
 """
 from __future__ import annotations
 
@@ -36,11 +38,10 @@ from dash import Dash
 import core.tabpage
 from core.mdb import api_client as mdb_api
 from core.mdb import download as mdb_download
-from core.mdb import texts as mdb_texts
 
 import config
-from v1 import api_client       # v1's client module: the borehole rules (stations)
-from v1 import texts            # tsp's texts; the tab page's at its end
+import stations as station_rules    # the borehole rules (stations)
+import texts                        # the tab page's texts
 
 URL_PREFIX = "/app/tsp/"
 V1_URL = "/app/tsp/v1/"     # the previous version, linked in the footer
@@ -59,7 +60,7 @@ def default_period(years: int, day: dt.date | None = None) -> tuple[dt.date, dt.
 
 
 def catalogue(client: mdb_api.Client) -> list:
-    """The station dropdown's entries: tsp's boreholes (``api_client.stations`` of the cached
+    """The station dropdown's entries: tsp's boreholes (``stations.stations`` of the cached
     v1 metadata), sorted by identifier:
 
         [{"name": "<identifier>", "label": "<identifier>[ · <name>]",
@@ -70,10 +71,7 @@ def catalogue(client: mdb_api.Client) -> list:
     if unknown or malformed). Raises core.mdb.api_client.ApiError (the API, or metadata of an
     unexpected shape)."""
     meta = client.metadata_v1()
-    try:
-        boreholes = api_client.stations(meta)
-    except api_client.ApiError as e:        # logged by api_client.stations
-        raise mdb_api.ApiError(mdb_texts.API_INVALID, e.reason) from None
+    boreholes = station_rules.stations(meta)    # raises mdb_api.ApiError (logged there)
     locations = mdb_api.station_locations(meta)
     return [{"name": b["identifier"], "label": b["label"], "station_identifiers": [b["identifier"]],
              "location": locations.get(b["identifier"])}

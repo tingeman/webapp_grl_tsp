@@ -46,12 +46,15 @@ from dataclasses import dataclass
 
 import requests
 
+import stations as station_rules        # top-level: the borehole rules
+from core.mdb import api_client as mdb_api
+
 from . import texts
 
 logger = logging.getLogger("tsp.api")
 
 METADATA_TTL_S = 600.0
-GROUND_TEMPERATURE = "GroundTemperature"
+GROUND_TEMPERATURE = station_rules.GROUND_TEMPERATURE
 _TS_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
 
 
@@ -134,50 +137,14 @@ def _as_utc(t: dt.datetime) -> dt.datetime:
 # ---- metadata -------------------------------------------------------------------------------
 
 def stations(metadata: dict) -> list[dict]:
-    """The boreholes for the selectors: stations with at least one logger that has ground
-    temperature sensors at or below the surface (a GroundTemperature time series and
-    relative_z <= 0). Sorted by identifier:
-
-        [{"identifier", "label", "devices": [{"value", "label"}, ...]}, ...]
-
-    A device's value selects it in the API (``device_params``): ``serial:<serial>``, or
-    ``deveui:<deveui>`` for a logger without a serial (the API cannot combine a deveui with
-    a station). A logger with neither is left out. Label: ``<serial> — <display name>``.
-    Raises ApiError if the metadata does not have the expected shape.
-    """
+    """The boreholes for the selectors (the rules: the top-level module stations.py, shared
+    with the tab page): ``[{"identifier", "label", "devices": [{"value", "label"}, ...]}, ...]``.
+    Raises ApiError (texts.API_INVALID; one WARNING logged) if the metadata does not have the
+    expected shape."""
     try:
-        ground_sensors = {t["sensor_id"] for t in metadata.get("timeseries") or []
-                          if t.get("name") == GROUND_TEMPERATURE}
-        device_ids = {s["recording_device_id"] for s in metadata.get("sensors") or []
-                      if s["id"] in ground_sensors and s.get("relative_z") is not None
-                      and float(s["relative_z"]) <= 0}
-        by_station: dict = {}
-        for d in metadata.get("recording_devices") or []:
-            if d["id"] not in device_ids:
-                continue
-            serial, deveui = (d.get("serial") or "").strip(), (d.get("deveui") or "").strip()
-            if serial:
-                value, ident = f"serial:{serial}", serial
-            elif deveui:
-                value, ident = f"deveui:{deveui}", deveui
-            else:
-                continue
-            name = (d.get("display_name") or "").strip()
-            label = f"{ident} — {name}" if name else ident
-            by_station.setdefault(d["station_id"], []).append({"value": value, "label": label})
-        out = []
-        for s in metadata.get("stations") or []:
-            devices = by_station.get(s["id"])
-            if not devices:
-                continue
-            ident, name = s["identifier"], (s.get("name") or "").strip()
-            label = ident if not name or name == ident else f"{ident} · {name}"
-            out.append({"identifier": ident, "label": label,
-                        "devices": sorted(devices, key=lambda x: x["label"])})
-    except (KeyError, TypeError, ValueError, AttributeError) as e:
-        logger.warning("API metadata has an unexpected shape: %s: %s", type(e).__name__, e)
-        raise ApiError(texts.API_INVALID, f"metadata shape: {e}") from None
-    return sorted(out, key=lambda x: x["identifier"])
+        return station_rules.stations(metadata)
+    except mdb_api.ApiError as e:
+        raise ApiError(texts.API_INVALID, e.reason) from None
 
 
 def device_params(station: str, device: str) -> dict:
