@@ -40,7 +40,7 @@
    marker shows on dark water as on ice */
 .station-map-marker { filter: drop-shadow(0 0 1.5px #fff) drop-shadow(0 0 1px #fff); }
 .nuki-v3-station-map .leaflet-interactive { cursor: pointer; }
-.station-map-center a { font-size: 1.1rem; line-height: 30px; }
+.station-map-center a { display: flex; align-items: center; justify-content: center; color: #333; }
 
 /* the time series cards' header: the title, then the "Compare with…" picker (T8) */
 .nuki-v3-card-header {

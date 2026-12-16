@@ -53,6 +53,12 @@
   var state = {map: null, el: null, current: null, others: null, pending: null, observer: null,
                data: null};
   var CENTER_TITLE = 'Centre on the station';
+  // the usual "my location" icon: a dot in a ring with four ticks, in the button's text colour
+  var CENTER_ICON = '<svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true">' +
+    '<circle cx="10" cy="10" r="5.5" fill="none" stroke="currentColor" stroke-width="2"/>' +
+    '<circle cx="10" cy="10" r="2.25" fill="currentColor"/>' +
+    '<path d="M10 1.5v3M10 15.5v3M1.5 10h3M15.5 10h3" stroke="currentColor" stroke-width="2"' +
+    ' stroke-linecap="round"/></svg>';
 
   function polarCrs() {
     if (!crs) {
@@ -102,7 +108,7 @@
         link.title = CENTER_TITLE;
         link.setAttribute('role', 'button');
         link.setAttribute('aria-label', CENTER_TITLE);
-        link.innerHTML = '&#8982;';     // ⌖ position indicator
+        link.innerHTML = CENTER_ICON;
         L.DomEvent.disableClickPropagation(bar);
         L.DomEvent.on(link, 'click', function (e) {
           L.DomEvent.preventDefault(e);
