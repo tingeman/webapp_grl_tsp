@@ -125,6 +125,13 @@ None: the same requests, ranges and parallelism (defaults kept per app). With `M
 - Validation: full `tests/run.sh`; dev apps answer 200 on all four URLs.
 - Agent: implementer.
 
+### T4b. tsp's tab page without v1 imports (added 2026-12-16, found in T4)
+- After T4, `apps/tsp/tabpage.py` (the current page) imports `v1.api_client` (the station list rules `stations`, `ApiError`) and `v1.texts` (`TABS_*`, title, subtitle, footer). Retiring v1 would then break the current page.
+- Files: new `apps/tsp/texts.py` (the tab page's texts and the title, subtitle, footer both pages show; v1 imports them from there), the station rules into `apps/tsp/tabpage.py` or `core.mdb` (using the shared client's metadata, no extra request), tests.
+- Acceptance: nothing outside `apps/tsp/v1/` imports `v1`, except `app.py` mounting it; deleting `apps/tsp/v1/` and its mount would leave the tab page working; pages unchanged; same API requests.
+- Validation: full `tests/run.sh`.
+- Agent: implementer.
+
 ### T5. Docs
 - Files: new `docs/development.md` (setup, the env files, the variable table, secrets rules; from `CROSS_REPO_DEV_README.md` and the README's dev section, which then link to it; `CROSS_REPO_DEV_README.md` removed or reduced to a link), `README.md` (layout), `CLAUDE.md` (layout, commands, env files), `.claude/agents/*.md` (paths), roadmap (R26 a/b, R27, R20 env part).
 - Acceptance: one place describes how to run the apps and which variable goes where; no doc names `apps/nuki/secrets`, `APP_ENV` or `BACKEND_API_*` except as history.

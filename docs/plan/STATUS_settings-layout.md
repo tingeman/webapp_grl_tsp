@@ -3,12 +3,13 @@
 Plan: [PLAN_settings-layout.md](PLAN_settings-layout.md). Branch: `agent-settings-layout` (from `agent-station-map`).
 
 ## Now
-T4 (implementer): same code layout for both apps. Dev containers need T6 step 1 first (new names in the dev env files, `secrets/webapp_grl_tsp.dev.env` now required).
+T4b (implementer): tsp's tab page no longer imports from v1. Then T5 (docs). Dev containers need T6 step 1 first (new names in the dev env files, `secrets/webapp_grl_tsp.dev.env` now required).
 
 ## Done
 - T1 2026-12-16: `core/settings.py`; both apps from the environment only, new names, old names an error, start.sh checks the settings before gunicorn (both exit 3 on a config error; tsp used to exit 4); 842 tests (`44d5018`)
 - T2 2026-12-16: `MDB_API_TOKEN` sent as Bearer header by both clients and `--check-api`; 401/403 give a refused-access text; 867 tests (`6848e9f`)
 - T3 2026-12-16: image without /app/secrets and the link; `env_file:` (required) for both dev apps and the dev container; prodapi override sets only `MDB_API_BASE_URL`; `compose.prod.yml` removed; dotenv/pydantic/pydantic-settings no longer direct (still transitive via dash); image checks for no secrets folder; 869 tests (`ee44acd`)
+- T4 2026-12-16: `apps/<app>/{app,config,tabpage}.py`, nuki `v2/` and tsp `v1/` packages (git mv), R26 (b) stale paths; 869 tests (`665694d`)
 
 ## Open questions
 
