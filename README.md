@@ -23,7 +23,7 @@ the local folder may still be called webapp_nukissiorfiit.
 [x] New graph with temperature as a function of depth. A slider should allow user to iterate through the entire date range. Should plot the daily average at each sensor depth. (`/app/nuki/`: profile with day slider)
 [x] Something is wrong with the table of measurements, it doesn't show timestamps (phase 2 page: the table is replaced by the Excel download, with timestamps)
 [x] Inclinations in 3 separate but linked axes, so that variations are visible (individual scales) (phase 2 page: one row per inclination angle, own y scale, linked x axes)
-[] Map insert with location of station (grab location from station table in database) (roadmap R6)
+[x] Map insert with location of station (grab location from station table in database) (roadmap R6; tab pages, 2027.2)
 [] Photo of station (we will have to discuss how to best implement this) (roadmap R7)
 [x] Link the zooming in all axes (zoom in one axis should zoom in all axes – I know this is possible) (phase 2 page: one figure with shared x axes)
 [x] Some sort of indication that “I am working on it…” when data is being updated (Low priority, now that we have fast updates) (phase 2 page: loading spinners, download button disabled while running)

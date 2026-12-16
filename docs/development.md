@@ -117,7 +117,7 @@ The apps need a monitoring_db API. Two options:
    both apps (the IP address: the host name gets 400 from Django's `ALLOWED_HOSTS`). The env
    files keep the rest. The production API is shared by the live apps (4 workers): browse as a
    user would, and avoid repeated Full-mode loads of long periods and large downloads. When
-   monitoring_db requires API tokens (roadmap R27), `MDB_API_TOKEN` must be valid there.
+   monitoring_db requires API tokens (roadmap R35), `MDB_API_TOKEN` must be valid there.
 
 ### The dev stack
 
