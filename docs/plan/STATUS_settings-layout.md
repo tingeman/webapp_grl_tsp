@@ -3,14 +3,16 @@
 Plan: [PLAN_settings-layout.md](PLAN_settings-layout.md). Branch: `agent-settings-layout` (from `agent-station-map`).
 
 ## Now
-T3 (implementer) (image, compose, dev setup). Until T3 the dev containers stop at start (compose still sets APP_ENV and mounts nuki's file).
+T4 (implementer): same code layout for both apps. Dev containers need T6 step 1 first (new names in the dev env files, `secrets/webapp_grl_tsp.dev.env` now required).
 
 ## Done
 - T1 2026-12-16: `core/settings.py`; both apps from the environment only, new names, old names an error, start.sh checks the settings before gunicorn (both exit 3 on a config error; tsp used to exit 4); 842 tests (`44d5018`)
 - T2 2026-12-16: `MDB_API_TOKEN` sent as Bearer header by both clients and `--check-api`; 401/403 give a refused-access text; 867 tests (`6848e9f`)
+- T3 2026-12-16: image without /app/secrets and the link; `env_file:` (required) for both dev apps and the dev container; prodapi override sets only `MDB_API_BASE_URL`; `compose.prod.yml` removed; dotenv/pydantic/pydantic-settings no longer direct (still transitive via dash); image checks for no secrets folder; 869 tests (`ee44acd`)
 
 ## Open questions
 
 ## Notes for the next session
+- T5: the devcontainer header names the env file from the repo root, the env_file path is relative (`../secrets/...`): reword. Tell developers that `docker compose -f compose.develop.yml` needs both dev env files to exist, even for one service.
 - PLAN_station-map T6 (your map check) and T5 are still open; this plan's T6 replaces the dev env setup there (new names).
 - The release order: monitoring_db (locations) first, then this repo's release with all three plans.
