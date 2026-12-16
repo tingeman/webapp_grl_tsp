@@ -30,27 +30,23 @@ the local folder may still be called webapp_nukissiorfiit.
 [x] Graph of battery voltage (Maybe move to less prominent location?)
 
 ## Notes
-- ***2025-08-29:*** Unpinned requirements let an automatic rebuild upgrade packages, and the app then ran in async mode, which broke its Django ORM calls (fixed then with `sync_to_async()`). Since then the dependencies are hash-locked (see "Dependencies"), and since 2026.5 the app has no database access of its own: all data comes from the monitoring_db API (`apps/nuki/v2/api_client.py`); the Django and InfluxDB code was removed in 2026-12 (roadmap R3).
+- ***2025-08-29:*** Unpinned requirements let an automatic rebuild upgrade packages, and the app then ran in async mode, which broke its Django ORM calls (fixed then with `sync_to_async()`). Since then the dependencies are hash-locked (see "Dependencies"), and since 2026.5 the app has no database access of its own: all data comes from the monitoring_db API (now `core/mdb/api_client.py`); the Django and InfluxDB code was removed in 2026-12 (roadmap R3).
 - ***2026-11-15:*** The app is being moved from the monitoring_db API v1 to v2 (docs/archive/PLAN_api-v2_COMPLETE.md). Phase 1 keeps the page and adds a logger selector (Tekbox / Campbell CR350 per mast); a new page will be developed side by side at /app/nuki/v2/ (since the switch-over it is served at /app/nuki/ and the classic page is gone; /app/nuki/v2/ redirects).
 - ***2026-12-12:*** Repository merge: webapp_grl_tsp (the tsp app, with its history) and this repository became one repository and one image (`docs/archive/PLAN_repo-merge_COMPLETE.md`). The code moved from `app/` to `apps/nuki/` and `apps/tsp/`, the shared code to `core/`, the locks to `requirements/`.
 
-## Layout
+## Development
 
-| Path | What |
-|---|---|
-| `apps/nuki/` | The nuki app (import root of its process): `app.py` (Flask server, mounts the Dash pages; `gunicorn app:server`), `config.py` (settings from `secrets/.env.<APP_ENV>`), `v2/` (the page at `/app/nuki/`), `v3/` (nuki's configuration of the tab page at `/app/nuki/v3/`, under construction). See "The nuki page". |
-| `apps/tsp/` | The tsp app (import root of its process): `app.py` (one Flask server with two pages), `tabs_page.py` (the tab page at `/app/tsp/`), and the flat modules of the previous page at `/app/tsp/v1/` (`layout.py`, `callbacks.py`, `figures.py`, `api_client.py`, `rawseries.py`, `config.py`, `texts.py`, `assets/`). See "The tsp app". |
-| `core/` | Code shared by both apps, imported as `core.<module>` (`/app` is on `PYTHONPATH`): `trumpet.py` (the daily aggregates and the annual trumpet statistics, pypf method); `mdb/` (the monitoring_db API client and what it feeds: `api_client.py`, `rawseries.py`, `join.py`, `profile.py`, `download.py`, `figures.py`, `controls.py`, `layout.py`, `texts.py`); `tabpage/` (the tab page framework: tabs, cards, plots, layout, callbacks, the URL query and links; the app's settings are a `PageConfig`, `pageconfig.py`); `assets/` (Bootstrap, `style.css`, `profile.js`, served by both nuki's v2 page and the tab pages). |
-| `requirements/` | `requirements.in`, `requirements-dev.in` and their hash locks `requirements.txt`, `requirements-dev.txt` (one set for the image). |
-| `scripts/start.sh` | The image's command: reads `APP` and runs gunicorn in `/app/apps/$APP` with that app's settings (`--dev`: development settings with `--reload`; `--check-api`: one GET of the app's API metadata URL from its own settings, exit 0 only on 200, used by the deploy post-checks). |
-| `scripts/compile_lock.py` | Writes the lock files (see "Dependencies"). |
-| `Dockerfile` | Stages `runtime`, `dev`, `prod` (prod last: what a release ships). |
-| `compose.pins.env` | Base image digest (`WEBAPP_PYTHON_IMAGE`) and uv version (`WEBAPP_UV_VERSION`). |
-| `compose.develop.yml` | Development stack for both apps (see "Development"). |
-| `webapp_nuki.env.example`, `webapp_grl_tsp.env.example` | The env variables of each app, with their defaults. |
-| `tests/run.sh` | The test suite of both apps and the image. Run by the release build. |
-| `tests/nuki/`, `tests/tsp/` | Per app: `unit/` (unittest), `fake_api.py` (stub of the monitoring_db API), `fixtures/`, `smoke_check.py`; tsp also `dash_page.py` (drives the page through its callbacks over HTTP) and `unit/test_tabs_page.py` (the tab page). |
-| `tests/core/unit/` | Unit tests of `core/` (the API client and its helpers, the tab page framework and its links; they read the recorded payloads in `tests/tsp/fixtures/`). |
+Layout in short: `apps/nuki/` and `apps/tsp/` (each `app.py`, `config.py`, `tabpage.py` and its
+previous page as a package, nuki `v2/`, tsp `v1/`), `core/` (shared: settings, the API client
+`core/mdb/`, the tab page `core/tabpage/`, assets), `tests/`, `scripts/start.sh` (the image's
+command), `requirements/` (hash-locked dependencies), `Dockerfile` (stages `runtime`, `dev`,
+`prod`). Both apps read their settings only from environment variables (`MDB_API_*`, `NUKI_*`,
+`TSP_*`, `DATAFORSYNINGEN_TOKEN`, `LOG_LEVEL`; templates `webapp_nuki.env.example` and
+`webapp_grl_tsp.env.example`).
+
+The repository layout, every setting and where its value comes from, running the apps
+locally (dev env files in `secrets/`, the backend options), the tests and the lock files:
+**[docs/development.md](docs/development.md)**.
 
 The image: user `webapp` (uid/gid 30000), port 8050, HEALTHCHECK on `/app/$APP/`, command
 `/app/start.sh`. gunicorn settings per app (in `scripts/start.sh`): nuki 4 sync workers,
@@ -70,99 +66,13 @@ dtu_sus_data02 has a copy of the script that is only for images deployed to data
 it for these apps. It runs a plain `docker build` of the checkout (no target, no build args:
 the last stage, `prod`, ships) and then `bash tests/run.sh <image>`; no bundle is written
 unless the tests pass. The one image serves both apps; the deployment runs it once per app
-with `APP=nuki` and `APP=tsp`.
+with `APP=nuki` and `APP=tsp`, each with its env file from dtu_sus_web_server's vault
+(`secrets/webapp_nuki.env`, `secrets/webapp_grl_tsp.env`, compose `env_file:`).
 
-### Dependencies (lock file)
-
-- Direct dependencies: `requirements/requirements.in` (production, both apps),
-  `requirements/requirements-dev.in` (ipython, ipdb, matplotlib-inline; only in the `dev`
-  stage, compiled with `requirements.txt` as constraint, so it never changes a production
-  version).
-- Locks: `requirements/requirements.txt` and `requirements/requirements-dev.txt`, all
-  transitive packages with hashes. The Dockerfile installs them with
-  `pip install --require-hashes`.
-- Compile them after editing an `.in` file (needs Docker and Python 3.8+ on the workstation;
-  uv runs in a container of the pinned Python image, from `compose.pins.env`):
-
-```bash
-python scripts/compile_lock.py                    # keep the locked versions, add/remove what changed
-python scripts/compile_lock.py --package dash     # upgrade one package (repeatable)
-python scripts/compile_lock.py --upgrade --exclude-newer 2026-11-01   # upgrade all, with a cooldown
-```
-
-- Base image: `ARG PYTHON_IMAGE` in the Dockerfile and `WEBAPP_PYTHON_IMAGE` in
-  `compose.pins.env` hold the same `python:<version>-slim@sha256:<digest>` (a test checks
-  it). To update, change both (`docker buildx imagetools inspect python:3.13-slim`) and
-  recompile the locks. The uv version of `compile_lock.py` is `WEBAPP_UV_VERSION`.
-
-### Build and test locally
-
-```bash
-docker build -t webapp_grl_tsp:local .
-bash tests/run.sh webapp_grl_tsp:local                                 # full suite (what the release build runs)
-bash tests/run.sh --quick webapp_grl_tsp:local                         # skip the smoke tests (container start)
-TEST_FILTER='^nuki:unit:' bash tests/run.sh webapp_grl_tsp:local       # only nuki's unit tests
-TEST_FILTER='^tsp:' bash tests/run.sh webapp_grl_tsp:local             # everything of tsp
-TEST_FILTER='^(nuki|tsp|core):unit:' APP_SRC=. bash tests/run.sh webapp_grl_tsp:local   # all unit tests, on the checkout
-```
-
-- Test names start with `nuki:`, `tsp:`, `core:` (the shared package) or `image:` (the image
-  as a whole); `TEST_FILTER` is an extended regular expression matched against them.
-- Layers: unit (`tests/<app>/unit/`, `tests/core/unit/`; unittest, one container per suite,
-  `--network none`), image checks (user, packages, no dev tools, start command, healthcheck,
-  base image pin, stage order) and smoke tests (the image started with its own command and
-  `APP=<app>` next to its stub API on a private `--internal` network).
-- `APP_SRC=.` (the checkout root) copies the checkout's `apps/` and `core/` into the unit and
-  smoke containers, so a code change is tested without rebuilding; rebuild after a change to
-  `requirements/`, `scripts/start.sh` or the Dockerfile.
-- The tests use stubs of the monitoring_db API (`tests/nuki/fake_api.py`,
-  `tests/tsp/fake_api.py`, fixtures in `tests/<app>/fixtures/`) and dummy settings; no
-  secrets, no network. Output: one `PASS:`/`FAIL:` line per test, then
-  `ALL <n> TESTS PASSED` (exit 0) or `<m> OF <n> TESTS FAILED` (exit 1). Details in the
-  header of `tests/run.sh`.
-
-### Development (dev stage)
-
-The Dockerfile has three stages: `runtime` (the production image), `dev` (runtime plus
-IPython/ipdb from `requirements/requirements-dev.txt` and sudo; command `/app/start.sh --dev`:
-gunicorn with `--reload`, one worker, `--timeout 0`) and `prod` (= runtime). Releases run a
-plain `docker build`, which builds the last stage, `prod`, only: the dev tools never reach a
-release, and `prod` must stay last.
-
-`compose.develop.yml` (project `webapp_dev`) runs both apps from one build of the dev stage
-(image `webapp_grl_tsp:dev`), against the monitoring_db dev API on the workstation
-(`localhost:8099`, reached as `host.docker.internal:8099`; see `CROSS_REPO_DEV_README.md`):
-
-```bash
-docker compose -f compose.develop.yml up -d --build                   # both apps
-docker compose -f compose.develop.yml up -d --build webapp_nuki       # one app only (or webapp_grl_tsp)
-docker compose -f compose.develop.yml logs -f webapp_grl_tsp
-docker compose -f compose.develop.yml down
-docker compose -f compose.develop.yml up -d --build nginx_nuki webapp_nuki   # with nginx (ports 80/443, profile nginx)
-```
-
-- nuki: `http://localhost:8050/app/nuki/` (container `webapp-nuki`); tsp:
-  `http://localhost:8052/app/tsp/` (the tab page; the previous page is `/app/tsp/v1/`;
-  container `webapp-grl-tsp-dev`).
-- `compose.develop.prodapi.yml` (override, PLAN_tsp-tabs T6b): both apps read the production
-  monitoring_db API over the VPN instead of the local stack, for checks with real data:
-  `docker compose -f compose.develop.yml -f compose.develop.prodapi.yml up -d --build`
-  (see `CROSS_REPO_DEV_README.md`).
-- Code reload: `./apps` and `./core` are mounted over `/app/apps` and `/app/core`, so saving a
-  `.py` file restarts the worker (gunicorn polls the files; works on bind mounts from
-  Windows). No rebuild needed.
-- ipdb: put `import ipdb; ipdb.set_trace()` in the code, trigger it in the browser, then
-  `docker attach webapp-nuki` (or `webapp-grl-tsp-dev`) to get the prompt (the services have
-  `stdin_open` and `tty`). Detach with Ctrl-P Ctrl-Q; Ctrl-C would stop the container.
-  `--timeout 0` keeps gunicorn from killing the worker while it waits at a breakpoint.
-- Rebuild (`--build`) after a change to `requirements/*.txt` or the Dockerfile.
-- nuki's env file comes from `secrets/webapp_nuki.dev.env` (variables in
-  `webapp_nuki.env.example`), mounted as `/app/apps/nuki/secrets/.env.development`; docker
-  creates the empty mount point `apps/nuki/secrets/` in the checkout, which git ignores. tsp
-  needs no env file: its settings are in `compose.develop.yml` (variables in
-  `webapp_grl_tsp.env.example`).
-- `.devcontainer/` (VS Code "Reopen in Container") uses the same dev stage with a shell; start
-  an app in it with `/app/start.sh --dev` (see `.devcontainer/compose.devcon.yml`).
+The dependencies are hash-locked (`requirements/`, regenerated with
+`python scripts/compile_lock.py`), and the `dev` stage's tools (IPython, ipdb, `--reload`)
+never reach the `prod` stage. Running the tests locally and updating the locks:
+[docs/development.md](docs/development.md#tests).
 
 ## The nuki page (`/app/nuki/`)
 
@@ -171,10 +81,10 @@ switch-over (`docs/archive/PLAN_v2-switchover_COMPLETE.md`). The old URLs under 
 ones, and the V0.1 review page is at `/app/nuki/v0p1-review/`. Design: `docs/archive/PLAN_api-v2_COMPLETE.md`
 ("Phase 2 design").
 
-Settings: `apps/nuki/config.py` reads `apps/nuki/secrets/.env.<APP_ENV>` (`APP_ENV`
-default `development`); in the image `apps/nuki/secrets` links to `/app/secrets`, where the
-deployment mounts `.env.production`. The variables (`BACKEND_API_BASE_URL` and others) are
-documented in `webapp_nuki.env.example`.
+Settings: from the container environment only (`apps/nuki/config.py` on
+`core/settings.py`; `MDB_API_*`, `NUKI_*`, ...), documented in `webapp_nuki.env.example` and
+the table in [docs/development.md](docs/development.md#settings). Only `MDB_API_BASE_URL` is
+required.
 
 What it shows:
 
@@ -204,7 +114,7 @@ What it shows:
   time, the sources, one row per column with its unit, depth and API key) and, per logger, a
   full sheet (raw measurements) and a daily sheet (mean, min, max and count per day). Loggers
   are fetched one after the other. The download stops with "Download too large" when it has
-  used `DOWNLOAD_TIME_BUDGET_S` (default 75 s; no partial file is written), and the button is
+  used `NUKI_DOWNLOAD_TIME_BUDGET_S` (default 75 s; no partial file is written), and the button is
   disabled while a download runs.
 
 Module map of `apps/nuki/v2/`:
@@ -215,7 +125,7 @@ Module map of `apps/nuki/v2/`:
 - `texts.py`: all wording of the page in one place.
 - `v0p1_review/`: the V0.1 review page's static files.
 - The API client, the joins, the profile store, the figures, the Excel download and the thinning of the raw series moved to `core/mdb/` (PLAN_tsp-tabs T1; `api_client.py`: the client for this page and the v3 page, catalogue, `/daily`, `/raw`, time budget). The daily aggregates and the annual envelope come from the shared `core/trumpet.py` (until the merge a verbatim copy of webapp_grl_tsp's `app/trumpet.py`; now one module for both apps).
-- `apps/nuki/v3/`: nuki's configuration (`PageConfig`) of the tab page at `/app/nuki/v3/`, under construction (see "v3 page" below).
+- `apps/nuki/tabpage.py`: nuki's configuration (`PageConfig`) of the tab page at `/app/nuki/v3/`, under construction (see "v3 page" below).
 
 ### v3 page (under construction)
 
@@ -244,7 +154,7 @@ links to the other layout ("Try the V3 layout" / "Try the V2 layout"); the main 
 Code: the page is the shared tab page, `core/tabpage/` (`tabs.py`, `cards/`, `plots/`: pure
 figure builders, with the plot sizes and font sizes in `plots/style.py`; `layout.py`,
 `callbacks.py`, `texts.py`; the app's settings are a `PageConfig`, `core/tabpage/pageconfig.py`).
-`apps/nuki/v3/__init__.py` is nuki's configuration and the `create_app` call. Data access is in
+`apps/nuki/tabpage.py` is nuki's configuration and the `create_app` call. Data access is in
 `core/mdb/api_client.py`. Plans: `docs/archive/PLAN_v3-layout_COMPLETE.md`,
 `docs/archive/PLAN_v3-trumpet_COMPLETE.md`; the tab page's plan: `docs/plan/PLAN_tsp-tabs.md`.
 
@@ -257,7 +167,7 @@ the former webapp_grl_tsp repository; its README (history, measured test times) 
 
 Two pages, both served by one Flask server (`apps/tsp/app.py`):
 
-- **`/app/tsp/`: the tab page** (`apps/tsp/tabs_page.py`, the shared `core/tabpage/` with tsp's
+- **`/app/tsp/`: the tab page** (`apps/tsp/tabpage.py`, the shared `core/tabpage/` with tsp's
   configuration). Controls (station, logger, period, Daily/Full) and a **Load** button; nothing
   is fetched before Load. Below them one tab per installation of the station, a Recording
   devices tab and the station download, as on nuki's v3 page. Links `?st=<station>`,
@@ -274,7 +184,7 @@ The v1 page does:
   deveui alone (the API cannot combine a deveui with a station).
 - **Period**: default the last `TSP_DEFAULT_YEARS` hydrological years (1 August to 31 July)
   up to today; the date picker goes back to `TSP_EARLIEST`. **Load** requests
-  `/api/v2/measurements/daily` for the period in chunks of `MDB_API_CHUNK_YEARS` years, at
+  `/api/v2/measurements/daily` for the period in chunks of `MDB_API_DAILY_CHUNK_YEARS` years, at
   most `MDB_API_MAX_PARALLEL` at once; **Full record** sets the period to
   `TSP_EARLIEST`..today and loads it. A period without data says so and points to Full
   record (the oldest boreholes, KAN-OBO-B/-H, have data only 1967-1976).
@@ -301,39 +211,41 @@ The v1 page does:
 Modules of `apps/tsp/` (imported as top-level modules from that directory; gunicorn runs
 `app:server` there):
 
-- `config.py`: settings from environment variables (documented in `webapp_grl_tsp.env.example`).
+- `config.py`: tsp's settings on `core/settings.py` (documented in `webapp_grl_tsp.env.example`).
 - `app.py`: `create_server(settings)` builds the Flask server with both pages; the production
   app is `server` (gunicorn).
-- `tabs_page.py`: the tab page at `/app/tsp/`: tsp's `PageConfig` (Load button, the borehole
+- `tabpage.py`: the tab page at `/app/tsp/`: tsp's `PageConfig` (Load button, the borehole
   list, the default period, texts) and its API client (`core/mdb/api_client.py`, with tsp's
   settings).
-- The v1 modules (`/app/tsp/v1/`):
-  - `api_client.py`: the read API: metadata (cached 10 min), chunked parallel daily and raw
-    requests, errors as user messages; the borehole/logger list.
+- `stations.py`: the borehole rules (which stations are boreholes, their loggers), from
+  metadata already fetched; used by both pages.
+- `texts.py`: the tab page's texts and the title, subtitle and footer both pages show.
+- The package `v1/` (`/app/tsp/v1/`; nothing outside it imports it except `app.py`):
+  - `api_client.py`: v1's own read API client: metadata (cached 10 min), chunked parallel
+    daily and raw requests, errors as user messages.
   - `rawseries.py`: parses raw payloads and thins them to min/max per time bin.
   - `figures.py`: Plotly figures in the pypf style (time series, trumpet).
   - `layout.py`, `callbacks.py`: the page (component ids in `layout.py`'s docstring) and its
     callbacks (data flow in `callbacks.py`'s docstring).
-  - `texts.py`: every text the pages show (English), for a later translation.
+  - `texts.py`: every text the v1 page shows (English), for a later translation.
   - `assets/`: `bootstrap.min.css` (vendored, see "Third-party files") and `style.css`, served
     under `/app/tsp/v1/assets/`.
 - The trumpet computation is the shared `core/trumpet.py` (interface in its module docstring).
 - The tab page's assets (`core/tabpage/assets/`, `core/assets/`) are served under `/app/tsp/assets/`
   and `/app/tsp/base/`.
 
-Settings: all from the container environment; `webapp_grl_tsp.env.example` lists them with
-their defaults. Only `MDB_API_BASE_URL` is required: the root under which `/api/v1/metadata`
-and `/api/v2/measurements/...` live (production `http://<data02-host>/mdb`). `MDB_API_MAX_RETRIES`
-(default 2) is the number of retries of connection errors in the tab page's client (v1's client
-does not retry). A missing or
-invalid value stops the app at start with one log line, `Configuration error: <variable> ...`,
-and exit code 4; with `--preload` this happens before any worker starts, so the container
-never becomes healthy and no broken page is served.
+Settings: all from the container environment (`MDB_API_*`, `TSP_*`, ...;
+`webapp_grl_tsp.env.example`, and the table in
+[docs/development.md](docs/development.md#settings)). Only `MDB_API_BASE_URL` is required.
+`MDB_API_MAX_RETRIES` applies to the tab page's client only (v1's client does not retry). A
+missing or invalid value stops the app at start with one log line,
+`Configuration error: <variable> ...`, and exit code 3, so the container never becomes healthy
+and no broken page is served.
 
 ## Third-party files
 
 - `core/assets/bootstrap.min.css` (`/app/nuki/assets/`, and the tab pages' `base/` for
-  `/app/nuki/v3/` and `/app/tsp/`) and `apps/tsp/assets/bootstrap.min.css` (tsp's v1 page,
+  `/app/nuki/v3/` and `/app/tsp/`) and `apps/tsp/v1/assets/bootstrap.min.css` (tsp's v1 page,
   `/app/tsp/v1/`): Bootstrap **5.3.8**, unchanged, two identical copies, downloaded from
   `https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css`
   (2026-11-10, 232111 bytes, MIT licence in its header). Integrity
@@ -342,17 +254,18 @@ never becomes healthy and no broken page is served.
   `d85327d99c7a3ee1f9b5d0500d1370acea3ad2db39c163c2f51f232baedbdede` (equal to jsDelivr's
   package listing; a unit test checks nuki's copy). `.gitattributes` keeps both
   byte-identical (`-text`). Each app serves its copy itself (`core/assets/` for nuki's v2 page
-  and the tab pages, `apps/tsp/assets/` for v1), so the pages need no CDN. To update: download the new file, check its
+  and the tab pages, `apps/tsp/v1/assets/` for v1), so the pages need no CDN. To update: download the new file, check its
   hash against the published SRI, replace both copies and update this paragraph, the hash in
   `tests/nuki/unit/test_v2_page.py` and the headers of both `style.css` files (`core/assets/`
-  and `apps/tsp/assets/`).
+  and `apps/tsp/v1/assets/`).
   dash-bootstrap-components 2.0 supports Bootstrap 5.3.
 - plotly.js and the Dash renderer come from the installed Python packages (`serve_locally`).
 
 ## Installation
 
 Clone the repository. The apps run in Docker only: the dependencies are installed from the
-hash-locked `requirements/requirements.txt` inside the image (see "Dependencies"), so there is
-no local `pip install` step. Local runs need a monitoring_db backend
-(`CROSS_REPO_DEV_README.md`), and nuki also the dev env file `secrets/webapp_nuki.dev.env`
-(variables in `webapp_nuki.env.example`). Start them as in "Development".
+hash-locked `requirements/requirements.txt` inside the image, so there is no local
+`pip install` step. Local runs need a monitoring_db backend and both dev env files,
+`secrets/webapp_nuki.dev.env` and `secrets/webapp_grl_tsp.dev.env` (copies of the templates
+`webapp_nuki.env.example` and `webapp_grl_tsp.env.example`): see
+[docs/development.md](docs/development.md#running-the-apps-locally).

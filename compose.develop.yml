@@ -2,7 +2,7 @@
 # ipdb, gunicorn --reload, one worker; image webapp_grl_tsp:dev). ./apps and ./core are
 # mounted over the image's copies, so a code change reloads the app without a rebuild.
 # Rebuild (--build) after a change to requirements/*.txt or the Dockerfile. See
-# CROSS_REPO_DEV_README.md.
+# docs/development.md.
 #
 #   docker compose -f compose.develop.yml up -d --build      # both apps
 #       nuki: http://localhost:8050/app/nuki/     tsp: http://localhost:8052/app/tsp/

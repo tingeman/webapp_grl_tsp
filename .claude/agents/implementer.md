@@ -9,7 +9,7 @@ Before you change anything, read `CLAUDE.md` and the files named in your brief. 
 
 Hard limits:
 - Don't build or publish release bundles, don't run `build_image.sh`, don't SSH, don't run `docker` against any remote host. Local `docker build` and `bash tests/run.sh` are fine.
-- Don't read, list or print anything under `secrets/`, `apps/nuki/secrets/` or `app/secrets/`, or any `.env` file. Use the `*.env.example` templates.
+- Don't read, list or print anything under `secrets/` (or the obsolete leftovers `apps/nuki/secrets/` and `app/`), or any `*.env` file other than the `*.env.example` templates. Use the templates and `docs/development.md` to know what variables exist.
 - Tests must not use the real API, secrets or the network. Extend the app's `tests/<app>/fake_api.py` and `tests/<app>/fixtures/` instead.
 - Don't edit `requirements/*.txt` by hand. If the task needs a dependency, change the `.in` file and run `python scripts/compile_lock.py`, or report that it must be run.
 - Don't commit, push, merge or switch branches. Don't edit `docs/plan/PLAN_*`, `STATUS_*` or `docs/roadmap.md`.

@@ -1,10 +1,12 @@
 # Dev container (VS Code "Reopen in Container", see devcontainer.json): the Dockerfile's dev
 # stage with a shell instead of gunicorn. The checkout is at /workspace; ./apps and ./core
 # are also mounted over the image's /app/apps and /app/core, so code run from /app (the
-# image's layout, PYTHONPATH=/app) is the checkout's. Set up for nuki: APP=nuki and its dev
-# env file (settings from the environment only; copy webapp_nuki.env.example to
-# secrets/webapp_nuki.dev.env and fill it in). For tsp: APP=tsp below and the env file
-# ../secrets/webapp_grl_tsp.dev.env (template webapp_grl_tsp.env.example) under env_file.
+# image's layout, PYTHONPATH=/app) is the checkout's. Set up for nuki: APP=nuki and nuki's
+# dev env file, secrets/webapp_nuki.dev.env in the checkout (copy of webapp_nuki.env.example;
+# the apps read their settings from the environment only). env_file paths are relative to
+# this folder, .devcontainer/, hence ../secrets/... below. For tsp: APP=tsp below and
+# ../secrets/webapp_grl_tsp.dev.env under env_file (template webapp_grl_tsp.env.example).
+# See docs/development.md.
 # Start an app inside the container with
 #   /app/start.sh --dev           (gunicorn --reload on port 8050, mapped to host port 8040)
 
