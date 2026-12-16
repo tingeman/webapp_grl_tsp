@@ -100,14 +100,15 @@ class MapTest(Page):
             self.assertEqual(self.http.get(P + "base/" + name).status_code, 200, name)
 
     def test_map_data(self):
-        """with a token: the map's data follows the picked mast (M9: its two boreholes and the mast at three places), the other masts with a location grey, M12 (none) left out"""
+        """with a token: the map's data follows the picked mast (M9: its two boreholes and the mast at three places), the other masts with a location, M12 (none) left out"""
         self.visit("")
         self.assertEqual(self.header()["map"]["station"], M6)
         self.set("mast.value", M9)
         data = self.header()["map"]
         self.assertEqual(data["station"], M9)
-        self.assertEqual(sorted(m["label"] for m in data["current"]),
-                         [f"{M9} / NUKI-SIS-M9-MAST", f"{M9} / SIS2024-03", f"{M9} / SIS2026-02"])
+        self.assertEqual({m["label"] for m in data["current"]}, {M9})
+        self.assertEqual(sorted(i for m in data["current"] for i in m["installations"]),
+                         ["NUKI-SIS-M9-MAST", "SIS2024-03", "SIS2026-02"])
         others = [m["label"] for m in data["others"]]
         self.assertNotIn(M9, others)
         self.assertNotIn(M12, others)

@@ -42,12 +42,6 @@ COORDS = "{lat}, {lon} (WGS84)"
 COORDS_ELEVATION = ", {elevation} m a.s.l."
 COORDS_APPROXIMATE = " (approximate position)"
 APPROXIMATE_QUALITIES = ("Approximate", "Unknown")
-# the permanent label of a marker of the loaded station: {station} the station, {installations}
-# the names of the installations at that location joined by MAP_LABEL_SEP (MAP_LABEL_STATION
-# without installation names)
-MAP_LABEL = "{station} / {installations}"
-MAP_LABEL_SEP = ", "
-MAP_LABEL_STATION = "{station}"
 # the map's attribution (as find_artek's)
 MAP_ATTRIBUTION = "&copy; Styrelsen for Dataforsyning og Infrastruktur / Klimadatastyrelsen"
 

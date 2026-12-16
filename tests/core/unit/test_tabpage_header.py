@@ -132,18 +132,18 @@ class HeaderValuesTest(unittest.TestCase):
 
 class MarkersTest(unittest.TestCase):
     def test_current_grouped(self):
-        """markers: one per distinct installation location, labelled "station / installations" (shared ones listed together, in order)"""
+        """markers: one per distinct installation location, labelled with the station's name, with the installations there (shared ones listed together, in order)"""
         data = header.markers(model(), MASTS)
         self.assertEqual(data["station"], "ST-A")
         self.assertEqual(data["current"], [
-            {"lat": A["lat"], "lon": A["lon"], "label": "ST-A / BH-1, Borehole 2"},
-            {"lat": B["lat"], "lon": B["lon"], "label": "ST-A / MAST-1"},
+            {"lat": A["lat"], "lon": A["lon"], "label": "ST-A", "installations": ["BH-1", "Borehole 2"]},
+            {"lat": B["lat"], "lon": B["lon"], "label": "ST-A", "installations": ["MAST-1"]},
         ])
 
     def test_station_only(self):
         """markers: the station's own location (labelled with the station) when no installation has one; none without any location"""
         data = header.markers(model(installations=[]), MASTS)
-        self.assertEqual(data["current"], [{"lat": A["lat"], "lon": A["lon"], "label": "ST-A"}])
+        self.assertEqual(data["current"], [{"lat": A["lat"], "lon": A["lon"], "label": "ST-A", "installations": []}])
         data = header.markers(model(location=None, installations=[{"identifier": "X", "label": "X", "location": None}]),
                               MASTS)
         self.assertEqual(data["current"], [])
@@ -151,9 +151,9 @@ class MarkersTest(unittest.TestCase):
     def test_others(self):
         """markers: the other stations of the catalogue with a location (label, else name), not the current one, those without a location left out"""
         data = header.markers(model(), MASTS)
-        self.assertEqual(data["others"], [{"lat": OTHER["lat"], "lon": OTHER["lon"], "label": "ST-B"}])
+        self.assertEqual(data["others"], [{"lat": OTHER["lat"], "lon": OTHER["lon"], "label": "ST-B", "station": "ST-B"}])
         data = header.markers(dict(model(), station="ST-B"), MASTS)
-        self.assertEqual(data["others"], [{"lat": A["lat"], "lon": A["lon"], "label": "ST-A · Site A"}])
+        self.assertEqual(data["others"], [{"lat": A["lat"], "lon": A["lon"], "label": "ST-A · Site A", "station": "ST-A"}])
         self.assertIsNone(header.markers(None, MASTS))
 
 

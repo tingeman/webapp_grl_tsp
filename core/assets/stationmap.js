@@ -10,13 +10,18 @@
 
    dash_clientside.nuki.stationMap(data, config): the clientside callback (Input
    station-map-data, State station-map-config). ``data`` (header.markers): {"station",
-   "current": [{lat, lon, label}], "others": [{lat, lon, label}]} or null; ``config``: {"token",
+   "current": [{lat, lon, label, installations}], "others": [{lat, lon, label, station}]} or null; ``config``: {"token",
    "attribution"}. The map is made once, on the first call with data (the element
    #station-map stays in the page; Dash never re-renders it), and kept: a new Load replaces
    its two marker groups and moves the view, it does not remake the map. If Dash ever replaced
-   the element, the map is made again on it. Markers: L.circleMarker; the loaded station's in
-   the page's accent colour (--nuki-accent) with a permanent label, the other stations grey and
-   half transparent with a label on hover. Clicking does nothing. The view: centred on the
+   the element, the map is made again on it. Markers: L.circleMarker; the loaded station's a
+   red dot with a thin black outline, with a permanent label of the station's name that lists
+   the installations at that marker below the name on hover; the other stations smaller light
+   grey dots with a black outline, their label on hover. The button under the zoom buttons
+   sets the loaded station's view again. A click on another station opens it:
+   the page's link ``?st=<station>`` into the dcc.Location "url" (dash_clientside.set_props:
+   history.pushState, no reload; the page loads a station from its query, with or without a
+   Load button, core/tabpage/callbacks.py load_masts). The view: centred on the
    loaded station, its markers fitted (at most FIT_MAX_ZOOM; one marker: SITE_ZOOM).
 
    The element is hidden (display: none) until the first station is loaded, so the map often
@@ -38,11 +43,15 @@
   var FIT_MAX_ZOOM = 15;
   var FIT_PADDING = [30, 30];
   var START_VIEW = {lat: 70.0, lng: -44.0, zoom: 4};   // Greenland, until a station is shown
-  var ACCENT_FALLBACK = '#1d4f91';
-  var OTHER_COLOR = '#5f6b76';
+  var CURRENT_STYLE = {radius: 7, color: '#000000', weight: 1.5, opacity: 1,
+                       fillColor: '#d7191c', fillOpacity: 1};
+  var OTHER_STYLE = {radius: 5, color: '#000000', weight: 1.5, opacity: 1,
+                     fillColor: '#d3d3d3', fillOpacity: 1};
 
   var crs = null;
-  var state = {map: null, el: null, current: null, others: null, pending: null, observer: null};
+  var state = {map: null, el: null, current: null, others: null, pending: null, observer: null,
+               data: null};
+  var CENTER_TITLE = 'Centre on the station';
 
   function polarCrs() {
     if (!crs) {
@@ -64,11 +73,6 @@
       .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   }
 
-  function accent(el) {
-    var value = window.getComputedStyle(el).getPropertyValue('--nuki-accent');
-    return (value && value.trim()) || ACCENT_FALLBACK;
-  }
-
   function hasSize(el) {
     return el.clientWidth > 0 && el.clientHeight > 0;
   }
@@ -84,6 +88,32 @@
     } else if (points.length > 1) {
       map.fitBounds(L.latLngBounds(points), {padding: FIT_PADDING, maxZoom: FIT_MAX_ZOOM, animate: false});
     }
+  }
+
+  // the button under the zoom buttons: back to the loaded station's view (as after its Load)
+  function centerControl() {
+    var Control = L.Control.extend({
+      options: {position: 'topleft'},
+      onAdd: function () {
+        var bar = L.DomUtil.create('div', 'leaflet-bar station-map-center');
+        var link = L.DomUtil.create('a', '', bar);
+        link.href = '#';
+        link.title = CENTER_TITLE;
+        link.setAttribute('role', 'button');
+        link.setAttribute('aria-label', CENTER_TITLE);
+        link.innerHTML = '&#8982;';     // ⌖ position indicator
+        L.DomEvent.disableClickPropagation(bar);
+        L.DomEvent.on(link, 'click', function (e) {
+          L.DomEvent.preventDefault(e);
+          if (state.data) {
+            state.pending = state.data;
+            applyView();
+          }
+        });
+        return bar;
+      },
+    });
+    return new Control();
   }
 
   function makeMap(el, config) {
@@ -106,6 +136,7 @@
       // Unknown options become WMS query parameters: `token=<value>`.
       token: config.token,
     }).addTo(map);
+    centerControl().addTo(map);
     map.on('focus', function () { map.scrollWheelZoom.enable(); });
     map.on('blur', function () { map.scrollWheelZoom.disable(); });
     state.map = map;
@@ -125,23 +156,45 @@
     return map;
   }
 
-  function drawMarkers(data, el) {
-    var color = accent(el);
+  // the label of a loaded station's marker: the name, and on hover the installations below it
+  function currentLabel(m, open) {
+    var html = escapeHtml(m.label);
+    if (open && m.installations && m.installations.length) {
+      html += '<div class="station-map-installations">' +
+        m.installations.map(escapeHtml).join('<br>') + '</div>';
+    }
+    return html;
+  }
+
+  // a click on another station: the page's link to it, as if followed (no reload)
+  function openStation(station) {
+    var dc = window.dash_clientside;
+    var search = '?st=' + encodeURIComponent(station);
+    if (dc && dc.set_props) {
+      dc.set_props('url', {search: search});
+    } else {
+      window.location.search = search;
+    }
+  }
+
+  function drawMarkers(data) {
     state.others.clearLayers();
     state.current.clearLayers();
     (data.others || []).forEach(function (m) {
-      L.circleMarker([m.lat, m.lon], {
-        radius: 5, color: OTHER_COLOR, weight: 1, opacity: 0.7,
-        fillColor: OTHER_COLOR, fillOpacity: 0.45,
-      }).bindTooltip(escapeHtml(m.label), {direction: 'top', offset: [0, -4]})
-        .addTo(state.others);
+      var marker = L.circleMarker([m.lat, m.lon], OTHER_STYLE)
+        .bindTooltip(escapeHtml(m.label), {direction: 'top', offset: [0, -6]});
+      if (m.station) {
+        marker.on('click', function () { openStation(m.station); });
+      }
+      marker.addTo(state.others);
     });
     (data.current || []).forEach(function (m) {
-      L.circleMarker([m.lat, m.lon], {
-        radius: 7, color: '#ffffff', weight: 2, opacity: 1,
-        fillColor: color, fillOpacity: 0.95,
-      }).bindTooltip(escapeHtml(m.label), {permanent: true, direction: 'right', offset: [8, 0]})
-        .addTo(state.current);
+      var marker = L.circleMarker([m.lat, m.lon], CURRENT_STYLE)
+        .bindTooltip(currentLabel(m, false), {permanent: true, direction: 'right', offset: [8, 0],
+                                              className: 'station-map-current-label'});
+      marker.on('mouseover', function () { marker.setTooltipContent(currentLabel(m, true)); });
+      marker.on('mouseout', function () { marker.setTooltipContent(currentLabel(m, false)); });
+      marker.addTo(state.current);
     });
   }
 
@@ -157,7 +210,8 @@
       if (!state.map || state.el !== el) {
         makeMap(el, config);
       }
-      drawMarkers(data, el);
+      drawMarkers(data);
+      state.data = data;
       state.pending = data;
       applyView();
       // the element may become visible only after this call (the header's `hidden` and the

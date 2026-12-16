@@ -130,14 +130,16 @@ class HeaderTest(unittest.TestCase):
         page.press()
         data = page.header()["map"]
         self.assertEqual(data["station"], QAA)
-        self.assertEqual(data["current"], [{"lat": 70.6012, "lon": -52.1187, "label": f"{QAA} / {QAA}"}])
+        self.assertEqual(data["current"], [{"lat": 70.6012, "lon": -52.1187, "label": QAA, "installations": [QAA]}])
+        self.assertTrue(all(m["station"] for m in data["others"]))
         self.assertEqual(sorted(m["label"] for m in data["others"]), OTHERS_OF_QAA)
         page.set("mast.value", M9)
         page.press()
         data = page.header()["map"]
         self.assertEqual(data["station"], M9)
-        self.assertEqual(sorted(m["label"] for m in data["current"]),
-                         [f"{M9} / NUKI-SIS-M9-MAST", f"{M9} / SIS2024-03", f"{M9} / SIS2026-02"])
+        self.assertEqual({m["label"] for m in data["current"]}, {M9})
+        self.assertEqual(sorted(i for m in data["current"] for i in m["installations"]),
+                         ["NUKI-SIS-M9-MAST", "SIS2024-03", "SIS2026-02"])
         self.assertNotIn(M9, [m["label"] for m in data["others"]])
         self.assertIn(QAA, [m["label"] for m in data["others"]])
 

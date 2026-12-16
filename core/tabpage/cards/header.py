@@ -13,7 +13,7 @@ of the box, below the text on narrow screens), drawn in the browser by core/asse
                         map images with the token, so it has to be in the page)
     station-map-data    ``markers(model, masts)``: the loaded station's markers ("current", one
                         per distinct location of its installations, with a permanent label)
-                        and the other stations of the catalogue ("others", grey, a hover label)
+                        and the other stations of the catalogue ("others", light grey, a hover label; a click opens one)
 
 The header follows the station model (``model``), so it shows the loaded station as the tabs
 do: tsp (Load button) the last Load, nothing before the first one; nuki's v3 page (live) the
@@ -100,13 +100,16 @@ def markers(model, masts) -> dict | None:
     core/assets/stationmap.js), or None without a model:
 
         {"station": "<identifier>",
-         "current": [{"lat", "lon", "label"}, ...],   one per distinct location of the
-                    installations (their effective locations; installations at one place share
-                    a marker, its label lists them: texts.MAP_LABEL); only the station's own
-                    location (texts.MAP_LABEL_STATION) when no installation has one; [] without
-                    any location
-         "others": [{"lat", "lon", "label"}, ...]}    the catalogue's other stations with a
-                    location, labelled as their dropdown entries (label, else name)
+         "current": [{"lat", "lon", "label", "installations"}, ...],   one per distinct
+                    location of the installations (their effective locations; installations at
+                    one place share a marker); "label" the station's name (the permanent label),
+                    "installations" the names of the installations there, in order (shown below
+                    the name on hover); only the station's own location (no installations) when
+                    no installation has one; [] without any location
+         "others": [{"lat", "lon", "label", "station"}, ...]}    the catalogue's other
+                    stations with a location, labelled as their dropdown entries (label, else
+                    name); "station" the entry's station (query.station_of), which a click on
+                    the marker opens (the page's ``?st=`` link)
 
     The station's name in the labels is its entry's name (tsp: the identifier, nuki: the
     mast), else the identifier."""
@@ -127,9 +130,7 @@ def markers(model, masts) -> dict | None:
     if not groups and model.get("location"):
         loc = model["location"]
         groups[_key(loc)] = {"lat": loc["lat"], "lon": loc["lon"], "names": []}
-    current = [{"lat": g["lat"], "lon": g["lon"],
-                "label": (texts.MAP_LABEL.format(station=name, installations=texts.MAP_LABEL_SEP.join(g["names"]))
-                          if g["names"] else texts.MAP_LABEL_STATION.format(station=name))}
+    current = [{"lat": g["lat"], "lon": g["lon"], "label": name, "installations": g["names"]}
                for g in groups.values()]
     here = {str(s).casefold() for s in entry.get("station_identifiers") or [station]}
     others = []
@@ -139,7 +140,8 @@ def markers(model, masts) -> dict | None:
         if not loc or ids & here:
             continue
         others.append({"lat": loc["lat"], "lon": loc["lon"],
-                       "label": other.get("label") or other.get("name") or ""})
+                       "label": other.get("label") or other.get("name") or "",
+                       "station": query.station_of(other)})
     return {"station": station, "current": current, "others": others}
 
 
