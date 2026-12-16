@@ -3,9 +3,10 @@
 Plan: [PLAN_settings-layout.md](PLAN_settings-layout.md). Branch: `agent-settings-layout` (from `agent-station-map`).
 
 ## Now
-T6 (yours): dev env files with the new names, delete the leftovers, check the four URLs (and the map, PLAN_station-map T6). Then the releases (T7). Roadmap items (R20 env part, R26 a/b, R27, R31) are marked done at the plan's finish. Dev containers need T6 step 1 first (new names in the dev env files, `secrets/webapp_grl_tsp.dev.env` now required).
+T7 (yours, with my merge on your word): the releases, monitoring_db's location release first, then this branch (it holds tsp-tabs and station-map) into `develop/main`, tag, dtu_sus_web_server `build_image.sh` and its env/compose changes (PLAN "Deployment impact"). Roadmap items (R20 env part, R26 a/b, R27, R31) are marked done at the plan's finish.
 
 ## Done
+- T6 2026-12-16 (you): both dev env files with the new names, leftovers deleted; the four URLs work on the local monitoring_db (nuki's first 404 was a URL on the dev nginx port 8081 without `/mdb`; fixed to 8099)
 - T1 2026-12-16: `core/settings.py`; both apps from the environment only, new names, old names an error, start.sh checks the settings before gunicorn (both exit 3 on a config error; tsp used to exit 4); 842 tests (`44d5018`)
 - T2 2026-12-16: `MDB_API_TOKEN` sent as Bearer header by both clients and `--check-api`; 401/403 give a refused-access text; 867 tests (`6848e9f`)
 - T3 2026-12-16: image without /app/secrets and the link; `env_file:` (required) for both dev apps and the dev container; prodapi override sets only `MDB_API_BASE_URL`; `compose.prod.yml` removed; dotenv/pydantic/pydantic-settings no longer direct (still transitive via dash); image checks for no secrets folder; 869 tests (`ee44acd`)

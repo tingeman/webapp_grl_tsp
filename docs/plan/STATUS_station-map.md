@@ -3,9 +3,11 @@
 Plan: [PLAN_station-map.md](PLAN_station-map.md). Branch: `agent-station-map` (from `agent-tsp-tabs`, created on approval).
 
 ## Now
-T6 (yours): the map check in dev on the local monitoring_db (it has locations for all 44 stations; production gets them with the monitoring_db release): put `DATAFORSYNINGEN_TOKEN=` into `secrets/webapp_nuki.dev.env` and `secrets/webapp_grl_tsp.dev.env`, then recreate the dev apps. Then T5 (review, docs) and the releases (monitoring_db first).
+The releases (monitoring_db first), together with PLAN_settings-layout (branch `agent-settings-layout` holds this plan's work); see STATUS_settings-layout T7.
 
 ## Done
+- T6 2026-12-16 (you): the map checked in dev on both apps; restyled on your feedback: hover labels (station name only) on all markers, the loaded station a larger red dot, the others yellow, black outline and white halo; a click on another station opens it (`?st=`, no reload); a button to centre on the station (`df25d1b`, `c86fb89`)
+- T5 2026-12-16: docs in `docs/development.md` (PLAN_settings-layout T5) and the module docstrings (`core/assets/stationmap.js`, `core/tabpage/cards/header.py`); diffs reviewed task by task
 - T3, T4 2026-12-15: station header (headline, coordinates, hidden description) and satellite map (Leaflet/proj4/proj4leaflet vendored from find_artek, EPSG:3574, gl_satellitfoto, token in a store, map files linked only with a token; v2 ignores them); `DATAFORSYNINGEN_TOKEN` in both apps; 823 tests pass (`c710fc8`)
 - T4b 2026-12-15: optional `secrets/webapp_grl_tsp.dev.env` for the tsp dev container (compose.develop.yml; CROSS_REPO_DEV_README) (see commit)
 - T1 2026-12-15 (dtu_sus_monitoring_db, branch `develop/api/agent-metadata-locations`, its PLAN_metadata-locations): `location` on stations and installations in /api/v1|v2/metadata; 2137 tests OK (`610013e` there; review fixes `1b92160`: unknown position_quality / NaN elevation give null; 2142 tests OK)
